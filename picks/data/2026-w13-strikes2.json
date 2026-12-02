@@ -15,7 +15,7 @@
   17,
   18
  ],
- "generated_at": "2026-12-02T03:12:46-05:00",
+ "generated_at": "2026-12-02T06:14:17-05:00",
  "ratings_source": "inpredictable",
  "n_lines_posted": 208,
  "n_priced_games": 29,
@@ -46,8 +46,8 @@
    "opp": "NE",
    "home": false,
    "neutral": false,
-   "prob": 0.7981,
-   "spread": 9.6579,
+   "prob": 0.7975,
+   "spread": 9.637,
    "source": "moneyline",
    "kickoff": "2026-12-06T16:25:00-05:00",
    "locked": false,
@@ -137,8 +137,8 @@
    "opp": "ATL",
    "home": false,
    "neutral": false,
-   "prob": 0.6933,
-   "spread": 5.8459,
+   "prob": 0.6924,
+   "spread": 5.8159,
    "source": "moneyline",
    "kickoff": "2026-12-06T13:00:00-05:00",
    "locked": false,
@@ -150,8 +150,8 @@
    "opp": "TEN",
    "home": false,
    "neutral": false,
-   "prob": 0.6627,
-   "spread": 4.8585,
+   "prob": 0.6619,
+   "spread": 4.8336,
    "source": "moneyline",
    "kickoff": "2026-12-06T13:00:00-05:00",
    "locked": false,
@@ -267,8 +267,8 @@
    "opp": "WAS",
    "home": true,
    "neutral": false,
-   "prob": 0.3373,
-   "spread": -4.8585,
+   "prob": 0.3381,
+   "spread": -4.8336,
    "source": "moneyline",
    "kickoff": "2026-12-06T13:00:00-05:00",
    "locked": false,
@@ -280,8 +280,8 @@
    "opp": "DET",
    "home": true,
    "neutral": false,
-   "prob": 0.3067,
-   "spread": -5.8459,
+   "prob": 0.3076,
+   "spread": -5.8159,
    "source": "moneyline",
    "kickoff": "2026-12-06T13:00:00-05:00",
    "locked": false,
@@ -371,8 +371,8 @@
    "opp": "BUF",
    "home": true,
    "neutral": false,
-   "prob": 0.2019,
-   "spread": -9.6579,
+   "prob": 0.2025,
+   "spread": -9.637,
    "source": "moneyline",
    "kickoff": "2026-12-06T16:25:00-05:00",
    "locked": false,
@@ -491,8 +491,8 @@
   "ATL": {
    "bye": 0.0,
    "locked": 0.0002,
-   "out": 0.8619,
-   "points": 0.9235
+   "out": 0.8617,
+   "points": 0.9233
   },
   "BAL": {
    "bye": 0.0,
@@ -501,28 +501,28 @@
    "points": 0.992
   },
   "BUF": {
-   "bye": 0.4325,
+   "bye": 0.4324,
    "locked": 0.0023,
    "out": 0.0,
-   "points": 4.1679
+   "points": 4.1674
   },
   "CAR": {
    "bye": 0.0,
    "locked": 0.2595,
    "out": 0.0089,
-   "points": 1.7976
+   "points": 1.7974
   },
   "CHI": {
    "bye": 0.0243,
-   "locked": 0.0797,
+   "locked": 0.0798,
    "out": 0.0004,
-   "points": 0.7826
+   "points": 0.7829
   },
   "CIN": {
    "bye": 0.0017,
    "locked": 0.0452,
    "out": 0.0005,
-   "points": 0.3279
+   "points": 0.3277
   },
   "CLE": {
    "bye": 0.0,
@@ -533,7 +533,7 @@
   "DAL": {
    "bye": 0.0,
    "locked": 0.0039,
-   "out": 0.6347,
+   "out": 0.6346,
    "points": 0.7062
   },
   "DEN": {
@@ -546,13 +546,13 @@
    "bye": 0.0039,
    "locked": 0.0524,
    "out": 0.0062,
-   "points": 0.4051
+   "points": 0.4046
   },
   "GB": {
    "bye": 0.0,
    "locked": 0.0023,
-   "out": 0.578,
-   "points": 0.6345
+   "out": 0.5779,
+   "points": 0.6344
   },
   "HOU": {
    "bye": 0.0,
@@ -574,9 +574,9 @@
   },
   "KC": {
    "bye": 0.0012,
-   "locked": 0.0705,
+   "locked": 0.0704,
    "out": 0.0003,
-   "points": 0.4977
+   "points": 0.4975
   },
   "LA": {
    "bye": 0.0,
@@ -594,7 +594,7 @@
    "bye": 0.0,
    "locked": 0.002,
    "out": 0.6323,
-   "points": 0.69
+   "points": 0.6901
   },
   "MIA": {
    "bye": 0.0,
@@ -610,9 +610,9 @@
   },
   "NE": {
    "bye": 0.0,
-   "locked": 0.0239,
-   "out": 0.3737,
-   "points": 0.5648
+   "locked": 0.024,
+   "out": 0.3736,
+   "points": 0.5652
   },
   "NO": {
    "bye": 0.0,
@@ -622,9 +622,9 @@
   },
   "NYG": {
    "bye": 0.0,
-   "locked": 0.1755,
+   "locked": 0.1756,
    "out": 0.1306,
-   "points": 1.3491
+   "points": 1.3493
   },
   "NYJ": {
    "bye": 0.0,
@@ -647,14 +647,14 @@
   "SEA": {
    "bye": 0.0,
    "locked": 0.0136,
-   "out": 0.3096,
-   "points": 0.4253
+   "out": 0.3095,
+   "points": 0.4252
   },
   "SF": {
    "bye": 0.3941,
    "locked": 0.0342,
    "out": 0.0,
-   "points": 4.0188
+   "points": 4.019
   },
   "TB": {
    "bye": 0.0,
@@ -671,8 +671,8 @@
   "WAS": {
    "bye": 0.0,
    "locked": 0.0097,
-   "out": 0.4787,
-   "points": 0.5789
+   "out": 0.4789,
+   "points": 0.5791
   }
  },
  "horizon": 1,
@@ -691,6 +691,10 @@
   },
   {
    "generated_at": "2026-12-02T01:05:08-05:00",
+   "picks": ""
+  },
+  {
+   "generated_at": "2026-12-02T03:12:46-05:00",
    "picks": ""
   }
  ]
