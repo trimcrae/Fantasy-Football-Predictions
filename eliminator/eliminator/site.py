@@ -483,6 +483,7 @@ def render_season_index(season: int, snaps: list[dict], games: pd.DataFrame | No
     table = f"<div class=\"card wbw\"><h2>Week by week</h2><div class=\"sub\">Recommended picks, graded against the final score. A tie counts as a loss.</div>{''.join(rows)}</div>"
 
     nav = " ".join(f"<a href=\"{_season_page_name(y)}\">{y}</a>" if y != season else f"<b>{y}</b>" for y in seasons)
+    nav += ' &middot; <a href="../playoffs/">Playoff simulator</a>'
     body = (f"<div class=\"grid\">{''.join(cards)}</div><div style=\"height:18px\"></div>{table}"
             f"<footer>Vegas lines where they exist, market-implied ratings only for games without a line, and a season-long optimisation per format. "
             f"Later weeks of every plan re-solve on each run; only this week's pick is a recommendation. "
@@ -637,7 +638,8 @@ def render_week_page(season: int, week: int, snaps: list[dict], games: pd.DataFr
     idx = all_weeks.index(week)
     prev_link = f"<a href=\"{_week_page_name(season, all_weeks[idx - 1])}\">&larr; Week {all_weeks[idx - 1]}</a>" if idx > 0 else ""
     next_link = f"<a href=\"{_week_page_name(season, all_weeks[idx + 1])}\">Week {all_weeks[idx + 1]} &rarr;</a>" if idx + 1 < len(all_weeks) else ""
-    nav = f"<a href=\"{_season_page_name(season)}\">&uarr; Season {season}</a>"
+    nav = (f"<a href=\"{_season_page_name(season)}\">&uarr; Season {season}</a>"
+           ' &middot; <a href="../playoffs/">Playoff simulator</a>')
     body = f"<div class=\"wk-nav\">{prev_link}{next_link}</div>" + "".join(sections)
     return _page(f"Week {week}, {season}", body, hero=f"Week {week}", meta=f"{season} season", nav=nav)
 
