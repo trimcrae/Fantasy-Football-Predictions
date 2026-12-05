@@ -160,7 +160,7 @@ def _strict_json(body: bytes) -> dict:
     return parsed
 
 
-def fetch_json(url: str, *, timeout: float = 15) -> tuple[dict, dict]:
+def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False) -> tuple[dict, dict]:
     """One anonymous public request. Metadata time never substitutes for quote time."""
     request = urllib.request.Request(url, headers={
         "Accept": "application/json",
@@ -170,7 +170,10 @@ def fetch_json(url: str, *, timeout: float = 15) -> tuple[dict, dict]:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status != 200:
                 raise KalshiError(f"Kalshi returned HTTP {response.status}")
-            if "json" not in response.headers.get("Content-Type", "").lower():
+            content_type = response.headers.get("Content-Type", "").lower()
+            # GitHub's trusted raw-file transport labels JSON files text/plain.
+            # Direct Kalshi API requests retain the default JSON-only check.
+            if "json" not in content_type and not (allow_plain_text and content_type.startswith("text/plain")):
                 raise KalshiError("Kalshi returned a non-JSON content type")
             body = response.read(MAX_BODY_BYTES + 1)
             if len(body) > MAX_BODY_BYTES:

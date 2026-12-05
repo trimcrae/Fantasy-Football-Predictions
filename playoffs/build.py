@@ -32,7 +32,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
 from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
-                    validate_futures, KalshiError, SOURCE_URL as KALSHI_URL)  # noqa: E402
+                    fetch_json as fetch_kalshi_json, validate_futures, KalshiError,
+                    timestamp as kalshi_timestamp, event_date as kalshi_event_date,
+                    _trim_market as validate_kalshi_market_row,
+                    SOURCE_URL as KALSHI_URL)  # noqa: E402
 
 UTC = dt.timezone.utc
 ET = ZoneInfo("America/New_York")
@@ -40,6 +43,7 @@ SCHEDULE_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/g
 RATINGS_URL = "https://stats.inpredictable.com/rankings/nfl.php"
 ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
 ODDS_URL = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds"
+KALSHI_PUBLISHED_URL = "https://raw.githubusercontent.com/trimcrae/Fantasy-Football-Predictions/live-odds/kalshi.json"
 NORMAL = statistics.NormalDist()
 DIVISIONS = {
     "AFC East": "BUF MIA NE NYJ", "AFC North": "BAL CIN CLE PIT",
@@ -472,7 +476,10 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
         except KalshiError as error:
             kalshi_error = str(error)
     if kalshi_error:
-        warnings.append("Kalshi snapshot unavailable; the page will retry the public market feed. Other market odds and ratings supply the saved fallback.")
+        warnings.append(f"Kalshi snapshot unavailable ({kalshi_error}); the page will retry the public market feed. Other market odds and ratings supply the saved fallback.")
+    transport = kalshi_payload.get("transport", {}) if kalshi_payload else {}
+    if transport.get("primaryError"):
+        warnings.append(f"Direct Kalshi refresh failed ({transport['primaryError']}); using the validated public market publication with its original observation times.")
     futures = None
     if kalshi_payload is not None and "futures" in kalshi_payload:
         try:
@@ -525,6 +532,8 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
             "asOf": min((q["quoteAsOf"] for q in kalshi_quotes.values()), default=None),
             "status": "fallback" if kalshi_error else "fresh", "gamesPriced": len(kalshi_quotes),
             "detail": "Priority for every quoted remaining game. Bid/ask midpoints; prices include half a payout for ties. Observation time is not order-change time."})
+        if transport.get("url"):
+            sources[0].update(publicationUrl=transport["url"], publicationRetrievedAt=transport.get("fetchedAt"))
     if odds_events is not None or odds_error:
         sources.append({"name": "The Odds API (optional)", "url": "https://the-odds-api.com/",
                         "fetchedAt": metadata.get("odds", {}).get("fetchedAt", None if odds_error else iso(now)),
@@ -537,6 +546,8 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
             "asOf": min((quote["quoteAsOf"] for quote in futures["quotes"]), default=None),
             "status": "fresh", "contracts": len(futures["quotes"]),
             "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities."})
+        if transport.get("url"):
+            sources[1].update(publicationUrl=transport["url"], publicationRetrievedAt=transport.get("fetchedAt"))
     teams = []
     for team in TEAMS:
         group = next(group for group, members in DIVISIONS.items() if team in members.split())
@@ -625,11 +636,86 @@ def fetch(url: str) -> tuple[str, dict]:
 
 
 def safe_error(exc: Exception) -> str:
-    if isinstance(exc, BuildError):
+    if isinstance(exc, (BuildError, KalshiError)):
         return str(exc)
     if isinstance(exc, urllib.error.HTTPError):
         return f"HTTP {exc.code}"
     return type(exc).__name__  # request errors can contain a secret-bearing URL
+
+
+def validate_published_kalshi(payload: dict, season: int, *, now: dt.datetime) -> dict:
+    """Accept a complete, fresh public publication without refreshing quote times.
+
+    This is an alternate transport for the same anonymous Kalshi export, not a
+    second price source. Game-specific matching and the stricter two-minute live
+    cutoff are still applied by quotes_for_games once the schedule is available.
+    """
+    if (not isinstance(payload, dict) or payload.get("schemaVersion") != 1
+            or payload.get("season") != season or not isinstance(payload.get("markets"), list)):
+        raise KalshiError("Published Kalshi feed has an invalid schema or season")
+    if not payload["markets"]:
+        raise KalshiError("Published Kalshi feed has no game markets; refusing to replace a complete snapshot")
+    source = payload.get("source")
+    if not isinstance(source, dict):
+        raise KalshiError("Published Kalshi source metadata is missing")
+    captured = kalshi_timestamp(payload.get("capturedAt"))
+    fetched = kalshi_timestamp(source.get("fetchedAt"))
+    raw_age = source.get("cacheAgeSeconds", 0)
+    if isinstance(raw_age, bool):
+        raise KalshiError("Published Kalshi cache age is invalid")
+    try:
+        cache_age = float(raw_age)
+    except (TypeError, ValueError):
+        raise KalshiError("Published Kalshi cache age is invalid") from None
+    if not math.isfinite(cache_age) or cache_age < 0:
+        raise KalshiError("Published Kalshi cache age is invalid")
+    observed = min(captured, fetched) - dt.timedelta(seconds=cache_age)
+    age = (now - observed).total_seconds()
+    if (captured > fetched or captured > now + dt.timedelta(seconds=30)
+            or fetched > now + dt.timedelta(seconds=30) or age < -30 or age > 900):
+        raise KalshiError("Published Kalshi game observations are stale or have inconsistent timestamps")
+    rows, tickers = [], set()
+    for raw in payload["markets"]:
+        row = validate_kalshi_market_row(raw)
+        if row["ticker"] in tickers:
+            raise KalshiError("Published Kalshi feed repeats a game contract")
+        tickers.add(row["ticker"])
+        day = kalshi_event_date(row["event_ticker"])
+        if day.year - (day.month < 3) != season:
+            raise KalshiError("Published Kalshi game contract belongs to another season")
+        rows.append(row)
+    original_futures = payload.get("futures")
+    if (not isinstance(original_futures, dict) or original_futures.get("stale")
+            or original_futures.get("status") == "stale"
+            or (isinstance(original_futures.get("source"), dict)
+                and original_futures["source"].get("status") == "stale")
+            or not isinstance(original_futures.get("quotes"), list) or not original_futures["quotes"]
+            or any(not isinstance(row, dict) or row.get("stale") for row in original_futures["quotes"])):
+        raise KalshiError("Published Kalshi futures are missing, empty, malformed, or explicitly stale")
+    futures = validate_futures(original_futures, season, now=now, max_age_seconds=900)
+    if len(futures["quotes"]) != len(original_futures["quotes"]):
+        raise KalshiError("Published Kalshi futures include stale or invalid contracts; refusing a partial collection")
+    return dict(payload, markets=rows, futures=futures)
+
+
+def fetch_kalshi_with_fallback(season: int) -> dict:
+    """Use the existing public publication if this runner's direct request fails."""
+    try:
+        return fetch_kalshi_snapshot(season)
+    except Exception as primary:
+        primary_error = safe_error(primary)
+    try:
+        bucket = int(dt.datetime.now(UTC).timestamp()) // 30
+        published, metadata = fetch_kalshi_json(f"{KALSHI_PUBLISHED_URL}?v={bucket}",
+            timeout=20, allow_plain_text=True)
+        payload = validate_published_kalshi(published, season, now=dt.datetime.now(UTC))
+    except Exception as fallback:
+        raise BuildError(f"Direct Kalshi request failed: {primary_error}; public publication failed: {safe_error(fallback)}") from None
+    # Publication retrieval is transport provenance only. Never replace the
+    # original API capture/source/individual quote observation timestamps.
+    payload["transport"] = {"url": KALSHI_PUBLISHED_URL,
+        "fetchedAt": metadata.get("fetchedAt"), "primaryError": primary_error}
+    return payload
 
 
 def main(argv=None) -> int:
@@ -645,7 +731,7 @@ def main(argv=None) -> int:
         with ThreadPoolExecutor(max_workers=6) as pool:
             schedule_job = pool.submit(fetch, SCHEDULE_URL)
             ratings_job = pool.submit(fetch, RATINGS_URL)
-            kalshi_job = pool.submit(fetch_kalshi_snapshot, season)
+            kalshi_job = pool.submit(fetch_kalshi_with_fallback, season)
             status_jobs = [pool.submit(fetch, url) for url in scoreboard_urls]
             key = os.environ.get("ODDS_API_KEY")
             odds_job = pool.submit(fetch, ODDS_URL + "?" + urllib.parse.urlencode({
