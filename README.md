@@ -1,8 +1,7 @@
-# Fantasy Football Predictions
+# Public football market feed
 
-NFL tools published through GitHub Pages:
+This branch holds public Kalshi game quotes used by Playoff Lab on GitHub Pages. The publisher is defined in .github/workflows/kalshi-markets.yml on master.
 
-- **[Playoff Lab](https://trimcrae.github.io/Fantasy-Football-Predictions/playoffs/)** — pick game results, explore playoff and seeding chances, and see who to root for. Uses betting odds and Inpredictable team ratings. [Setup and methodology](playoffs/README.md).
-- **[Eliminator picks](https://trimcrae.github.io/Fantasy-Football-Predictions/picks/)** — weekly survivor-pool recommendations and the season archive. [Documentation](eliminator/README.md).
+kalshi.json records when an anonymous public API response was observed. A retrieval time is not the time a resting order was placed. The browser checks freshness and labels delayed updates.
 
-Historical fantasy-football prediction work is retained in the other directories.
+No account information, credentials, positions or orders are stored here.
