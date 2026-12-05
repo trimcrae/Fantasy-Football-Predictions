@@ -1,12 +1,12 @@
-import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-precomputed-paths';
-import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-precomputed-paths';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-precomputed-paths';
-import { applyTeamPalette } from './palette.mjs?v=20261205-precomputed-paths';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-precomputed-paths';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-precomputed-paths';
-import { createLiveFeed } from './live.mjs?v=20261205-precomputed-paths';
-import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-precomputed-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-conditional-odds';
+import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-conditional-odds';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-conditional-odds';
+import { applyTeamPalette } from './palette.mjs?v=20261205-conditional-odds';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-conditional-odds';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-conditional-odds';
+import { createLiveFeed } from './live.mjs?v=20261205-conditional-odds';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-conditional-odds';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -40,7 +40,7 @@ function displayPercent(estimate, { suffix = true } = {}) {
 function estimateLabel(estimate) {
   if (estimate?.source === 'mathematical') return estimate.probability === 1 ? 'Mathematically clinched' : 'Mathematically ruled out';
   return ({ market: 'Kalshi market quote', 'market-calibrated': 'Kalshi-calibrated model', 'conditional-market': 'Kalshi-calibrated scenario',
-    model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
+    'conditional-model': 'Scenario estimate', model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
 }
 function estimateInterval(estimate) {
   return estimate?.interval && !estimate.exact ? formatPercentInterval(estimate.interval) : '';
@@ -63,7 +63,7 @@ function estimateCaption(estimate) {
     } catch { /* Retain the source label without an invalid link. */ }
   }
   const pieces = [label];
-  if (anchor?.stale || state.data?.futures?.stale) pieces.push('Last known quote · refresh delayed');
+  if (anchor && (anchor.stale || state.data?.futures?.stale)) pieces.push('Last known quote · refresh delayed');
   if (anchor?.quoteAsOf) pieces.push(`Quote checked ${escapeHtml(dateLabel(anchor.quoteAsOf))}`);
   if (estimate.interval) pieces.push(`95% range ${escapeHtml(estimateInterval(estimate))}`);
   const effective = effectiveSamplesLabel(estimate);
@@ -77,6 +77,13 @@ function estimateDifference(current, baseline) {
   if (current.source === 'market' && baseline.source === 'market') return null;
   return calibratedDifference(current, baseline);
 }
+// A scenario's change must use the same game model on both sides. Comparing a
+// modeled scenario with a different market midpoint can make a loss look helpful.
+function comparisonBaseline(metric, team = state.team) {
+  const samples = state.rawBaseline?.iterations || 0;
+  return hasPicks() ? modelEstimateFor(getRow(state.rawBaseline, team), metric, samples)
+    : estimateFor(getRow(state.baseline, team), metric, samples);
+}
 function reprojectResults() {
   if (!state.data) return;
   state.baseline = projectResult(state.data, state.rawBaseline, { baseline: state.rawBaseline, picks: {}, focusTeam: state.team });
@@ -86,10 +93,10 @@ function reprojectResults() {
 function percent(p, { sign = true, samples = 0 } = {}) {
   return formatPercent(p, { suffix: sign, samples });
 }
-function delta(p, baseline, { compact = false } = {}) {
+function delta(p, baseline, { compact = false, reference = 'baseline' } = {}) {
   if (!validNumber(p) || !validNumber(baseline)) return '';
-  if (p === baseline) return compact ? '' : 'No change from baseline';
-  return `${formatPoints(p - baseline)}${compact ? '' : ' vs. baseline'}`;
+  if (p === baseline) return compact ? '' : `No change from ${reference}`;
+  return `${formatPoints(p - baseline)}${compact ? '' : ` vs. ${reference}`}`;
 }
 function deltaClass(p, baseline) {
   if (!validNumber(p) || !validNumber(baseline) || Math.abs(p - baseline) < .0005) return '';
@@ -305,11 +312,11 @@ function renderSummary() {
   const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl']];
   $('summary-cards').innerHTML = labels.map(([key, label]) => {
     const samples = state.rawResult?.iterations || 0;
-    const estimate = estimateFor(row, key, samples), baseEstimate = estimateFor(baseline, key, state.rawBaseline?.iterations || 0);
+    const estimate = estimateFor(row, key, samples), baseEstimate = comparisonBaseline(key);
     const value = estimate?.probability, ready = validNumber(value);
-    const difference = hasPicks() ? delta(value, baseEstimate?.probability) : 'Unpicked baseline';
+    const difference = hasPicks() ? delta(value, baseEstimate?.probability, { reference: 'model baseline' }) : 'Unpicked baseline';
     const differenceBounds = ready && hasPicks() ? estimateDifference(estimate, baseEstimate) : null;
-    const comparisonTitle = differenceBounds ? `Sampling range for this change: ${formatPointsInterval(differenceBounds)}. Market quotes are held fixed; the range describes simulation noise.` : '';
+    const comparisonTitle = differenceBounds ? `Compared with the same game-odds model before your picks. Sampling range for this change: ${formatPointsInterval(differenceBounds)}.` : '';
     return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
   }).join('');
   $('expected-wins').textContent = state.rawResult?.iterations > 0 && row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
@@ -317,15 +324,15 @@ function renderSummary() {
 
 function renderStandings() {
   const resultMap = new Map((state.result?.teams || []).map(row => [row.id, row]));
-  const baselineMap = new Map((state.baseline?.teams || []).map(row => [row.id, row]));
   const teams = state.data.teams.filter(team => team.conference === state.conference).sort((a, b) => (resultMap.get(b.id)?.[state.sort] ?? b.rating) - (resultMap.get(a.id)?.[state.sort] ?? a.rating) || a.id.localeCompare(b.id));
   $('standings-body').innerHTML = teams.map(team => {
-    const row = resultMap.get(team.id), base = baselineMap.get(team.id);
+    const row = resultMap.get(team.id);
     const cells = ['playoff', 'division', 'bye', 'champion'].map(key => {
       const estimate = estimateFor(row, key, state.rawResult?.iterations || 0);
       const source = estimate?.source === 'mathematical' ? estimate.probability === 1 ? 'Clinched' : 'Ruled out'
-        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
-      return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
+        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', 'conditional-model': 'Scenario', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
+      const base = comparisonBaseline(key, team.id);
+      return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(estimate.probability, base.probability)}" title="Change from the model baseline">${escapeHtml(delta(estimate.probability, base.probability, { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
     }).join('');
     return `<tr class="${team.id === state.team ? 'selected' : ''}"><td><button type="button" class="table-team" data-team="${escapeHtml(team.id)}" aria-label="Explore ${escapeHtml(team.name)}"><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy"><span>${escapeHtml(team.id)}<span class="division-label">${escapeHtml(team.division)}</span></span></button></td><td class="table-record">${recordLabel(state.records.get(team.id))}</td>${cells}</tr>`;
   }).join('');
@@ -488,7 +495,7 @@ function renderSampling() {
   const effective = effectiveSamplesLabel(estimate);
   if (effective) detail += ` ${effective} after calibration; all ${samples.toLocaleString()} raw seasons are retained.`;
   if (hasPicks() && baseline) {
-    const bounds = estimateDifference(estimate, estimateFor(baseline, state.rootingMetric, state.rawBaseline?.iterations || 0));
+    const bounds = estimateDifference(estimate, comparisonBaseline(state.rootingMetric));
     detail += ` Baseline model: ${(state.rawBaseline?.iterations || 0).toLocaleString()} samples; change range ${bounds ? formatPointsInterval(bounds) : 'pending'}.`;
   }
   $('sampling-detail').textContent = detail;
@@ -560,7 +567,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-precomputed-paths', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-conditional-odds', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;

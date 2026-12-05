@@ -1,10 +1,10 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-precomputed-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
-import { formatPercent } from './format.mjs?v=20261205-precomputed-paths';
-import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-precomputed-paths';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-precomputed-paths';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261205-stable-paths';
-import { clinchedOutcomes } from './clinch.mjs?v=20261205-stable-paths';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-conditional-odds';
+import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
+import { formatPercent } from './format.mjs?v=20261205-conditional-odds';
+import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-conditional-odds';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-conditional-odds';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261205-conditional-odds';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-conditional-odds';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -352,7 +352,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-precomputed-paths', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-conditional-odds', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }

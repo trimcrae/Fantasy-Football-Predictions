@@ -3,7 +3,7 @@
  * NFL rules: https://www.nfl.com/standings/tie-breaking-procedures
  * A missing certificate means unknown, never evidence of elimination.
  */
-import { rankSeason } from './engine.mjs?v=20261205-precomputed-paths';
+import { rankSeason } from './engine.mjs?v=20261205-conditional-odds';
 
 export const CLINCH_VERSION = 1;
 const cache = new WeakMap();

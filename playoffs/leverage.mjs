@@ -1,6 +1,6 @@
-import { createSimulator } from './engine.mjs?v=20261205-precomputed-paths';
-import { differenceInterval } from './precision.mjs?v=20261205-precomputed-paths';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-precomputed-paths';
+import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
+import { differenceInterval } from './precision.mjs?v=20261205-conditional-odds';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-conditional-odds';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
@@ -73,7 +73,7 @@ export function leverageKey(data, { picks = {}, gameId, seed = 20261205 } = {}) 
   return `leverage-v2:${scenarioKey(data, others, seed)}:${encodeURIComponent(gameId)}`;
 }
 
-/** Reproject a saved raw pair with current futures prices, without new samples. */
+/** Decorate a saved conditional pair without changing its shared-season odds. */
 export function projectLeverageResult(data, input, { baseline = input.raw?.baseline || input.baseline,
   picks = input.raw?.picks || input.picks || {} } = {}) {
   const raw = input.raw || input;
@@ -138,9 +138,9 @@ export function createLeverageJob(data, { picks = {}, gameId, seed = 20261205, a
       const homeResult = homeSimulator.run(count);
       const awayResult = awaySimulator.run(count);
       const iterationsPerBranch = homeResult.iterations;
-      const hasFutures = contextData.futures?.quotes?.length > 0;
-      const baseline = hasFutures ? baselineProvider ? baselineProvider(iterationsPerBranch)
-        : reference.runTo(Math.max(20000, iterationsPerBranch)) : reference.result();
+      // Both branches force a result, so conditional estimates need no extra
+      // baseline simulation. Offline builders may supply an already saved one.
+      const baseline = baselineProvider ? baselineProvider(iterationsPerBranch) : reference.result();
       const raw = { key, gameId, home: game.home, away: game.away, week: game.week,
         iterationsPerBranch, homeResult, awayResult, baseline, picks: otherPicks };
       return projectLeverageResult(contextData, raw, { baseline, picks: otherPicks });

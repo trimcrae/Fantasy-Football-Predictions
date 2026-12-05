@@ -3,16 +3,17 @@
  *
  * A cell is seed*3+stage: miss=seed0, then seeds1..7; stage0 means no
  * conference title, stage1 means a conference title only, stage2 a Super Bowl
- * title. Slots1/2 are impossible. Quotes replace baseline event priors; a
- * forced scenario transports its MODEL likelihood ratio over this joint space.
- * Raw simulations are retained in full. Calibration weights can reduce their
- * effective size, which is reported separately from their actual count.
+ * title. Slots1/2 are impossible. Quotes describe the unpicked baseline.
+ * Hypothetical scenarios retain the shared season distribution generated from
+ * game odds, with futures-fitted ratings only where direct game quotes are absent.
+ * Independent per-team terminal weights must not change other games implicitly
+ * or break the requirement that each division has exactly one winner.
  */
-import { createSimulator } from './engine.mjs?v=20261205-precomputed-paths';
-import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-precomputed-paths';
-import { clinchedOutcomes } from './clinch.mjs?v=20261205-precomputed-paths';
+import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
+import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-conditional-odds';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-conditional-odds';
 
-export const ANCHOR_VERSION = 1;
+export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;
 export const ANCHOR_METRICS = Object.freeze(['playoff', 'division', 'bye', 'conference', 'champion',
   ...Array.from({ length: 7 }, (_, i) => `seed${i + 1}`),
@@ -198,13 +199,13 @@ export function fitMarketPrior(counts, quotes, { divisionSlots = 4 } = {}) {
   const fitted = exact || fitBounds(base.probabilities, quotes, divisionSlots, true);
   let result;
   if (!fitted) result = { status: 'inconsistent', base,
-    warnings: ['A coherent joint fit could not be found within the quoted bid–ask ranges. Conditional estimates use the simulation model for this team.'] };
+    warnings: ['A coherent joint fit could not be found within the quoted bid–ask ranges. Unquoted baseline estimates use the simulation model for this team.'] };
   else {
     const adjustments = quotes.map(quote => ({ metric: quote.metric, market: quote.probability,
       fitted: eventMass(fitted.probabilities, jointMask(quote.metric, divisionSlots)) }))
       .filter(item => Math.abs(item.fitted - item.market) > 1e-7);
     result = { ...fitted, base, status: exact ? 'exact' : 'spread-fit', adjustments,
-      warnings: exact ? [] : ['The market midpoints are not jointly consistent. Conditional calibration uses a coherent distribution within the quoted bid–ask ranges; baseline quotes remain unchanged.'] };
+      warnings: exact ? [] : ['The market midpoints are not jointly consistent. Unquoted baseline estimates use a coherent distribution within the quoted bid–ask ranges; direct quotes remain unchanged.'] };
   }
   fitCache.set(key, result);
   while (fitCache.size > 192) fitCache.delete(fitCache.keys().next().value);
@@ -237,6 +238,19 @@ function rawProbability(row, metric) {
   return row[metric] ?? null;
 }
 
+/** Recover the simulation estimate even when a displayed row has market prices. */
+export function modelEstimateFor(row, metric, samples = 0, { divisionSlots: slots = 4 } = {}) {
+  const counts = row?.jointCounts;
+  const validCounts = Array.isArray(counts) && counts.length === JOINT_SIZE
+    && counts.every(value => Number.isSafeInteger(value) && value >= 0) && !counts[1] && !counts[2];
+  const observations = validCounts ? total(counts) : samples;
+  const probability = observations ? validCounts
+    ? eventMass(counts, jointMask(metric, slots)) / observations : rawProbability(row, metric) : null;
+  return { probability, source: 'model', interval: probabilityInterval(probability, observations),
+    rawProbability: probability, samples: observations, baselineSamples: 0,
+    effectiveSamples: observations, anchor: null, contributors: [], warnings: [] };
+}
+
 /** Read supplied calibrated uncertainty; never invent binomial counts from a quote. */
 export function estimateFor(row, metric, samples = 0) {
   if (row?.estimates?.[metric]) return row.estimates[metric];
@@ -251,54 +265,60 @@ function dirichletVariance(probabilities, derivative, concentration) {
   return Math.max(0, second - mean * mean) / (concentration + 1);
 }
 
-function calibratedInterval(fit, scenario, mask, conditional) {
+function calibratedBaselineInterval(fit, scenario, mask) {
   const pb = fit.base.probabilities, q = fit.probabilities;
-  const weights = q.map((value, cell) => pb[cell] ? value / pb[cell] : 0);
-  const mass = conditional ? total(scenario.probabilities.map((p, cell) => p * weights[cell])) : 1;
-  const posterior = conditional ? scenario.probabilities.map((p, cell) => p * weights[cell] / mass) : q;
-  const probability = clamp(eventMass(posterior, mask));
-  const coefficients = fit.basis.map(vector => posterior.reduce((sum, p, cell) => sum + p * (mask[cell] - probability) * vector[cell], 0));
+  const probability = clamp(eventMass(q, mask));
+  const coefficients = fit.basis.map(vector => q.reduce((sum, p, cell) => sum + p * (mask[cell] - probability) * vector[cell], 0));
   const projection = cell => coefficients.reduce((sum, coefficient, index) => sum + coefficient * fit.basis[index][cell], 0);
   const baselineGradient = q.map((value, cell) => pb[cell] ? value / pb[cell]
-    * ((conditional ? 0 : mask[cell] - probability) - projection(cell)) : 0);
+    * (mask[cell] - probability - projection(cell)) : 0);
   const baselineVariance = dirichletVariance(pb, baselineGradient, fit.base.concentration);
-  const scenarioGradient = weights.map((weight, cell) => weight / mass * (mask[cell] - probability));
-  const scenarioVariance = conditional ? dirichletVariance(scenario.probabilities, scenarioGradient, scenario.concentration) : 0;
-  // Common random draws correlate the two estimates. This Cauchy bound avoids
-  // falsely assuming independence when their covariance has not been stored.
-  const standardError = Math.sqrt(baselineVariance) + Math.sqrt(scenarioVariance);
+  const standardError = Math.sqrt(baselineVariance);
   let low = probability, high = probability;
   if (probability > 0 && probability < 1 && standardError > 0) {
     const shift = Z95 * standardError / (probability * (1 - probability));
     low = logistic(logit(probability) - shift); high = logistic(logit(probability) + shift);
   }
-  const counts = scenario.counts || [];
-  const weightedCount = counts.reduce((sum, count, cell) => sum + count * weights[cell], 0);
-  const squaredCount = counts.reduce((sum, count, cell) => sum + count * weights[cell] ** 2, 0);
-  const weightedEffective = conditional ? squaredCount ? weightedCount ** 2 / squaredCount : 0 : scenario.samples;
   const varianceEffective = standardError > 0 ? probability * (1 - probability) / standardError ** 2 : scenario.samples;
-  const effectiveSamples = clamp(Math.min(weightedEffective, varianceEffective), 0, scenario.samples);
-  if (conditional && !weightedCount) { low = 0; high = 1; }
-  return { probability, posterior, effectiveSamples,
+  const effectiveSamples = clamp(varianceEffective, 0, scenario.samples);
+  return { probability, effectiveSamples,
     interval: { estimate: probability, low, high, radius: Math.max(probability - low, high - probability),
       halfWidth: (high - low) / 2, samples: scenario.samples, baselineSamples: fit.base.samples,
-      effectiveSamples, method: 'calibrated-delta', standardError },
-    unsupported: conditional && !weightedCount };
+      effectiveSamples, method: 'calibrated-delta', standardError } };
 }
 
 function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = ANCHOR_METRICS, certainties = {} }) {
-  if (!quotes.length) return row;
   const slots = divisionSlots(data, row.id);
+  if (conditional) {
+    // A futures quote is unconditional, not a quote for these selected results.
+    // All clubs must continue to describe the same simulated seasons. The input
+    // model already fits unquoted games to futures without changing quoted games.
+    const estimates = Object.fromEntries(metrics.map(metric => [metric,
+      { ...modelEstimateFor(row, metric, samples, { divisionSlots: slots }), source: 'conditional-model' }]));
+    const projected = { ...row, estimates, coherentEstimates: estimates,
+      calibration: { status: 'conditional-model', warnings: [], adjustments: [],
+        baselineSamples: 0, marketMetrics: [], method: 'fixed-game-probabilities' } };
+    for (const metric of ['playoff', 'division', 'bye', 'conference', 'champion']) {
+      if (estimates[metric]) projected[metric] = estimates[metric].probability;
+    }
+    if (estimates.seed1 && estimates.seed7) {
+      projected.seeds = Array.from({ length: 7 }, (_, index) => estimates[`seed${index + 1}`].probability);
+      projected.coherentSeeds = projected.seeds;
+    }
+    if (estimates.seedLe1 && estimates.seedLe7) {
+      projected.seedCdf = Array.from({ length: 7 }, (_, index) => estimates[`seedLe${index + 1}`].probability);
+    }
+    if (estimates.playoff) projected.coherentPlayoff = estimates.playoff.probability;
+    return projected;
+  }
+  if (!quotes.length) return row;
   const facts = Object.entries(certainties).filter(([metric]) => metric !== 'out' && ANCHOR_METRICS.includes(metric));
   const support = CELLS.filter(cell => facts.every(([metric, fact]) => jointMask(metric, slots)[cell] === fact.probability));
   // For an unpicked clinch, facts replace obsolete prices for the same events.
-  // Conditional scenarios retain the unpicked market prior and restrict only
-  // their own outcome support; that avoids applying the scenario evidence twice.
-  const fittingQuotes = conditional ? quotes : [...quotes.filter(quote => !certainties[quote.metric]),
+  const fittingQuotes = [...quotes.filter(quote => !certainties[quote.metric]),
     ...facts.map(([metric, fact]) => ({ metric, probability: fact.probability }))];
   const fit = fitMarketPrior(reference?.jointCounts, fittingQuotes, { divisionSlots: slots });
   const scenario = smoothed(row.jointCounts, support);
-  if (scenario) scenario.counts = row.jointCounts;
   const usable = ['exact', 'spread-fit'].includes(fit.status) && scenario?.samples > 0;
   const estimates = {}, coherentEstimates = {};
   for (const metric of metrics) {
@@ -307,16 +327,13 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
     const metadata = { rawProbability: raw, samples, baselineSamples,
       anchor: anchor?.quote || null, contributors: quotes, calibrationStatus: fit.status, warnings: [...fit.warnings] };
     if (usable) {
-      const projected = calibratedInterval(fit, scenario, jointMask(metric, slots), conditional);
+      const projected = calibratedBaselineInterval(fit, scenario, jointMask(metric, slots));
       coherentEstimates[metric] = { ...metadata, probability: projected.probability,
-        source: conditional ? 'conditional-market' : 'market-calibrated',
-        interval: projected.interval, effectiveSamples: projected.effectiveSamples,
-        warnings: projected.unsupported ? [...metadata.warnings,
-          'This conditional sample has no observed support under the market prior; uncertainty spans the full probability range.'] : metadata.warnings };
+        source: 'market-calibrated', interval: projected.interval, effectiveSamples: projected.effectiveSamples };
     } else coherentEstimates[metric] = { ...metadata, probability: raw,
       source: fit.status === 'inconsistent' ? 'model-fallback' : 'model',
       interval: probabilityInterval(raw, samples), effectiveSamples: samples };
-    estimates[metric] = !conditional && anchor ? { ...metadata, probability: anchor.probability,
+    estimates[metric] = anchor ? { ...metadata, probability: anchor.probability,
       source: 'market', interval: null, effectiveSamples: null } : coherentEstimates[metric];
   }
   const projected = { ...row, estimates, coherentEstimates, calibration: { status: fit.status, warnings: fit.warnings,
@@ -371,15 +388,15 @@ export function createAnchorReference(data, { seed = 20261205 } = {}) {
   return references.get(numericSeed);
 }
 
-/** Exact unpicked quote display, or coherent conditional market calibration. */
+/** Exact unpicked quote display, or a conditional shared-season model estimate. */
 export function projectResult(data, rawResult, { baseline = rawResult, picks = {}, focusTeam } = {}) {
   const result = rawResult || emptyResult(data), reference = baseline || emptyResult(data);
   const quotes = cleanQuotes(data), certainties = clinchedOutcomes(data, picks);
-  if (!quotes.length) {
+  const conditional = hasEffectivePicks(data, picks);
+  if (!quotes.length && !conditional) {
     const teams = result.teams.map(row => certifyRow(row, certainties[row.id], result.iterations));
     return teams.every((row, index) => row === result.teams[index]) ? result : { ...result, teams };
   }
-  const conditional = hasEffectivePicks(data, picks);
   const byTeam = new Map(data.teams.map(team => [team.id, quotes.filter(quote => quote.teamId === team.id)]));
   const referenceTeams = new Map(reference.teams.map(row => [row.id, row]));
   const teams = result.teams.map(row => certifyRow(projectTeam(data, row, referenceTeams.get(row.id), byTeam.get(row.id) || [],
@@ -409,7 +426,7 @@ export function projectResult(data, rawResult, { baseline = rawResult, picks = {
     warnings: [...new Set(teams.flatMap(row => row.calibration?.warnings || []))] } };
 }
 
-/** Precision policy uses supplied calibrated variance, never Wilson(p*N,N). */
+/** Unpicked fits use calibrated variance; forced scenarios use actual counts. */
 export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, picks = {}, team,
   metric = 'playoff', mode = 'auto', minimum = 0 } = {}) {
   const certainty = clinchedOutcomes(data, picks)[team]?.[metric];
@@ -421,17 +438,21 @@ export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, pi
       rare: false, precisionMet: true, policy, source: 'mathematical', exact: true };
   }
   const quotes = cleanQuotes(data).filter(quote => quote.teamId === team);
+  if (hasEffectivePicks(data, picks)) return {
+    ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: 'conditional-model',
+    effectiveSamples: rawResult?.iterations || 0,
+  };
   if (!quotes.length) return samplingPlan(rawResult, { team, metric, mode, minimum });
   const policy = samplingPolicy(mode), samples = rawResult?.iterations || 0;
   const floor = Math.max(policy.initial, Number.isSafeInteger(minimum) ? minimum : 0);
-  const max = Math.max(policy.max, floor), conditional = hasEffectivePicks(data, picks);
+  const max = Math.max(policy.max, floor);
   const anchor = directQuote(quotes, metric, divisionSlots(data, team));
-  if (!conditional && anchor) return { done: samples >= floor, reason: samples >= floor ? 'market' : 'initial',
+  if (anchor) return { done: samples >= floor, reason: samples >= floor ? 'market' : 'initial',
     required: floor, target: floor, max, interval: null, rare: false, precisionMet: true, policy, source: 'market' };
   const row = rawResult?.teams.find(candidate => candidate.id === team);
   const reference = baseline?.teams.find(candidate => candidate.id === team);
   if (!row || !reference) return samplingPlan(rawResult, { team, metric, mode, minimum });
-  const projected = projectTeam(data, row, reference, quotes, { samples, baselineSamples: baseline.iterations, conditional, metrics: [metric], certainties: clinchedOutcomes(data, picks)[team] });
+  const projected = projectTeam(data, row, reference, quotes, { samples, baselineSamples: baseline.iterations, conditional: false, metrics: [metric], certainties: clinchedOutcomes(data, picks)[team] });
   const estimate = estimateFor(projected, metric, samples);
   if (!estimate.source.includes('market') || !estimate.interval || estimate.source === 'model-fallback') {
     return samplingPlan(rawResult, { team, metric, mode, minimum });
@@ -463,6 +484,7 @@ export function estimateDifference(first, second) {
   const a = wider(first), b = wider(second);
   return { estimate: first.probability - second.probability, low: Math.max(-1, a.low - b.high),
     high: Math.min(1, a.high - b.low), firstSamples: first.samples, secondSamples: second.samples,
-    matchedSamples: first.samples === second.samples, method: first.source === 'model' && second.source === 'model'
+    matchedSamples: first.samples === second.samples, method: ['model', 'conditional-model', 'mathematical'].includes(first.source)
+      && ['model', 'conditional-model', 'mathematical'].includes(second.source)
       ? 'conservative-marginal' : 'calibrated-marginal', nominalCoverage: .95 };
 }

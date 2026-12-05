@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261205-precomputed-paths';
-import { scenarioKey } from './leverage.mjs?v=20261205-precomputed-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-precomputed-paths';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-conditional-odds';
+import { scenarioKey } from './leverage.mjs?v=20261205-conditional-odds';
+import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-conditional-odds';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
@@ -175,6 +175,7 @@ export function summarizeSeeds(seeds) {
 /** A full, directly conditioned simulation accumulator for exactly one path. */
 export function createTreeSampler(model, path = []) {
   const node = model.node(path);
+  const conditional = Object.keys(node.picks).length > 0;
   const simulator = createSimulator(model.data, {
     picks: node.picks, focusTeam: model.team, seed: model.seed, trackImpacts: false,
   });
@@ -183,7 +184,9 @@ export function createTreeSampler(model, path = []) {
   let projected = null, lastRaw = null, lastFutures = null, lastBaselineCount = -1;
   function displayedRow() {
     const raw = result.teams.find(candidate => candidate.id === model.team);
-    const baseline = model.data.futures?.quotes?.length && result.iterations
+    // Forced paths use the joint season model directly; no separate unpicked
+    // reference simulation is needed to reweight their terminal outcomes.
+    const baseline = !conditional && model.data.futures?.quotes?.length && result.iterations
       ? reference.runTo(Math.max(TREE_INITIAL_SAMPLES, result.iterations)) : reference.result();
     if (lastRaw !== result || lastFutures !== model.data.futures || lastBaselineCount !== baseline.iterations) {
       projected = projectResult(model.data, { ...result, teams: [raw], impacts: [] },
