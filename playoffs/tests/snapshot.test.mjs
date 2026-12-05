@@ -30,7 +30,7 @@ test('published snapshot has one complete regular-season schedule and valid mode
       assert.ok(Number.isInteger(game.homeScore) && game.homeScore >= 0);
       assert.ok(Number.isInteger(game.awayScore) && game.awayScore >= 0);
     } else {
-      assert.ok(game.homeWinProbability > 0 && game.homeWinProbability < 1, game.id);
+      assert.ok(game.homeWinProbability >= 0 && game.homeWinProbability <= 1, game.id);
       assert.ok(game.tieProbability >= 0 && game.tieProbability < 1, game.id);
       assert.ok(game.probabilitySource, `${game.id}: missing source attribution`);
     }

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Playoff Lab — mobile layout test</title>
+  <style>
+    body{margin:0;background:#dfe4e6;color:#172637;font:15px system-ui,sans-serif}
+    header{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;padding:14px}
+    label{display:flex;align-items:center;gap:8px}select{font:inherit;padding:8px}
+    iframe{display:block;width:390px;height:844px;max-width:100%;border:1px solid #95a0a8;margin:0 auto 24px;background:white}
+  </style>
+</head>
+<body>
+  <header><label>Test viewport <select id="width"><option>320</option><option>360</option><option selected>390</option><option>430</option></select> px</label><label>Page <select id="page"><option value="../">Playoff simulator</option><option value="../../picks/">Eliminator picks</option><option value="../../picks/s2026-w13.html">Weekly report</option></select></label><a href="../">Open full page</a></header>
+  <iframe title="Mobile simulator preview" src="../"></iframe>
+  <script>document.querySelector('#width').addEventListener('change',event=>{document.querySelector('iframe').style.width=event.target.value+'px'});document.querySelector('#page').addEventListener('change',event=>{document.querySelector('iframe').src=event.target.value;document.querySelector('header a').href=event.target.value});</script>
+</body>
+</html>

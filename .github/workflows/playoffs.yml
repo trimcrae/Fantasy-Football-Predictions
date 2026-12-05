@@ -52,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,23 +68,39 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python playoffs/build.py
+      - name: Precompute weekly and team leverage charts
+        run: node playoffs/build-leverage.mjs --samples 20000
       - name: Validate the refreshed snapshot with the simulation engine
-        run: node --test playoffs/tests/snapshot.test.mjs
+        run: node --test playoffs/tests/snapshot.test.mjs playoffs/tests/leverage-snapshot.test.mjs
       - name: Publish snapshot to the existing Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add playoffs/data/latest.json
+          git add playoffs/data/latest.json playoffs/data/leverage.json
           if git diff --cached --quiet; then
             echo "Snapshot unchanged."
             exit 0
           fi
-          git commit -m "playoffs: refresh market data and results"
+          git commit -m "playoffs: refresh market data, results and leverage charts"
           for attempt in 1 2 3; do
             git fetch origin master
             # Do not overwrite concurrent source changes or a newer snapshot on conflict.
             git rebase origin/master
             if git push origin HEAD:master; then
+              # GITHUB_TOKEN pushes do not automatically build branch-based Pages.
+              # Request the deployment explicitly using this job's Pages permission.
+              if ! curl --fail-with-body --silent --show-error \
+                --connect-timeout 10 --max-time 60 --retry 2 --retry-delay 2 \
+                -X POST \
+                -H "Accept: application/vnd.github+json" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "X-GitHub-Api-Version: 2026-03-10" \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages/builds"; then
+                echo "::error::Snapshot was pushed, but requesting the Pages build failed. The published site may still serve the previous snapshot."
+                exit 1
+              fi
               exit 0
             fi
             sleep 5
