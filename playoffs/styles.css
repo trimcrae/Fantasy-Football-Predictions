@@ -24,3 +24,9 @@
 .team-identity{flex:1;min-width:0}.team-identity>div{min-width:0;flex:1}.selected-logo{flex-shrink:0}.team-select-wrap{min-width:0;max-width:100%}.team-select-wrap select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}@media(max-width:900px){.outlook-column{display:flex;flex-direction:column}.team-identity{width:100%}}
 
 .game-quote-time{font-size:10px;line-height:1.55;color:var(--muted);margin:5px 0 2px;white-space:normal;overflow-wrap:anywhere}@media(max-width:900px){.game-quote-time{font-size:12px}}
+
+/* Keep wide schedules and tables inside their own scrolling panels. */
+.workspace-grid>*,.outlook-column>*{min-width:0;max-width:100%}.week-tabs,.table-scroll{min-width:0;max-width:100%}
+@media(max-width:900px){.workspace-grid{grid-template-columns:minmax(0,1fr)}.jump-nav a{min-width:0}}
+@media(max-width:650px){.summary-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-card{min-width:0}}
+@media(max-width:370px){.summary-value{font-size:26px;letter-spacing:-1px}.summary-value.long-probability{font-size:23px}.summary-value .percent-sign{font-size:16px}}
