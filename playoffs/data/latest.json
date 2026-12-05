@@ -1,32 +1,24 @@
 {
   "schemaVersion": 1,
   "season": 2026,
-  "generatedAt": "2026-12-05T22:41:52Z",
-  "asOf": "2026-12-05T22:41:52Z",
+  "generatedAt": "2026-12-05T22:53:15Z",
+  "asOf": "2026-12-05T22:53:15Z",
   "currentWeek": 13,
   "sources": [
     {
       "name": "Kalshi NFL game markets",
       "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000",
-      "fetchedAt": "2026-12-05T22:41:51Z",
+      "fetchedAt": null,
       "asOf": "2026-12-05T22:41:51Z",
-      "status": "fresh",
+      "status": "stale",
       "gamesPriced": 28,
-      "detail": "Priority for every quoted remaining game. Bid/ask midpoints; prices include half a payout for ties. Observation time is not order-change time."
-    },
-    {
-      "name": "Kalshi NFL season markets",
-      "url": "https://kalshi.com/nfl/playoff-bracket",
-      "fetchedAt": "2026-12-05T22:41:52Z",
-      "asOf": "2026-12-05T22:41:51Z",
-      "status": "fresh",
-      "contracts": 352,
-      "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities."
+      "detail": "Last known scheduled-game quotes retained after a failed refresh; original observation times are unchanged. The page retries the public feed.",
+      "retainedGames": 28
     },
     {
       "name": "nflverse schedule, results and market lines",
       "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
-      "fetchedAt": "2026-12-05T22:41:51Z",
+      "fetchedAt": "2026-12-05T22:53:14Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Per-quote timestamps are not supplied; fetchedAt is retrieval time"
@@ -34,7 +26,7 @@
     {
       "name": "ESPN completion-status verification",
       "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000",
-      "fetchedAt": "2026-12-05T22:41:51Z",
+      "fetchedAt": "2026-12-05T22:53:14Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Only completed=true events are locked as final"
@@ -42,19 +34,28 @@
     {
       "name": "Inpredictable betting-market rankings",
       "url": "https://stats.inpredictable.com/rankings/nfl.php",
-      "fetchedAt": "2026-12-05T22:41:51Z",
+      "fetchedAt": "2026-12-05T22:53:14Z",
       "asOf": "2026-12-05T05:00:00Z",
       "status": "fresh",
       "detail": "Date published on the rankings page"
     },
     {
+      "name": "Kalshi NFL season markets",
+      "url": "https://kalshi.com/nfl/playoff-bracket",
+      "fetchedAt": "2026-12-05T22:41:52Z",
+      "asOf": "2026-12-05T22:41:51Z",
+      "status": "stale",
+      "contracts": 352,
+      "detail": "Last known futures quotes; the refresh failed. The page retries the public feed."
+    },
+    {
       "name": "Kalshi futures rating calibration",
       "url": "https://external-api.kalshi.com/trade-api/v2/markets",
       "fetchedAt": "2026-12-05T22:41:52Z",
-      "asOf": "2026-12-05T22:41:51Z",
-      "status": "accepted",
-      "quotesUsed": 352,
-      "detail": "Bounded, centered offsets fitted to futures; direct game odds fixed; independent simulation seed improved regularized loss."
+      "asOf": null,
+      "status": "unavailable",
+      "quotesUsed": 0,
+      "detail": "Original ratings retained; no accepted independent-seed calibration improvement."
     }
   ],
   "model": {
@@ -77,28 +78,22 @@
     "probabilityConvention": "homeWinProbability is conditional on no tie; P(home)=(1-tieProbability)*homeWinProbability",
     "remainingSourceCounts": {
       "kalshi": 28,
-      "market-calibrated-rating": 64
+      "rating": 64
     },
     "futuresCalibration": {
       "schemaVersion": 1,
-      "status": "accepted",
+      "status": "unavailable",
       "method": "SPSA with common random numbers and independent-seed validation",
       "methodReference": "https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF",
-      "quoteCount": 352,
-      "marketFamilies": [
-        "champion",
-        "conference",
-        "division",
-        "playoff",
-        "seeding"
-      ],
-      "optimizationSteps": 60,
+      "quoteCount": 0,
+      "marketFamilies": [],
+      "optimizationSteps": 0,
       "samples": {
         "optimization": 4000,
         "validation": 30000
       },
-      "modelEvaluations": 125,
-      "totalSimulatedSeasons": 552000,
+      "modelEvaluations": 0,
+      "totalSimulatedSeasons": 0,
       "seeds": {
         "optimization": 20261205,
         "validation": 1374772829,
@@ -122,95 +117,47 @@
       "lockedGames": 208,
       "finalGames": 180,
       "lockedQuotedGames": 28,
-      "quoteAsOf": "2026-12-05T22:41:51Z",
+      "quoteAsOf": null,
       "offsets": {
-        "ARI": -0.2031775259705459,
-        "ATL": 0.036110310487583015,
-        "BAL": 0.39677636125161797,
-        "BUF": -0.27046756753872525,
-        "CAR": -0.47824032020958274,
-        "CHI": -0.7326302890853756,
-        "CIN": 0.5595057428850179,
-        "CLE": -0.36413197355572113,
-        "DAL": -0.04469021707200129,
-        "DEN": -0.016502725646655808,
-        "DET": -0.2431367449114841,
-        "GB": 0.37222346490874414,
-        "HOU": 0.03953470702767812,
-        "IND": -0.03681429277790608,
-        "JAX": 0.1465305002410348,
-        "KC": 0.24919526985881288,
-        "LA": 0.11432125257112088,
-        "LAC": -0.08749313399098896,
-        "LV": 0.023576058754257702,
-        "MIA": -0.13534082287340174,
-        "MIN": 0.37528502806951836,
-        "NE": 0.19601085129559662,
-        "NO": -0.3632358060310661,
-        "NYG": 0.09674415241374124,
-        "NYJ": -0.11203290358990732,
-        "PHI": -0.02017444126178392,
-        "PIT": -0.07692228306011348,
-        "SEA": 0.4148338823125396,
-        "SF": 0.36882251353662543,
-        "TB": 0.031260482172573975,
-        "TEN": 0.12717394240602486,
-        "WAS": -0.36291347261722784
+        "ARI": 0,
+        "ATL": 0,
+        "BAL": 0,
+        "BUF": 0,
+        "CAR": 0,
+        "CHI": 0,
+        "CIN": 0,
+        "CLE": 0,
+        "DAL": 0,
+        "DEN": 0,
+        "DET": 0,
+        "GB": 0,
+        "HOU": 0,
+        "IND": 0,
+        "JAX": 0,
+        "KC": 0,
+        "LA": 0,
+        "LAC": 0,
+        "LV": 0,
+        "MIA": 0,
+        "MIN": 0,
+        "NE": 0,
+        "NO": 0,
+        "NYG": 0,
+        "NYJ": 0,
+        "PHI": 0,
+        "PIT": 0,
+        "SEA": 0,
+        "SF": 0,
+        "TB": 0,
+        "TEN": 0,
+        "WAS": 0
       },
-      "warnings": [],
-      "lossBefore": 0.00031189677444444015,
-      "lossAfter": 0.00020895472456003593,
-      "trainingLossBefore": {
-        "total": 0.00031805338150514095,
-        "market": 0.00031805338150514095,
-        "regularization": 0,
-        "byFamily": {
-          "champion": 0.00011923345588235295,
-          "conference": 0.00020815073529411758,
-          "division": 0.0004718455882352943,
-          "playoff": 0.0006892654411764713,
-          "seeding": 0.00010177168693746847
-        }
-      },
-      "trainingLossAfter": {
-        "total": 0.00020944886059963376,
-        "market": 0.00019722996633420617,
-        "regularization": 0.00001221889426542758,
-        "byFamily": {
-          "champion": 0.00004700183823529414,
-          "conference": 0.0000998069852941176,
-          "division": 0.00020577757352941204,
-          "playoff": 0.0005287604779411768,
-          "seeding": 0.00010480295667103025
-        }
-      },
-      "validationLossBefore": {
-        "total": 0.00031189677444444015,
-        "market": 0.00031189677444444015,
-        "regularization": 0,
-        "byFamily": {
-          "champion": 0.0000942407843137255,
-          "conference": 0.00019881571895424827,
-          "division": 0.0004653114705882356,
-          "playoff": 0.0007030113627450983,
-          "seeding": 0.00009810453562089313
-        }
-      },
-      "validationLossAfter": {
-        "total": 0.00020895472456003593,
-        "market": 0.00019673583029460834,
-        "regularization": 0.00001221889426542758,
-        "byFamily": {
-          "champion": 0.000033743921568627466,
-          "conference": 0.00009410908496732024,
-          "division": 0.0002019721241830067,
-          "playoff": 0.0005509920816993472,
-          "seeding": 0.0001028619390547401
-        }
-      },
-      "candidateLossAfter": 0.00020895472456003593
-    },
-    "ratingAdjustmentSource": "kalshi-futures"
+      "warnings": [
+        "The retained futures collection is explicitly stale; original ratings are retained."
+      ],
+      "lossBefore": null,
+      "lossAfter": null
+    }
   },
   "teams": [
     {
@@ -219,7 +166,7 @@
       "shortName": "Cardinals",
       "conference": "NFC",
       "division": "West",
-      "rating": -8.403177525970545,
+      "rating": -8.2,
       "sourceRating": -9.3,
       "color": "#97233F",
       "baseRating": -8.2
@@ -230,7 +177,7 @@
       "shortName": "Falcons",
       "conference": "NFC",
       "division": "South",
-      "rating": -2.963889689512417,
+      "rating": -3,
       "sourceRating": -4.1,
       "color": "#A71930",
       "baseRating": -3
@@ -241,7 +188,7 @@
       "shortName": "Ravens",
       "conference": "AFC",
       "division": "North",
-      "rating": -0.9032236387483821,
+      "rating": -1.3,
       "sourceRating": -2.4,
       "color": "#241773",
       "baseRating": -1.3
@@ -252,7 +199,7 @@
       "shortName": "Bills",
       "conference": "AFC",
       "division": "East",
-      "rating": 6.629532432461275,
+      "rating": 6.9,
       "sourceRating": 5.8,
       "color": "#00338D",
       "baseRating": 6.9
@@ -263,7 +210,7 @@
       "shortName": "Panthers",
       "conference": "NFC",
       "division": "South",
-      "rating": -1.2782403202095827,
+      "rating": -0.8,
       "sourceRating": -1.9,
       "color": "#0085CA",
       "baseRating": -0.8
@@ -274,7 +221,7 @@
       "shortName": "Bears",
       "conference": "NFC",
       "division": "North",
-      "rating": 5.867369710914624,
+      "rating": 6.6,
       "sourceRating": 5.5,
       "color": "#0B162A",
       "baseRating": 6.6
@@ -285,7 +232,7 @@
       "shortName": "Bengals",
       "conference": "AFC",
       "division": "North",
-      "rating": 4.959505742885018,
+      "rating": 4.4,
       "sourceRating": 3.3,
       "color": "#FB4F14",
       "baseRating": 4.4
@@ -296,7 +243,7 @@
       "shortName": "Browns",
       "conference": "AFC",
       "division": "North",
-      "rating": -4.864131973555721,
+      "rating": -4.5,
       "sourceRating": -5.6,
       "color": "#311D00",
       "baseRating": -4.5
@@ -307,7 +254,7 @@
       "shortName": "Cowboys",
       "conference": "NFC",
       "division": "East",
-      "rating": 1.1553097829279986,
+      "rating": 1.2,
       "sourceRating": 0.1,
       "color": "#003594",
       "baseRating": 1.2
@@ -318,7 +265,7 @@
       "shortName": "Broncos",
       "conference": "AFC",
       "division": "West",
-      "rating": 3.9834972743533443,
+      "rating": 4,
       "sourceRating": 2.9,
       "color": "#FB4F14",
       "baseRating": 4
@@ -329,7 +276,7 @@
       "shortName": "Lions",
       "conference": "NFC",
       "division": "North",
-      "rating": 4.256863255088516,
+      "rating": 4.5,
       "sourceRating": 3.4,
       "color": "#0076B6",
       "baseRating": 4.5
@@ -340,7 +287,7 @@
       "shortName": "Packers",
       "conference": "NFC",
       "division": "North",
-      "rating": 2.672223464908744,
+      "rating": 2.3,
       "sourceRating": 1.2,
       "color": "#203731",
       "baseRating": 2.3
@@ -351,7 +298,7 @@
       "shortName": "Texans",
       "conference": "AFC",
       "division": "South",
-      "rating": 3.439534707027678,
+      "rating": 3.4,
       "sourceRating": 2.3,
       "color": "#03202F",
       "baseRating": 3.4
@@ -362,7 +309,7 @@
       "shortName": "Colts",
       "conference": "AFC",
       "division": "South",
-      "rating": -5.5368142927779065,
+      "rating": -5.5,
       "sourceRating": -6.6,
       "color": "#002C5F",
       "baseRating": -5.5
@@ -373,7 +320,7 @@
       "shortName": "Jaguars",
       "conference": "AFC",
       "division": "South",
-      "rating": 5.846530500241035,
+      "rating": 5.7,
       "sourceRating": 4.6,
       "color": "#006778",
       "baseRating": 5.7
@@ -384,7 +331,7 @@
       "shortName": "Chiefs",
       "conference": "AFC",
       "division": "West",
-      "rating": 6.649195269858813,
+      "rating": 6.4,
       "sourceRating": 5.3,
       "color": "#E31837",
       "baseRating": 6.4
@@ -395,7 +342,7 @@
       "shortName": "Rams",
       "conference": "NFC",
       "division": "West",
-      "rating": 5.314321252571121,
+      "rating": 5.2,
       "sourceRating": 4.1,
       "color": "#003594",
       "baseRating": 5.2
@@ -406,7 +353,7 @@
       "shortName": "Chargers",
       "conference": "AFC",
       "division": "West",
-      "rating": -6.287493133990989,
+      "rating": -6.2,
       "sourceRating": -7.3,
       "color": "#0080C6",
       "baseRating": -6.2
@@ -417,7 +364,7 @@
       "shortName": "Raiders",
       "conference": "AFC",
       "division": "West",
-      "rating": -3.1764239412457425,
+      "rating": -3.2,
       "sourceRating": -4.3,
       "color": "#000000",
       "baseRating": -3.2
@@ -428,7 +375,7 @@
       "shortName": "Dolphins",
       "conference": "AFC",
       "division": "East",
-      "rating": -9.235340822873402,
+      "rating": -9.1,
       "sourceRating": -10.2,
       "color": "#008E97",
       "baseRating": -9.1
@@ -439,7 +386,7 @@
       "shortName": "Vikings",
       "conference": "NFC",
       "division": "North",
-      "rating": 4.175285028069518,
+      "rating": 3.8,
       "sourceRating": 2.7,
       "color": "#4F2683",
       "baseRating": 3.8
@@ -450,7 +397,7 @@
       "shortName": "Patriots",
       "conference": "AFC",
       "division": "East",
-      "rating": -3.5039891487044037,
+      "rating": -3.7,
       "sourceRating": -4.8,
       "color": "#002244",
       "baseRating": -3.7
@@ -461,7 +408,7 @@
       "shortName": "Saints",
       "conference": "NFC",
       "division": "South",
-      "rating": -5.5632358060310665,
+      "rating": -5.2,
       "sourceRating": -6.3,
       "color": "#D3BC8D",
       "baseRating": -5.2
@@ -472,7 +419,7 @@
       "shortName": "Giants",
       "conference": "NFC",
       "division": "East",
-      "rating": -1.8032558475862586,
+      "rating": -1.9,
       "sourceRating": -3,
       "color": "#0B2265",
       "baseRating": -1.9
@@ -483,7 +430,7 @@
       "shortName": "Jets",
       "conference": "AFC",
       "division": "East",
-      "rating": -2.1120329035899075,
+      "rating": -2,
       "sourceRating": -3.1,
       "color": "#125740",
       "baseRating": -2
@@ -494,7 +441,7 @@
       "shortName": "Eagles",
       "conference": "NFC",
       "division": "East",
-      "rating": -3.720174441261784,
+      "rating": -3.7,
       "sourceRating": -4.8,
       "color": "#004C54",
       "baseRating": -3.7
@@ -505,7 +452,7 @@
       "shortName": "Steelers",
       "conference": "AFC",
       "division": "North",
-      "rating": 0.023077716939886528,
+      "rating": 0.1,
       "sourceRating": -1,
       "color": "#FFB612",
       "baseRating": 0.1
@@ -516,7 +463,7 @@
       "shortName": "Seahawks",
       "conference": "NFC",
       "division": "West",
-      "rating": 5.414833882312539,
+      "rating": 5,
       "sourceRating": 3.9,
       "color": "#002244",
       "baseRating": 5
@@ -527,7 +474,7 @@
       "shortName": "49ers",
       "conference": "NFC",
       "division": "West",
-      "rating": 6.368822513536625,
+      "rating": 6,
       "sourceRating": 4.9,
       "color": "#AA0000",
       "baseRating": 6
@@ -538,7 +485,7 @@
       "shortName": "Buccaneers",
       "conference": "NFC",
       "division": "South",
-      "rating": -0.7687395178274261,
+      "rating": -0.8,
       "sourceRating": -1.9,
       "color": "#D50A0A",
       "baseRating": -0.8
@@ -549,7 +496,7 @@
       "shortName": "Titans",
       "conference": "AFC",
       "division": "South",
-      "rating": -5.872826057593975,
+      "rating": -6,
       "sourceRating": -7.1,
       "color": "#0C2340",
       "baseRating": -6
@@ -560,7 +507,7 @@
       "shortName": "Commanders",
       "conference": "NFC",
       "division": "East",
-      "rating": -0.7629134726172279,
+      "rating": -0.4,
       "sourceRating": -1.5,
       "color": "#5A1414",
       "baseRating": -0.4
@@ -4724,17 +4671,17 @@
       "homeMargin": -7,
       "totalPoints": 40.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
-      "homeMoneyline": 262,
-      "awayMoneyline": -324,
+      "homeMoneyline": 263,
+      "awayMoneyline": -326,
       "postedHomeMargin": -7,
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
-          "homeWinProbability": 0.26551776,
+          "homeWinProbability": 0.264698207,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
@@ -4788,7 +4735,7 @@
       "homeMargin": -6.5,
       "totalPoints": 53.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 260,
       "awayMoneyline": -326,
@@ -4796,7 +4743,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.266316579,
           "tieProbability": 0.003357113,
@@ -4852,7 +4799,7 @@
       "homeMargin": -5.5,
       "totalPoints": 43.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 224,
       "awayMoneyline": -273,
@@ -4860,7 +4807,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.296615561,
           "tieProbability": 0.003357113,
@@ -4916,7 +4863,7 @@
       "homeMargin": 3,
       "totalPoints": 43.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -167,
       "awayMoneyline": 141,
@@ -4924,7 +4871,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.601177051,
           "tieProbability": 0.003357113,
@@ -4980,7 +4927,7 @@
       "homeMargin": 6,
       "totalPoints": 41.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -297,
       "awayMoneyline": 242,
@@ -4988,7 +4935,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.718985801,
           "tieProbability": 0.003357113,
@@ -5044,17 +4991,17 @@
       "homeMargin": -7,
       "totalPoints": 46.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
-      "homeMoneyline": 275,
-      "awayMoneyline": -341,
+      "homeMoneyline": 278,
+      "awayMoneyline": -347,
       "postedHomeMargin": -7,
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
-          "homeWinProbability": 0.256432621,
+          "homeWinProbability": 0.254170789,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
@@ -5108,7 +5055,7 @@
       "homeMargin": -3.5,
       "totalPoints": 42.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 167,
       "awayMoneyline": -200,
@@ -5116,7 +5063,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.35971223,
           "tieProbability": 0.003357113,
@@ -5172,7 +5119,7 @@
       "homeMargin": 16.5,
       "totalPoints": 36.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -1520,
       "awayMoneyline": 880,
@@ -5180,7 +5127,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.901913296,
           "tieProbability": 0.003357113,
@@ -5236,17 +5183,17 @@
       "homeMargin": -3.5,
       "totalPoints": 37.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 162,
-      "awayMoneyline": -194,
+      "awayMoneyline": -193,
       "postedHomeMargin": -3.5,
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
-          "homeWinProbability": 0.366455602,
+          "homeWinProbability": 0.366864498,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
@@ -5300,7 +5247,7 @@
       "homeMargin": -8.5,
       "totalPoints": 44.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 390,
       "awayMoneyline": -510,
@@ -5308,7 +5255,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.196204567,
           "tieProbability": 0.003357113,
@@ -5364,7 +5311,7 @@
       "homeMargin": 7,
       "totalPoints": 44.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -329,
       "awayMoneyline": 266,
@@ -5372,7 +5319,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.737315846,
           "tieProbability": 0.003357113,
@@ -5428,7 +5375,7 @@
       "homeMargin": -1.5,
       "totalPoints": 36.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 112,
       "awayMoneyline": -131,
@@ -5436,7 +5383,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.45408083,
           "tieProbability": 0.003357113,
@@ -5492,17 +5439,17 @@
       "homeMargin": 7,
       "totalPoints": 51.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
-      "homeMoneyline": -327,
-      "awayMoneyline": 264,
+      "homeMoneyline": -329,
+      "awayMoneyline": 266,
       "postedHomeMargin": 7,
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
-          "homeWinProbability": 0.735976454,
+          "homeWinProbability": 0.737315846,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
@@ -5556,7 +5503,7 @@
       "homeMargin": -6,
       "totalPoints": 39.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 222,
       "awayMoneyline": -271,
@@ -5564,7 +5511,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.298322639,
           "tieProbability": 0.003357113,
@@ -5620,7 +5567,7 @@
       "homeMargin": 1.5,
       "totalPoints": 40.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -116,
       "awayMoneyline": -102,
@@ -5628,7 +5575,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.515396797,
           "tieProbability": 0.003357113,
@@ -5684,7 +5631,7 @@
       "homeMargin": -15.5,
       "totalPoints": 44.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 790,
       "awayMoneyline": -1300,
@@ -5692,7 +5639,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.107941403,
           "tieProbability": 0.003357113,
@@ -5748,7 +5695,7 @@
       "homeMargin": -3.5,
       "totalPoints": 42.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 148,
       "awayMoneyline": -176,
@@ -5756,7 +5703,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.387379295,
           "tieProbability": 0.003357113,
@@ -5812,7 +5759,7 @@
       "homeMargin": -2.5,
       "totalPoints": 46.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 116,
       "awayMoneyline": -137,
@@ -5820,7 +5767,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.444719658,
           "tieProbability": 0.003357113,
@@ -5876,7 +5823,7 @@
       "homeMargin": 3.5,
       "totalPoints": 42.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 3 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -187,
       "awayMoneyline": 157,
@@ -5884,7 +5831,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.626102477,
           "tieProbability": 0.003357113,
@@ -5940,7 +5887,7 @@
       "homeMargin": -1.5,
       "totalPoints": 48.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 3 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -108,
       "awayMoneyline": -110,
@@ -5948,7 +5895,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.497805092,
           "tieProbability": 0.003357113,
@@ -6004,7 +5951,7 @@
       "homeMargin": 6.5,
       "totalPoints": 44.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 3 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -294,
       "awayMoneyline": 240,
@@ -6012,7 +5959,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.71727899,
           "tieProbability": 0.003357113,
@@ -6068,7 +6015,7 @@
       "homeMargin": 1.5,
       "totalPoints": 43.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -128,
       "awayMoneyline": 109,
@@ -6076,7 +6023,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.539877301,
           "tieProbability": 0.003357113,
@@ -6132,17 +6079,17 @@
       "homeMargin": 12.5,
       "totalPoints": 55.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -820,
-      "awayMoneyline": 569,
+      "awayMoneyline": 568,
       "postedHomeMargin": 12.5,
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
-          "homeWinProbability": 0.856380155,
+          "homeWinProbability": 0.856196074,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
@@ -6196,7 +6143,7 @@
       "homeMargin": 3,
       "totalPoints": 42.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -166,
       "awayMoneyline": 140,
@@ -6204,7 +6151,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.599638772,
           "tieProbability": 0.003357113,
@@ -6260,7 +6207,7 @@
       "homeMargin": 3.5,
       "totalPoints": 46.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -215,
       "awayMoneyline": 180,
@@ -6268,7 +6215,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.65648855,
           "tieProbability": 0.003357113,
@@ -6324,7 +6271,7 @@
       "homeMargin": 7,
       "totalPoints": 41.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 3 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -330,
       "awayMoneyline": 266,
@@ -6332,7 +6279,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.73745268,
           "tieProbability": 0.003357113,
@@ -6388,7 +6335,7 @@
       "homeMargin": -3,
       "totalPoints": 46.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 3 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": 128,
       "awayMoneyline": -152,
@@ -6396,7 +6343,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.421010425,
           "tieProbability": 0.003357113,
@@ -6452,7 +6399,7 @@
       "homeMargin": 7,
       "totalPoints": 42.5,
       "probabilitySource": "kalshi",
-      "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-05T22:41:51Z. Largest bid/ask spread 4 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+      "probabilityDetail": "Last known Kalshi pregame probability; the current market feed is unavailable or delayed.",
       "probabilityAsOf": "2026-12-05T22:41:51Z",
       "homeMoneyline": -309,
       "awayMoneyline": 251,
@@ -6460,7 +6407,7 @@
       "live": {
         "source": "kalshi",
         "available": true,
-        "stale": false,
+        "stale": true,
         "pregame": {
           "homeWinProbability": 0.726163137,
           "tieProbability": 0.003357113,
@@ -6511,13 +6458,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.1697963059726059,
+      "homeWinProbability": 0.179956015,
       "tieProbability": 0.003357113,
-      "homeMargin": -11.049512647527614,
+      "homeMargin": -10.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6539,13 +6486,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.2576405882566102,
+      "homeWinProbability": 0.269924927,
       "tieProbability": 0.003357113,
-      "homeMargin": -7.528205323574324,
+      "homeMargin": -7.093197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6567,13 +6514,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5811128739672898,
+      "homeWinProbability": 0.565448606,
       "tieProbability": 0.003357113,
-      "homeMargin": 2.36896572154665,
+      "homeMargin": 1.906803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6595,13 +6542,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6289572179435454,
+      "homeWinProbability": 0.641913848,
       "tieProbability": 0.003357113,
-      "homeMargin": 3.807779216895189,
+      "homeMargin": 4.206803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6623,13 +6570,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5819275804300599,
+      "homeWinProbability": 0.597842793,
       "tieProbability": 0.003357113,
-      "homeMargin": 2.3931003556882686,
+      "homeMargin": 2.866799,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6651,13 +6598,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3444913593419385,
+      "homeWinProbability": 0.378072366,
       "tieProbability": 0.003357113,
-      "homeMargin": -4.630943063094601,
+      "homeMargin": -3.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6679,13 +6626,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6566770331794947,
+      "homeWinProbability": 0.641913848,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.667679125969462,
+      "homeMargin": 4.206803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6707,13 +6654,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5437279573855642,
+      "homeWinProbability": 0.538103527,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.270791235183931,
+      "homeMargin": 1.106803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6735,13 +6682,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.4772494747120904,
+      "homeWinProbability": 0.4809336,
       "tieProbability": 0.003357113,
-      "homeMargin": -0.6601897932133567,
+      "homeMargin": -0.553194,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6763,13 +6710,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8785963922362421,
+      "homeWinProbability": 0.869521515,
       "tieProbability": 0.003357113,
-      "homeMargin": 13.514367287782147,
+      "homeMargin": 13.006803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6791,13 +6738,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.7099510927373645,
+      "homeWinProbability": 0.698170813,
       "tieProbability": 0.003357113,
-      "homeMargin": 6.40129928820364,
+      "homeMargin": 6.006803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6819,13 +6766,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3744269505072023,
+      "homeWinProbability": 0.377416234,
       "tieProbability": 0.003357113,
-      "homeMargin": -3.7043176223806387,
+      "homeMargin": -3.613173,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6847,13 +6794,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6648436518914558,
+      "homeWinProbability": 0.659821543,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.925793469643122,
+      "homeMargin": 4.766782,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6875,13 +6822,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3156362961936043,
+      "homeWinProbability": 0.314405753,
       "tieProbability": 0.003357113,
-      "homeMargin": -5.553118215599087,
+      "homeMargin": -5.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6903,13 +6850,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5667554835443411,
+      "homeWinProbability": 0.545647368,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.9452347729810024,
+      "homeMargin": 1.326813,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6931,13 +6878,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8364752601838398,
+      "homeWinProbability": 0.835338318,
       "tieProbability": 0.003357113,
-      "homeMargin": 11.339976418563216,
+      "homeMargin": 11.286792,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6959,13 +6906,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3199573298274011,
+      "homeWinProbability": 0.321804879,
       "tieProbability": 0.003357113,
-      "homeMargin": -5.4129031482894625,
+      "homeMargin": -5.353194,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -6987,13 +6934,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6653523752240547,
+      "homeWinProbability": 0.69937513,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.94195224600588,
+      "homeMargin": 6.046806,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7015,13 +6962,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.4594111300427659,
+      "homeWinProbability": 0.45071049,
       "tieProbability": 0.003357113,
-      "homeMargin": -1.1792361581079307,
+      "homeMargin": -1.433201,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7043,13 +6990,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5634244691476935,
+      "homeWinProbability": 0.553174173,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.8473186297414186,
+      "homeMargin": 1.546806,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7071,13 +7018,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5992238033697588,
+      "homeWinProbability": 0.585761051,
       "tieProbability": 0.003357113,
-      "homeMargin": 2.9081210371494697,
+      "homeMargin": 2.506803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7099,13 +7046,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.22115749162738213,
+      "homeWinProbability": 0.23676362,
       "tieProbability": 0.003357113,
-      "homeMargin": -8.889517035662923,
+      "homeMargin": -8.293197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7127,13 +7074,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.47972294413946487,
+      "homeWinProbability": 0.479556003,
       "tieProbability": 0.003357113,
-      "homeMargin": -0.5883471716849908,
+      "homeMargin": -0.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7155,13 +7102,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.7141880583031084,
+      "homeWinProbability": 0.692117528,
       "tieProbability": 0.003357113,
-      "homeMargin": 6.545001500686746,
+      "homeMargin": 5.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7183,13 +7130,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6496280030882018,
+      "homeWinProbability": 0.654740092,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.446744719939479,
+      "homeMargin": 4.606803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7211,13 +7158,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6848119913255352,
+      "homeWinProbability": 0.661088266,
       "tieProbability": 0.003357113,
-      "homeMargin": 5.567711334807339,
+      "homeMargin": 4.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7239,13 +7186,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.4395138534476021,
+      "homeWinProbability": 0.441145134,
       "tieProbability": 0.003357113,
-      "homeMargin": -1.7610556888824127,
+      "homeMargin": -1.713208,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7267,13 +7214,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6069090845527118,
+      "homeWinProbability": 0.617108472,
       "tieProbability": 0.003357113,
-      "homeMargin": 3.138762245114496,
+      "homeMargin": 3.446806,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7295,13 +7242,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6450203358925546,
+      "homeWinProbability": 0.648348079,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.3032051163482326,
+      "homeMargin": 4.406803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7323,13 +7270,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5456593513366841,
+      "homeWinProbability": 0.549754391,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.3271617563221876,
+      "homeMargin": 1.446789,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7351,13 +7298,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3948981224692358,
+      "homeWinProbability": 0.401274786,
       "tieProbability": 0.003357113,
-      "homeMargin": -3.084417717313036,
+      "homeMargin": -2.893197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7379,13 +7326,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.7462147156152066,
+      "homeWinProbability": 0.755531259,
       "tieProbability": 0.003357113,
-      "homeMargin": 7.666922102674774,
+      "homeMargin": 8.006803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7407,13 +7354,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.7407196324647041,
+      "homeWinProbability": 0.736143575,
       "tieProbability": 0.003357113,
-      "homeMargin": 7.4695323816334005,
+      "homeMargin": 7.306803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7435,13 +7382,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.1044720021913361,
+      "homeWinProbability": 0.102371593,
       "tieProbability": 0.003357113,
-      "homeMargin": -14.538077255334677,
+      "homeMargin": -14.673204,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7463,13 +7410,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.2972082750816286,
+      "homeWinProbability": 0.290880729,
       "tieProbability": 0.003357113,
-      "homeMargin": -6.160690423057748,
+      "homeMargin": -6.373204,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7491,13 +7438,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5780892977042372,
+      "homeWinProbability": 0.589125797,
       "tieProbability": 0.003357113,
-      "homeMargin": 2.2794853192221853,
+      "homeMargin": 2.606803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7519,13 +7466,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.16374006597041987,
+      "homeWinProbability": 0.171029878,
       "tieProbability": 0.003357113,
-      "homeMargin": -11.329885403849802,
+      "homeMargin": -10.993197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7547,13 +7494,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.34051166573851804,
+      "homeWinProbability": 0.343147323,
       "tieProbability": 0.003357113,
-      "homeMargin": -4.756264770398547,
+      "homeMargin": -4.673204,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7575,13 +7522,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.34291507536214366,
+      "homeWinProbability": 0.358525348,
       "tieProbability": 0.003357113,
-      "homeMargin": -4.680514931659425,
+      "homeMargin": -4.193197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7603,13 +7550,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.641892695495277,
+      "homeWinProbability": 0.628925387,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.206149116518649,
+      "homeMargin": 3.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7631,13 +7578,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.657874290875155,
+      "homeWinProbability": 0.662352612,
       "tieProbability": 0.003357113,
-      "homeMargin": 4.705371630514257,
+      "homeMargin": 4.846806,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7659,13 +7606,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.35543357761259536,
+      "homeWinProbability": 0.34888547,
       "tieProbability": 0.003357113,
-      "homeMargin": -4.289100774533861,
+      "homeMargin": -4.493197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7687,13 +7634,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.3213996464545059,
+      "homeWinProbability": 0.349524959,
       "tieProbability": 0.003357113,
-      "homeMargin": -5.366278202522122,
+      "homeMargin": -4.473204,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7715,13 +7662,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.7611794098918843,
+      "homeWinProbability": 0.7473174,
       "tieProbability": 0.003357113,
-      "homeMargin": 8.216246972858261,
+      "homeMargin": 7.706803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7743,13 +7690,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.37719373908425374,
+      "homeWinProbability": 0.384660915,
       "tieProbability": 0.003357113,
-      "homeMargin": -3.6199505847248035,
+      "homeMargin": -3.393197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7771,13 +7718,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6233763880608376,
+      "homeWinProbability": 0.639329047,
       "tieProbability": 0.003357113,
-      "homeMargin": 3.637319455826109,
+      "homeMargin": 4.126813,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7799,13 +7746,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8351024657160817,
+      "homeWinProbability": 0.826623765,
       "tieProbability": 0.003357113,
-      "homeMargin": 11.275788954798408,
+      "homeMargin": 10.886792,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7827,13 +7774,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5241031497396582,
+      "homeWinProbability": 0.512644816,
       "tieProbability": 0.003357113,
-      "homeMargin": 0.699487757881066,
+      "homeMargin": 0.366799,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7855,13 +7802,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.612007415797777,
+      "homeWinProbability": 0.628925387,
       "tieProbability": 0.003357113,
-      "homeMargin": 3.292452369302834,
+      "homeMargin": 3.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7883,13 +7830,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.49705956660948764,
+      "homeWinProbability": 0.458932343,
       "tieProbability": 0.003357113,
-      "homeMargin": -0.08528168284510607,
+      "homeMargin": -1.193197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7911,13 +7858,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8471278554747999,
+      "homeWinProbability": 0.827508672,
       "tieProbability": 0.003357113,
-      "homeMargin": 11.850450716440738,
+      "homeMargin": 10.926813,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7939,13 +7886,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.4892637321579045,
+      "homeWinProbability": 0.500234552,
       "tieProbability": 0.003357113,
-      "homeMargin": -0.31142025554522657,
+      "homeMargin": 0.006803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7967,13 +7914,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.49593699320368934,
+      "homeWinProbability": 0.474736749,
       "tieProbability": 0.003357113,
-      "homeMargin": -0.11784079017977175,
+      "homeMargin": -0.733201,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -7995,13 +7942,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.19906874695430726,
+      "homeWinProbability": 0.203522144,
       "tieProbability": 0.003357113,
-      "homeMargin": -9.776541793018941,
+      "homeMargin": -9.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8023,13 +7970,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8476851573477625,
+      "homeWinProbability": 0.846235432,
       "tieProbability": 0.003357113,
-      "homeMargin": 11.877793408344333,
+      "homeMargin": 11.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8051,13 +7998,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8384393423013179,
+      "homeWinProbability": 0.833618735,
       "tieProbability": 0.003357113,
-      "homeMargin": 11.432422211104557,
+      "homeMargin": 11.206803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8079,13 +8026,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.737028453615691,
+      "homeWinProbability": 0.727600925,
       "tieProbability": 0.003357113,
-      "homeMargin": 7.338154674168998,
+      "homeMargin": 7.006803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8107,13 +8054,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8144388658581969,
+      "homeWinProbability": 0.818078311,
       "tieProbability": 0.003357113,
-      "homeMargin": 10.348368336051182,
+      "homeMargin": 10.506803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8135,13 +8082,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6196427576460313,
+      "homeWinProbability": 0.615788368,
       "tieProbability": 0.003357113,
-      "homeMargin": 3.5237215936755253,
+      "homeMargin": 3.406803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8163,13 +8110,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.537887662596267,
+      "homeWinProbability": 0.521601441,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.1005116443117313,
+      "homeMargin": 0.626813,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8191,13 +8138,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.5517893614592304,
+      "homeWinProbability": 0.562044811,
       "tieProbability": 0.003357113,
-      "homeMargin": 1.506290370258581,
+      "homeMargin": 1.806803,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8219,13 +8166,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.1275975403606133,
+      "homeWinProbability": 0.138212439,
       "tieProbability": 0.003357113,
-      "homeMargin": -13.16519703950717,
+      "homeMargin": -12.593197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8247,13 +8194,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.39146569936086484,
+      "homeWinProbability": 0.404620153,
       "tieProbability": 0.003357113,
-      "homeMargin": -3.1876932882036404,
+      "homeMargin": -2.793197,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8275,13 +8222,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.8242296236379362,
+      "homeWinProbability": 0.826180621,
       "tieProbability": 0.003357113,
-      "homeMargin": 10.779159764621655,
+      "homeMargin": 10.866799,
       "totalPoints": 45.0235,
-      "probabilitySource": "market-calibrated-rating",
-      "probabilityDetail": "Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available",
-      "probabilityAsOf": "2026-12-05T22:41:51Z",
+      "probabilitySource": "rating",
+      "probabilityDetail": "Inpredictable GPF + home field + rest adjustment",
+      "probabilityAsOf": "2026-12-05T05:00:00Z",
       "homeMoneyline": null,
       "awayMoneyline": null,
       "postedHomeMargin": null,
@@ -8292,7 +8239,11 @@
       "baseProbabilityAsOf": "2026-12-05T05:00:00Z"
     }
   ],
-  "warnings": [],
+  "warnings": [
+    "Kalshi snapshot unavailable (Direct Kalshi request failed: Kalshi returned HTTP 429; public publication failed: Published Kalshi game observations are stale or have inconsistent timestamps); the page will retry the public market feed. Matching last known scheduled-game quotes are retained when available; other market odds and ratings supply the remaining fallback.",
+    "Game market refresh unavailable. 28 matching scheduled-game Kalshi quotes are retained as stale; their original observation times are unchanged.",
+    "Season market refresh unavailable. Last known Kalshi futures are retained; their original observation times are unchanged."
+  ],
   "futures": {
     "schemaVersion": 1,
     "season": 2026,
@@ -8315,7 +8266,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8334,7 +8286,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8353,7 +8306,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8372,7 +8326,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8391,7 +8346,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8410,7 +8366,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8429,7 +8386,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8448,7 +8406,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8467,7 +8426,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8486,7 +8446,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ARI",
@@ -8505,7 +8466,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8524,7 +8486,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8543,7 +8506,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8562,7 +8526,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8581,7 +8546,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8600,7 +8566,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8619,7 +8586,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8638,7 +8606,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8657,7 +8626,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8676,7 +8646,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8695,7 +8666,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "ATL",
@@ -8714,7 +8686,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8733,7 +8706,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8752,7 +8726,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8771,7 +8746,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8790,7 +8766,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8809,7 +8786,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8828,7 +8806,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8847,7 +8826,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8866,7 +8846,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8885,7 +8866,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8904,7 +8886,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BAL",
@@ -8923,7 +8906,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -8942,7 +8926,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -8961,7 +8946,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -8980,7 +8966,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -8999,7 +8986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9018,7 +9006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9037,7 +9026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9056,7 +9046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9075,7 +9066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9094,7 +9086,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9113,7 +9106,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "BUF",
@@ -9132,7 +9126,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9151,7 +9146,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9170,7 +9166,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9189,7 +9186,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9208,7 +9206,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9227,7 +9226,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9246,7 +9246,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9265,7 +9266,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9284,7 +9286,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9303,7 +9306,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9322,7 +9326,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CAR",
@@ -9341,7 +9346,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9360,7 +9366,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9379,7 +9386,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9398,7 +9406,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9417,7 +9426,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9436,7 +9446,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9455,7 +9466,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9474,7 +9486,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9493,7 +9506,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9512,7 +9526,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9531,7 +9546,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CHI",
@@ -9550,7 +9566,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9569,7 +9586,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9588,7 +9606,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9607,7 +9626,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9626,7 +9646,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9645,7 +9666,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9664,7 +9686,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9683,7 +9706,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9702,7 +9726,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9721,7 +9746,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9740,7 +9766,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CIN",
@@ -9759,7 +9786,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9778,7 +9806,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9797,7 +9826,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9816,7 +9846,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9835,7 +9866,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9854,7 +9886,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9873,7 +9906,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9892,7 +9926,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9911,7 +9946,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9930,7 +9966,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9949,7 +9986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "CLE",
@@ -9968,7 +10006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -9987,7 +10026,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10006,7 +10046,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10025,7 +10066,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10044,7 +10086,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10063,7 +10106,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10082,7 +10126,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10101,7 +10146,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10120,7 +10166,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10139,7 +10186,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10158,7 +10206,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DAL",
@@ -10177,7 +10226,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10196,7 +10246,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10215,7 +10266,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10234,7 +10286,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10253,7 +10306,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10272,7 +10326,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10291,7 +10346,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10310,7 +10366,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10329,7 +10386,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10348,7 +10406,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10367,7 +10426,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DEN",
@@ -10386,7 +10446,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10405,7 +10466,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10424,7 +10486,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10443,7 +10506,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10462,7 +10526,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10481,7 +10546,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10500,7 +10566,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10519,7 +10586,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10538,7 +10606,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10557,7 +10626,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10576,7 +10646,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "DET",
@@ -10595,7 +10666,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10614,7 +10686,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10633,7 +10706,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10652,7 +10726,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10671,7 +10746,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10690,7 +10766,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10709,7 +10786,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10728,7 +10806,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10747,7 +10826,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10766,7 +10846,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10785,7 +10866,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "GB",
@@ -10804,7 +10886,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10823,7 +10906,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10842,7 +10926,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10861,7 +10946,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10880,7 +10966,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10899,7 +10986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10918,7 +11006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10937,7 +11026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10956,7 +11046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10975,7 +11066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -10994,7 +11086,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "HOU",
@@ -11013,7 +11106,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11032,7 +11126,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11051,7 +11146,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11070,7 +11166,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11089,7 +11186,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11108,7 +11206,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11127,7 +11226,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11146,7 +11246,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11165,7 +11266,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11184,7 +11286,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11203,7 +11306,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "IND",
@@ -11222,7 +11326,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11241,7 +11346,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11260,7 +11366,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11279,7 +11386,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11298,7 +11406,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11317,7 +11426,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11336,7 +11446,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11355,7 +11466,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11374,7 +11486,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11393,7 +11506,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11412,7 +11526,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "JAX",
@@ -11431,7 +11546,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11450,7 +11566,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11469,7 +11586,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11488,7 +11606,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11507,7 +11626,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11526,7 +11646,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11545,7 +11666,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11564,7 +11686,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11583,7 +11706,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11602,7 +11726,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11621,7 +11746,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "KC",
@@ -11640,7 +11766,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11659,7 +11786,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11678,7 +11806,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11697,7 +11826,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11716,7 +11846,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11735,7 +11866,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11754,7 +11886,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11773,7 +11906,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11792,7 +11926,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11811,7 +11946,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11830,7 +11966,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LA",
@@ -11849,7 +11986,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11868,7 +12006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11887,7 +12026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11906,7 +12046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11925,7 +12066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11944,7 +12086,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11963,7 +12106,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -11982,7 +12126,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -12001,7 +12146,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -12020,7 +12166,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -12039,7 +12186,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LAC",
@@ -12058,7 +12206,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12077,7 +12226,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12096,7 +12246,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12115,7 +12266,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12134,7 +12286,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12153,7 +12306,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12172,7 +12326,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12191,7 +12346,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12210,7 +12366,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12229,7 +12386,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12248,7 +12406,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "LV",
@@ -12267,7 +12426,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12286,7 +12446,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12305,7 +12466,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12324,7 +12486,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12343,7 +12506,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12362,7 +12526,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12381,7 +12546,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12400,7 +12566,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12419,7 +12586,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12438,7 +12606,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12457,7 +12626,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIA",
@@ -12476,7 +12646,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12495,7 +12666,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12514,7 +12686,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12533,7 +12706,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12552,7 +12726,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12571,7 +12746,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12590,7 +12766,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12609,7 +12786,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12628,7 +12806,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12647,7 +12826,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12666,7 +12846,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "MIN",
@@ -12685,7 +12866,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12704,7 +12886,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12723,7 +12906,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12742,7 +12926,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12761,7 +12946,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12780,7 +12966,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12799,7 +12986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12818,7 +13006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12837,7 +13026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12856,7 +13046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12875,7 +13066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NE",
@@ -12894,7 +13086,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -12913,7 +13106,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -12932,7 +13126,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -12951,7 +13146,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -12970,7 +13166,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -12989,7 +13186,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13008,7 +13206,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13027,7 +13226,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13046,7 +13246,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13065,7 +13266,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13084,7 +13286,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NO",
@@ -13103,7 +13306,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13122,7 +13326,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13141,7 +13346,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13160,7 +13366,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13179,7 +13386,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13198,7 +13406,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13217,7 +13426,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13236,7 +13446,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13255,7 +13466,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13274,7 +13486,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13293,7 +13506,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYG",
@@ -13312,7 +13526,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13331,7 +13546,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13350,7 +13566,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13369,7 +13586,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13388,7 +13606,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13407,7 +13626,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13426,7 +13646,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13445,7 +13666,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13464,7 +13686,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13483,7 +13706,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13502,7 +13726,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "NYJ",
@@ -13521,7 +13746,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13540,7 +13766,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13559,7 +13786,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13578,7 +13806,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13597,7 +13826,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13616,7 +13846,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13635,7 +13866,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13654,7 +13886,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13673,7 +13906,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13692,7 +13926,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13711,7 +13946,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PHI",
@@ -13730,7 +13966,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13749,7 +13986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13768,7 +14006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13787,7 +14026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13806,7 +14046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13825,7 +14066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13844,7 +14086,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13863,7 +14106,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13882,7 +14126,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13901,7 +14146,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13920,7 +14166,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "PIT",
@@ -13939,7 +14186,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "North",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -13958,7 +14206,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -13977,7 +14226,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -13996,7 +14246,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14015,7 +14266,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14034,7 +14286,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14053,7 +14306,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14072,7 +14326,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14091,7 +14346,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14110,7 +14366,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14129,7 +14386,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SEA",
@@ -14148,7 +14406,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14167,7 +14426,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14186,7 +14446,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14205,7 +14466,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14224,7 +14486,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14243,7 +14506,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14262,7 +14526,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14281,7 +14546,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14300,7 +14566,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14319,7 +14586,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14338,7 +14606,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "SF",
@@ -14357,7 +14626,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "West",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14376,7 +14646,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14395,7 +14666,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14414,7 +14686,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14433,7 +14706,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14452,7 +14726,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14471,7 +14746,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14490,7 +14766,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14509,7 +14786,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14528,7 +14806,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14547,7 +14826,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TB",
@@ -14566,7 +14846,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14585,7 +14866,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14604,7 +14886,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14623,7 +14906,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14642,7 +14926,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14661,7 +14946,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14680,7 +14966,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14699,7 +14986,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14718,7 +15006,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14737,7 +15026,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14756,7 +15046,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "TEN",
@@ -14775,7 +15066,8 @@
         "status": "active",
         "conference": "AFC",
         "division": "South",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14794,7 +15086,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14813,7 +15106,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14832,7 +15126,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14851,7 +15146,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14870,7 +15166,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14889,7 +15186,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14908,7 +15206,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14927,7 +15226,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14946,7 +15246,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14965,7 +15266,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       },
       {
         "teamId": "WAS",
@@ -14984,7 +15286,8 @@
         "status": "active",
         "conference": "NFC",
         "division": "East",
-        "quoteTimestampAvailable": false
+        "quoteTimestampAvailable": false,
+        "stale": true
       }
     ],
     "source": {
@@ -15080,6 +15383,7 @@
         "cacheAgeSeconds": 0
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "stale": true
   }
 }
