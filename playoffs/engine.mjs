@@ -253,6 +253,10 @@ function headToHead(prepared, state, ids) {
 
 function randomWinner(ids, context) {
   context.deepTiebreak = true;
+  // A fallback in one conference does not make the other conference's fully
+  // determined standings uncertain. Keep the global flag for existing callers.
+  context.deepTiebreakConferences ??= new Set();
+  for (const id of ids) context.deepTiebreakConferences.add(context.teams[id].conference);
   return ids.reduce((winner, id) => context.priorities[id] < context.priorities[winner] ? id : winner);
 }
 
@@ -361,7 +365,8 @@ function ordered(prepared, state, ids, context, type, limit = ids.length) {
 
 function rank(prepared, state, seed, iteration) {
   const context = {
-    divisionRanks: new Uint8Array(prepared.n), deepTiebreak: false, useScores: prepared.future.length === 0,
+    teams: prepared.teams, divisionRanks: new Uint8Array(prepared.n), deepTiebreak: false,
+    useScores: prepared.future.length === 0,
     priorities: Array.from({ length: prepared.n }, (_, id) => randomAt(seed ^ 0x6a09e667, iteration, id)),
   };
   const divisions = new Map();
@@ -408,6 +413,7 @@ function describeRanking(prepared, state, ranking) {
   return {
     standings, divisions: convert(ranking.divisions), conferences: convert(ranking.conferences),
     deepTiebreak: ranking.context.deepTiebreak,
+    deepTiebreakConferences: [...(ranking.context.deepTiebreakConferences || [])].sort(),
   };
 }
 

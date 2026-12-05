@@ -1,6 +1,6 @@
-import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
-import { differenceInterval } from './precision.mjs?v=20261205-conditional-odds';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-conditional-odds';
+import { createSimulator } from './engine.mjs?v=20261205-scenario-audit';
+import { differenceInterval } from './precision.mjs?v=20261205-scenario-audit';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-scenario-audit';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

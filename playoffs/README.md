@@ -86,6 +86,11 @@ An invalid or incomplete download must fail without replacing the previous valid
 
 ## Tests
 
+For concrete game picks checked against separate probability calculations, see
+the [December 5 scenario audit](reports/2026-12-05-scenario-audit.md). It includes
+Buffalo/Patriots and Chiefs/Broncos examples, exact clinches, and repeatable
+commands using a frozen input snapshot.
+
 ```sh
 python -m unittest discover -s playoffs/tests -p 'test_*.py' -v
 node --test playoffs/tests/*.test.mjs

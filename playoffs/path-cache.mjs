@@ -1,8 +1,8 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
-import { createTreeModel, summarizeSeeds, TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261205-conditional-odds';
-import { snapshotKey } from './leverage.mjs?v=20261205-conditional-odds';
-import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261205-conditional-odds';
-import { relevantPathGoal } from './path-probability.mjs?v=20261205-conditional-odds';
+import { createTreeModel, summarizeSeeds, TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261205-scenario-audit';
+import { snapshotKey } from './leverage.mjs?v=20261205-scenario-audit';
+import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261205-scenario-audit';
+import { relevantPathGoal } from './path-probability.mjs?v=20261205-scenario-audit';
 
 export const PATH_CACHE_SCHEMA_VERSION = 1;
 export const PATH_CACHE_MAX_GAMES = 8;

@@ -224,6 +224,103 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(payload["games"][-1]["homeWinProbability"], self.payload["games"][-1]["homeWinProbability"])
         self.assertTrue(any("Kalshi snapshot unavailable" in warning for warning in payload["warnings"]))
 
+    def test_failed_game_market_refresh_retains_matching_scheduled_quotes_without_redating(self):
+        game = self.payload["games"][-1]
+        previous = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload=published_feed(game))
+        saved = next(row for row in previous["games"] if row["id"] == game["id"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            build.write_snapshot(previous, path)
+            for minutes in (30, 60):
+                outage = build.build_snapshot(self.csv, ratings_html(), self.scoreboard,
+                    now=NOW + dt.timedelta(minutes=minutes), kalshi_error="Kalshi returned HTTP 429")
+                fallback = next(row for row in outage["games"] if row["id"] == game["id"])
+                fallback["homeWinProbability"] = .41 + minutes / 1000
+                expected_fallback = fallback["homeWinProbability"]
+                build.write_snapshot(outage, path)
+                payload = json.loads(path.read_text())
+                retained = next(row for row in payload["games"] if row["id"] == game["id"])
+                self.assertEqual(retained["probabilitySource"], "kalshi")
+                self.assertEqual(retained["homeWinProbability"], saved["homeWinProbability"])
+                self.assertEqual(retained["tieProbability"], saved["tieProbability"])
+                self.assertEqual(retained["probabilityAsOf"], saved["probabilityAsOf"])
+                self.assertEqual(retained["live"]["kalshiQuote"], saved["live"]["kalshiQuote"])
+                self.assertEqual(retained["live"]["fetchedAt"], saved["live"]["fetchedAt"])
+                self.assertTrue(retained["live"]["stale"])
+                self.assertEqual(retained["live"]["pregame"]["homeWinProbability"], expected_fallback)
+                source = next(row for row in payload["sources"] if row["name"] == "Kalshi NFL game markets")
+                self.assertEqual(source["status"], "stale")
+                self.assertEqual(source["asOf"], saved["probabilityAsOf"])
+                self.assertEqual(source["gamesPriced"], 1)
+                self.assertEqual(payload["model"]["remainingSourceCounts"].get("kalshi"), 1)
+
+    def test_fresh_game_publication_replaces_or_withdraws_the_previous_quote(self):
+        game = self.payload["games"][-1]
+        previous = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload=published_feed(game))
+        later = NOW + dt.timedelta(minutes=30)
+        for empty, error in ((True, None), (False, None), (False, "Other request failed")):
+            with self.subTest(empty=empty, error=error), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "latest.json"
+                build.write_snapshot(copy.deepcopy(previous), path)
+                feed = published_feed(game, later)
+                if empty:
+                    feed["markets"] = []
+                else:
+                    feed["markets"][0].update(yes_bid_dollars="0.2000", yes_ask_dollars="0.2200",
+                                              no_bid_dollars="0.7800", no_ask_dollars="0.8000")
+                current = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=later,
+                    kalshi_payload=feed, kalshi_error=error)
+                expected = copy.deepcopy(next(row for row in current["games"] if row["id"] == game["id"]))
+                build.write_snapshot(current, path)
+                selected = next(row for row in json.loads(path.read_text())["games"] if row["id"] == game["id"])
+                self.assertEqual(selected, expected)
+                self.assertEqual(selected["probabilitySource"], "moneyline" if empty else "kalshi")
+                if not empty:
+                    self.assertEqual(selected["probabilityAsOf"], build.iso(later))
+                    self.assertFalse(selected["live"]["stale"])
+
+    def test_game_quote_retention_rejects_live_final_mismatched_or_invalid_prior_inputs(self):
+        game = self.payload["games"][-1]
+        original = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload=published_feed(game))
+        outage = build.build_snapshot(self.csv, ratings_html(), self.scoreboard,
+            now=NOW + dt.timedelta(minutes=30), kalshi_error="Kalshi returned HTTP 429")
+        for case in ("live", "final", "prior_live", "teams", "date", "event", "quote_game", "quote_time",
+                     "quote_probability", "season", "unrelated_failure"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                previous, current = copy.deepcopy(original), copy.deepcopy(outage)
+                old = next(row for row in previous["games"] if row["id"] == game["id"])
+                new = next(row for row in current["games"] if row["id"] == game["id"])
+                if case == "live":
+                    new["status"] = "in_progress"
+                elif case == "final":
+                    new.update(status="final", homeScore=21, awayScore=17)
+                elif case == "prior_live":
+                    old.update(status="in_progress", probabilitySource="kalshi-live")
+                elif case == "teams":
+                    new["home"], new["away"] = new["away"], new["home"]
+                elif case == "date":
+                    new["kickoff"] = build.iso(build.timestamp(new["kickoff"]) + dt.timedelta(days=1))
+                elif case == "event":
+                    old["live"]["kalshiEventTicker"] += "OTHER"
+                elif case == "quote_game":
+                    old["live"]["kalshiQuote"]["gameId"] += "OTHER"
+                elif case == "quote_time":
+                    old["live"]["kalshiQuote"]["quoteAsOf"] = "not-a-timestamp"
+                elif case == "quote_probability":
+                    old["live"]["kalshiQuote"]["homeWinProbability"] = .2
+                elif case == "season":
+                    previous["season"] -= 1
+                elif case == "unrelated_failure":
+                    current["sources"] = [row for row in current["sources"] if row["name"] != "Kalshi NFL game markets"]
+                path = Path(directory) / "latest.json"
+                build.write_snapshot(previous, path)
+                build.write_snapshot(current, path)
+                selected = next(row for row in json.loads(path.read_text())["games"] if row["id"] == game["id"])
+                self.assertEqual(selected["probabilitySource"], "moneyline")
+
     def test_futures_baseline_prices_are_embedded_without_normalization(self):
         future = {"teamId": "BUF", "metric": "champion", "probability": .165,
             "quoteAsOf": build.iso(NOW), "ticker": "KXSB-27-BUF",

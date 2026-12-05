@@ -3,9 +3,9 @@
  * NFL rules: https://www.nfl.com/standings/tie-breaking-procedures
  * A missing certificate means unknown, never evidence of elimination.
  */
-import { rankSeason } from './engine.mjs?v=20261205-conditional-odds';
+import { rankSeason } from './engine.mjs?v=20261205-scenario-audit';
 
-export const CLINCH_VERSION = 1;
+export const CLINCH_VERSION = 2;
 const cache = new WeakMap();
 const less = (a, b) => a.units * b.games < b.units * a.games;
 const equal = (a, b) => a.units * b.games === b.units * a.games;
@@ -178,13 +178,22 @@ export function clinchedOutcomes(data, picks = {}) {
   if (entries.has(key)) return entries.get(key);
   const context = prepare(data, picks), result = {};
   if (context) {
+    const divisionProofs = context.teams.map((team, target) => guaranteedTop(context, target,
+      context.divisions.get(`${team.conference}:${team.division}`), 'division'));
     for (let target = 0; target < context.teams.length; target++) {
       const team = context.teams[target], row = {};
       const division = context.divisions.get(`${team.conference}:${team.division}`);
       const conference = context.conferences.get(team.conference);
-      const divisionProof = guaranteedTop(context, target, division, 'division');
+      const divisionProof = divisionProofs[target];
       if (divisionProof) row.division = proof(1, divisionProof);
       else if (division.some(id => less(context.maximum[target], context.minimum[id]))) row.division = proof(0, 'record-bound');
+      else {
+        // A guaranteed champion also rules out every rival. Its certificate
+        // may depend on a head-to-head sweep at an equal record, so a strictly
+        // higher record alone is not a sufficient elimination check.
+        const winner = division.find(id => id !== target && divisionProofs[id]);
+        if (winner !== undefined) row.division = proof(0, divisionProofs[winner]);
+      }
       if (row.division?.probability === 1) {
         const pool = conference.filter(id => context.teams[id].division !== team.division || id === target);
         const byeProof = guaranteedTop(context, target, pool, 'conference');
@@ -208,7 +217,13 @@ export function clinchedOutcomes(data, picks = {}) {
     }
     if (context.fixed.size === context.games.length) {
       const ranking = rankSeason(data, picks);
-      if (!ranking.deepTiebreak) for (const standing of ranking.standings) {
+      // A fallback in the other conference cannot change these seeds. Keep
+      // the whole affected conference conservative: an unresolved division
+      // representative can also change another club's wildcard tiebreak.
+      const uncertainConferences = new Set(ranking.deepTiebreakConferences || context.conferences.keys());
+      for (const standing of ranking.standings) {
+        const conference = context.teams.find(team => team.id === standing.id).conference;
+        if (ranking.deepTiebreak && uncertainConferences.has(conference)) continue;
         const row = result[standing.id];
         for (const [metric, probability] of [['playoff', Number(standing.seed !== null)], ['division', Number(standing.divisionRank === 1)], ['bye', Number(standing.seed === 1)]]) row[metric] = proof(probability, 'fully-determined-standings');
         for (let seed = 1; seed <= 7; seed++) {

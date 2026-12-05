@@ -1,12 +1,12 @@
-import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-conditional-odds';
-import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-conditional-odds';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-conditional-odds';
-import { applyTeamPalette } from './palette.mjs?v=20261205-conditional-odds';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-conditional-odds';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-conditional-odds';
-import { createLiveFeed } from './live.mjs?v=20261205-conditional-odds';
-import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-conditional-odds';
+import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
+import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-scenario-audit';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-scenario-audit';
+import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-scenario-audit';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-scenario-audit';
+import { createLiveFeed } from './live.mjs?v=20261205-scenario-audit';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -410,7 +410,7 @@ function renderDiagnostics() {
   const estimate = estimateFor(getRow(result), state.rootingMetric, state.rawResult?.iterations || 0);
   const fallback = validNumber(result.deepTiebreakRate) ? formatPercent(result.deepTiebreakRate, { exact: true }) : 'an unreported share';
   const policy = samplingPolicy(state.precisionMode);
-  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Other futures and picked scenarios are calibrated to those markets, or explicitly labeled as model fallbacks. Direct quotes have no Monte Carlo interval. For modeled estimates, ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% sampling radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. ${estimate.interval ? `The selected goal’s range is ${estimateInterval(estimate)}. ` : ''}${effectiveSamplesLabel(estimate) ? `${effectiveSamplesLabel(estimate)} after calibration. ` : ''}Pause and Run more preserve all raw samples. Displayed percentages and ranges use whole numbers; range endpoints round outward. Sampling intervals do not include market mispricing, model error, or future injury uncertainty and are not anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
+  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Unquoted baseline outcomes may be inferred from those markets. Picked scenarios use the shared game-odds simulation, with futures-informed ratings for unpriced games when available. Direct quotes have no Monte Carlo interval. For modeled estimates, ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% sampling radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. ${estimate.interval ? `The selected goal’s range is ${estimateInterval(estimate)}. ` : ''}${effectiveSamplesLabel(estimate) ? `${effectiveSamplesLabel(estimate)} after calibration. ` : ''}Pause and Run more preserve all raw samples. Displayed percentages and ranges use whole numbers; range endpoints round outward. Sampling intervals do not include market mispricing, model error, or future injury uncertainty and are not anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
 
 function renderResults() {
@@ -439,7 +439,7 @@ function renderSources() {
     sources.push({ name: 'Kalshi playoff, seeding and title futures', url: 'https://kalshi.com/sports/football',
       asOf: times[0] || null, fetchedAt: data.futures.capturedAt,
       status: data.futures.stale || quotes.some(quote => quote.stale) ? 'stale / last-known quotes' : 'available',
-      detail: `${quotes.length} futures quotes. Matching unpicked outcomes display the market price directly. Unquoted futures and conditional scenarios use a calibrated joint model; unavailable calibration is labeled as a model fallback.` });
+      detail: `${quotes.length} futures quotes. Matching unpicked outcomes display the market price directly. Unquoted baseline futures may use a calibrated joint model. Conditional scenarios keep the shared game-odds simulation; futures can inform ratings for unpriced games.` });
   }
   for (const provider of ['Kalshi', 'ESPN']) {
     const selected = data.games.filter(g => g.status !== 'final' && liveProvider(g) === provider);
@@ -567,7 +567,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-conditional-odds', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-scenario-audit', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;

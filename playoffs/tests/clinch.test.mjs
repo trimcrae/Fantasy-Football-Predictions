@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clinchedOutcomes } from '../clinch.mjs';
-import { createSimulator, randomAt } from '../engine.mjs';
+import { createSimulator, randomAt, rankSeason } from '../engine.mjs';
 import { projectResult, estimateFor } from '../anchors.mjs';
 import { formatPercent } from '../format.mjs';
 
@@ -39,6 +39,46 @@ test('a forced win-out has a mathematical No.1 seed certificate without sampling
   assert.equal(clinchedOutcomes(data).T0.bye, undefined, 'a large lead with open games is not automatically a clinch');
 });
 
+test('a rival clinching on a head-to-head sweep also certifies division elimination', () => {
+  const names = ['BUF', 'NE', 'NYJ', 'MIA'];
+  const teams = Array.from({ length: 32 }, (_, id) => ({ id: names[id] || `T${id}`,
+    conference: id < 16 ? 'AFC' : 'NFC', division: `D${Math.floor(id % 16 / 4)}`, rating: 0 }));
+  const games = [];
+  for (const conference of ['AFC', 'NFC']) {
+    const ring = teams.filter(team => team.conference === conference).map(team => team.id), rounds = [];
+    for (let round = 0; round < 15; round++) {
+      rounds.push(Array.from({ length: 8 }, (_, pair) => [ring[pair], ring[15 - pair]]));
+      ring.splice(1, 0, ring.pop());
+    }
+    for (let round = 0; round < 17; round++) for (const [pair, [home, away]] of rounds[round < 15 ? round : 29 - round].entries()) {
+      games.push({ id: `${conference}-${round}-${pair}`, week: round + 1, home, away,
+        status: 'final', homeScore: 21, awayScore: 10, homeWinProbability: .5, tieProbability: 0 });
+    }
+  }
+  const involves = (game, id) => [game.home, game.away].includes(id);
+  const bufWins = new Set(games.filter(game => involves(game, 'BUF') && !involves(game, 'NE')).slice(0, 10).map(game => game.id));
+  const neGames = games.filter(game => involves(game, 'NE') && !involves(game, 'BUF'));
+  const neWins = new Set(neGames.slice(0, 8).map(game => game.id)), open = new Set(neGames.slice(-2).map(game => game.id));
+  for (const game of games) {
+    if (open.has(game.id)) { game.status = 'scheduled'; delete game.homeScore; delete game.awayScore; continue; }
+    let winner = game.home;
+    if (involves(game, 'NYJ') || involves(game, 'MIA')) winner = ['NYJ', 'MIA'].includes(game.home) ? game.away : game.home;
+    if (involves(game, 'BUF')) winner = bufWins.has(game.id) ? 'BUF' : game.home === 'BUF' ? game.away : game.home;
+    if (involves(game, 'NE')) winner = involves(game, 'BUF') || neWins.has(game.id) ? 'NE' : game.home === 'NE' ? game.away : game.home;
+    game.homeScore = winner === game.home ? 21 : 10; game.awayScore = winner === game.away ? 21 : 10;
+  }
+  const data = { season: 2026, teams, games, model: { tieProbability: 0, homeFieldPoints: 0, spreadSigma: 13.5 } };
+  // BUF is fixed at 10-7. NE is 10-5 with two games open and won both meetings.
+  const certificates = clinchedOutcomes(data);
+  assert.equal(certificates.NE.division.probability, 1);
+  assert.equal(certificates.NE.division.reason, 'record-and-tiebreak-bound');
+  assert.equal(certificates.BUF.division.probability, 0);
+  assert.equal(certificates.BUF.bye.probability, 0);
+  const row = projectResult(data, null).teams.find(team => team.id === 'BUF');
+  assert.equal(row.estimates.division.source, 'mathematical');
+  assert.equal(formatPercent(row.division, { exact: row.estimates.division.exact }), '0%');
+});
+
 test('incomplete schedules and small toy leagues cannot produce NFL clinch certificates', () => {
   const data = fixture();
   assert.deepEqual(clinchedOutcomes({ ...data, games: data.games.slice(1) }), {});
@@ -50,6 +90,28 @@ test('a completed all-tie season does not inherit certainty from a random deep t
   const data = fixture(); data.games = data.games.map(game => ({ ...game, status: 'final', homeScore: 10, awayScore: 10 }));
   const proof = clinchedOutcomes(data).T0;
   assert.equal(proof.bye, undefined); assert.equal(proof.division, undefined); assert.equal(proof.playoff, undefined);
+});
+
+test('an unrelated NFC fallback cannot hide settled AFC qualification and seed certificates', () => {
+  const data = fixture();
+  data.games = data.games.map((game, index) => {
+    const tied = Number(game.home.slice(1)) >= 16 || Number(game.away.slice(1)) >= 16;
+    const homeWins = randomAt(0, Math.floor(index / 16), index % 16) < .5;
+    return { ...game, status: 'final', homeScore: tied ? 10 : homeWins ? 21 : 10,
+      awayScore: tied ? 10 : homeWins ? 10 : 21 };
+  });
+  const ranking = rankSeason(data), certificates = clinchedOutcomes(data);
+  assert.equal(ranking.deepTiebreak, true);
+  assert.deepEqual(ranking.deepTiebreakConferences, ['NFC']);
+  assert.equal(ranking.standings.find(row => row.id === 'T15').seed, 7);
+  assert.equal(certificates.T15.playoff.probability, 1);
+  assert.equal(certificates.T15.seed7.probability, 1);
+  assert.equal(certificates.T15.seed7.reason, 'fully-determined-standings');
+  assert.equal(certificates.T0.seed6.probability, 1);
+  for (const team of data.teams.filter(team => team.conference === 'NFC')) {
+    assert.ok(Object.values(certificates[team.id]).every(fact => fact.reason !== 'fully-determined-standings'),
+      'the unresolved conference stays conservative, including possible indirect effects');
+  }
 });
 
 test('conditional calibration keeps impossible seeds at zero instead of adding pseudo-counts', () => {

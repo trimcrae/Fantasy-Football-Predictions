@@ -1,6 +1,6 @@
 /** Conditional game-odds likelihoods for a tree whose row picks may be nonconsecutive. */
-import { normalizeTreePicks, outcomeProbability } from './tree.mjs?v=20261205-conditional-odds';
-import { largestImpactGoal, orderGoalsBySwing } from './goal-order.mjs?v=20261205-conditional-odds';
+import { normalizeTreePicks, outcomeProbability } from './tree.mjs?v=20261205-scenario-audit';
+import { largestImpactGoal, orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
 
 export const PATH_GOALS = Object.freeze(['playoff', 'division', 'bye']);
 const SUFFIX = { playoff: 'Playoff', division: 'Division', bye: 'Bye' };

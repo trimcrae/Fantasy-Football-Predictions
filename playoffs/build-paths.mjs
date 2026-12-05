@@ -5,9 +5,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
-import { createTreeModel } from './tree.mjs?v=20261205-conditional-odds';
-import { snapshotKey } from './leverage.mjs?v=20261205-conditional-odds';
+import { createSimulator } from './engine.mjs?v=20261205-scenario-audit';
+import { createTreeModel } from './tree.mjs?v=20261205-scenario-audit';
+import { snapshotKey } from './leverage.mjs?v=20261205-scenario-audit';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
