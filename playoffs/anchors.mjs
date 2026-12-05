@@ -8,8 +8,8 @@
  * Raw simulations are retained in full. Calibration weights can reduce their
  * effective size, which is reported separately from their actual count.
  */
-import { createSimulator } from './engine.mjs?v=20261205-vertical-paths';
-import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-vertical-paths';
+import { createSimulator } from './engine.mjs?v=20261205-pie-paths';
+import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-pie-paths';
 
 export const ANCHOR_VERSION = 1;
 export const JOINT_SIZE = 24;

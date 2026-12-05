@@ -1,12 +1,12 @@
-import { samplingPolicy } from './precision.mjs?v=20261205-vertical-paths';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-vertical-paths';
-import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-vertical-paths';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-vertical-paths';
-import { applyTeamPalette } from './palette.mjs?v=20261205-vertical-paths';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-vertical-paths';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-vertical-paths';
-import { createLiveFeed } from './live.mjs?v=20261205-vertical-paths';
-import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-vertical-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-pie-paths';
+import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-pie-paths';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-pie-paths';
+import { applyTeamPalette } from './palette.mjs?v=20261205-pie-paths';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-pie-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-pie-paths';
+import { createLiveFeed } from './live.mjs?v=20261205-pie-paths';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-pie-paths';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -405,7 +405,7 @@ function renderDiagnostics() {
 
 function renderResults() {
   renderSummary(); renderStandings(); renderSeeds(); renderRooting(); renderDiagnostics();
-  state.treeExplorer?.updateScenario({ row: getRow(state.result), iterations: state.rawResult?.iterations || 0,
+  state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
     picks: { ...state.picks }, running: state.running });
 }
 function renderSources() {
@@ -498,7 +498,7 @@ function updateExplorers() {
     metric: state.rootingMetric, precisionMode: state.precisionMode };
   state.leverageExplorer?.update(context);
   state.treeExplorer?.update(context);
-  state.treeExplorer?.updateScenario({ row: getRow(state.result), iterations: state.rawResult?.iterations || 0,
+  state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
     picks: { ...state.picks }, running: state.running });
 }
 function applyPathPicks(picks, { keepPosition = false, quiet = false } = {}) {
@@ -514,7 +514,7 @@ function setupExplorers() {
     onSelectTeam: selectTeam,
   });
   if (!state.treeExplorer) state.treeExplorer = createTreeExplorer($('tree-explorer'), {
-    onApplyPicks: applyPathPicks, onRefineScenario: () => configureSampling({ more: true }),
+    onApplyPicks: applyPathPicks,
   });
   if (!state.pathsViewport) state.pathsViewport = createPathsViewport({
     dialog: $('paths-dialog'), stage: $('paths-stage'), tree: $('tree-explorer'), closeButton: $('paths-close'),
@@ -557,7 +557,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-vertical-paths', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-pie-paths', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;

@@ -1,8 +1,8 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261205-vertical-paths';
-import { futuresKey } from './anchors.mjs?v=20261205-vertical-paths';
-import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-vertical-paths';
-import { teamPalette } from './palette.mjs?v=20261205-vertical-paths';
-import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-vertical-paths';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261205-pie-paths';
+import { futuresKey } from './anchors.mjs?v=20261205-pie-paths';
+import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-pie-paths';
+import { teamPalette } from './palette.mjs?v=20261205-pie-paths';
+import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-pie-paths';
 
 const GOALS = { playoff: 'Make the playoffs', division: 'Win the division', bye: 'No. 1 seed' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

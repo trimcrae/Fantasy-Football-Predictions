@@ -1,6 +1,6 @@
-import { createSimulator } from './engine.mjs?v=20261205-vertical-paths';
-import { differenceInterval } from './precision.mjs?v=20261205-vertical-paths';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-vertical-paths';
+import { createSimulator } from './engine.mjs?v=20261205-pie-paths';
+import { differenceInterval } from './precision.mjs?v=20261205-pie-paths';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261205-pie-paths';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
