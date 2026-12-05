@@ -4,19 +4,29 @@ An independent, interactive NFL playoff simulator for this repository's existing
 
 **https://trimcrae.github.io/Fantasy-Football-Predictions/playoffs/**
 
-Choose a team, pick the results of remaining games, and compare the resulting playoff, division, bye, and championship chances with the unmodified forecast. Shareable links preserve a scenario and its season. The interface is designed for a phone first, with large controls and three connected views:
+Choose a team, pick the results of remaining games, and compare the resulting playoff, division, bye, and championship chances with the unmodified forecast. Game odds and season futures, including conference and seed markets, both inform the forecast. Shareable links preserve a scenario and its season. The interface is designed for a phone first, uses the selected team's colors, and has three connected views:
 
 - **Scenarios:** lock any combination of future wins, losses or ties; see standings, seed probabilities and the results worth rooting for.
 - **Leverage:** compare each team's chances if it wins versus loses, grouped by playoffs, division and No. 1 seed. Browse a week or a team's remaining schedule, and download the chart as SVG or PNG.
-- **Paths:** follow an expandable tree of a team's remaining games. Every branch shows its outcome probability; every node shows the cumulative path probability, the selected playoff objective, No. 1 seed odds, and the most likely final seed (including missing the playoffs).
+- **Paths:** see a compact win/loss overview of the team's remaining weeks immediately. Tap a branch or the large week controls to choose outcomes. Estimates fill in progressively, with the selected path first. Its compact footer shows the game-odds path likelihood, selected objective, No. 1 seed odds, and most likely final seed, including missing the playoffs.
+
+Percentages use whole numbers. Small finite tails show **<1%** or **>99%**, and rare paths also show an approximate **1 in N** likelihood. Rounded display values do not change the underlying calculations.
+
+Impact sections lead with the largest win/loss swing in the selected team or week view. The main automatic goal uses the largest eligible computed impact after its first full sample; a manually selected goal remains selected. Chart downloads use the same ordering.
 
 ## Samples stay useful after stacking upsets
 
 Selected outcomes are imposed **before** simulating the rest of the season. A six-upset scenario gets the same number of valid simulations as an ordinary scenario; it does not filter a dwindling subset from a fixed pool.
 
-The first estimate uses 20,000 seasons. **Auto** continues toward a nominal 95% sampling interval within 0.2 percentage points of the selected objective's estimate, up to 500,000 seasons. **High** targets 0.1 percentage points, up to 1,000,000. Rare estimated events receive additional samples; zero or all successes display finite probability bounds instead of claims of elimination or clinching. **Pause** preserves accumulated work, and **Run more** continues it, including beyond the automatic ceiling. Counts and sampling uncertainty remain visible. These intervals measure Monte Carlo noise under the model, not the model's real-world accuracy.
+The first estimate uses 20,000 seasons. For a simulated objective, **Auto** continues toward a nominal 95% sampling interval within one-fifth of a percentage point of the estimate, up to 500,000 seasons. **High** targets one-tenth of a percentage point, up to 1,000,000. Rare estimated events receive additional attention; finite sample bounds do not prove elimination or clinching. **Pause** preserves accumulated work, and **Run more** continues it, including beyond the automatic ceiling. A directly quoted baseline objective stops after the initial sample because more simulations cannot make the observed market price more precise.
 
-Leverage endpoints and tree nodes also run direct conditional simulations. Each gets at least 20,000 samples even when its path is very unlikely. Refinement adds work to that same conditional accumulator. The tree computes the paths you open, avoiding an exponentially large calculation before you can interact.
+Raw simulation counts and the effective information after futures calibration are different quantities. Conditional market estimates report calibrated uncertainty and effective sample size; directly observed prices have a quoted range, not an invented Monte Carlo confidence interval. All sampling intervals measure calculation noise under the fixed model and market assumptions, not real-world forecasting accuracy.
+
+Leverage endpoints and tree nodes also run direct conditional simulations. Each calculated branch receives a complete initial 20,000-sample conditional run even when its path is very unlikely. Refinement adds work to that accumulator. The tree draws the overview before calculating every estimate; its bounded work queue prioritizes the selected path. For phone safety, the overview draws up to eight games (511 nodes); every remaining week stays editable below it, including longer selected paths. The current six-game example displays all 127 nodes.
+
+Every tree branch starts with the same picks for **other teams' games** held fixed. A node adds only the followed team's outcomes along its own path; later own-team picks do not change an earlier node. The week controls retain those selections as highlights. Applying a path replaces the followed team's selections with that prefix and clears later own-team picks. Changing only those highlights preserves the tree's existing samples.
+
+Week controls also support nonconsecutive choices, such as picking only Week 18. The compact “Selected outcomes” footer then shows the exact main scenario, while the diagram highlights all compatible branches. Its likelihood multiplies only the chosen outcomes; unpicked weeks remain open. Tapping a node switches back to inspecting that node's explicit prefix.
 
 ## Run locally
 
@@ -24,25 +34,36 @@ From the repository root:
 
 ```sh
 python playoffs/build.py
+node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
 node playoffs/build-leverage.mjs --samples 20000
 python -m http.server 8000
 ```
 
 Open `http://localhost:8000/playoffs/`. Use an HTTP server: browser modules, workers, and JSON fetching do not work consistently with `file://` URLs. The checked-in snapshot also makes the page usable without running a new data download.
 
-The data builder uses Python's standard library. The browser code uses ES modules and Web Workers, with no npm build, backend, credentials in the browser, or paid service required. Kalshi is preferred for every remaining game with a usable quote, including future weeks. ESPN's public browser-readable feed supplies scores, game state, and fallback live win probabilities. If the repository already has `ODDS_API_KEY` configured, the snapshot refresh job can use it for additional current moneylines. Public nflverse lines and Inpredictable ratings cover games without usable Kalshi quotes.
+The data builder uses Python's standard library. Calibration and chart generation use Node; the browser uses ES modules and Web Workers. No npm build, always-running server, browser credentials, or paid service is required. Kalshi is preferred for every quoted remaining game and supported season objective. ESPN supplies scores, game state, and fallback live win probabilities. If the repository already has `ODDS_API_KEY` configured, refreshes can use additional current moneylines. Public nflverse lines and Inpredictable ratings provide the starting estimates for uncovered games.
 
 ## Model and data
 
-**Kalshi is the first choice for every quoted remaining game, including future weeks.** The model uses valid bid/ask midpoints from its NFL game-winner contracts and accounts for their half-dollar payout on a tie. For games without a usable Kalshi market, two-sided sportsbook moneylines are normalized to remove the bookmaker margin; posted spreads and Inpredictable GPF differences with venue/rest supply the remaining gaps. Every game identifies its source and observation time. A retrieval timestamp is not represented as the time an order or betting quote originally changed.
+**Kalshi is the first choice for every quoted remaining game, including future weeks, and for supported season futures.** The forecast combines three steps:
+
+1. **Game inputs.** Full-game winner contracts supply bid/ask midpoint prices, adjusted for their half-dollar payout on a tie. Available sportsbook moneylines and spreads fill uncovered games; Inpredictable GPF, venue and rest provide the initial remaining estimates.
+2. **Team-strength fit.** A bounded, centered adjustment fits those unquoted games and postseason strength to playoff, division, conference, championship and seed futures. Direct game odds and confirmed results stay fixed. The December 5 development snapshot had 28 quoted remaining games and 64 unquoted gaps. Original ratings and margins are preserved, so repeating the fit cannot compound adjustments.
+3. **Outcome calibration.** A baseline objective with a direct futures quote displays that raw market midpoint, without normalizing all teams' prices to a league total. Conditional scenarios use a coherent per-team distribution over playoff seed and title outcomes, fitted to those markets, then apply the raw simulator's scenario likelihood ratios. Missing direct prices are inferred through that shared distribution and the game model.
+
+The offline fit defaults to 60 SPSA updates using 4,000 seasons per evaluation, followed by a 30,000-season check with a different random seed. Offsets are capped at five points and penalized toward zero. It accepts only a material reduction in both training and independent-seed regularized loss. That second seed checks sensitivity to Monte Carlo noise; it is not a historical test of predictive accuracy. `model.futuresCalibration` records inputs, offsets, settings, losses and acceptance or fallback reasons.
+
+Markets need not be perfectly consistent with each other. Outcome calibration first attempts the exact midpoints, then a fit within bid/ask ranges. If a team's constraints cannot form a coherent distribution, its conditional forecast explicitly falls back to the simulation model. The fitted per-team seed/title distribution is coherent; independently quoted baseline prices and league-wide totals are not forced to sum exactly. Raw market prices remain visible even when a fitted distribution differs within their quoted ranges.
+
+Every game and futures quote identifies its source and observation time. A retrieval timestamp is not represented as the time an order or betting quote originally changed. Current books are used; an old last trade is not silently substituted. See the complete formulas, price conventions and limitations in [METHODOLOGY.md](METHODOLOGY.md).
 
 Completed results stay fixed. Simulations apply division and conference tiebreakers through strength of victory and strength of schedule, followed by a seeded random fallback for the deeper score-based criteria. The page reports how often that fallback was needed. Future games can tie. The postseason uses the seven-team format, division champions in seeds 1–4, a first-round bye for seed 1, reseeding, and a neutral-field Super Bowl.
 
-The probabilities are estimates under the published model, including its fixed current team ratings. They are not mathematical clinching proofs, and the model does not forecast future injuries or coaching decisions to rest starters. See [METHODOLOGY.md](METHODOLOGY.md) for formulas, calibration, primary references, and limitations.
+The probabilities remain estimates under the published model and observed markets. They are not mathematical clinching proofs, and the model does not forecast future injuries or coaching decisions to rest starters. A hypothetical win changes the scenario; it does not automatically improve the team's strength rating.
 
 ## Live games
 
-While the page is open, it reads the public Kalshi quote feed and ESPN's scoreboard. Fresh Kalshi prices take priority for scheduled games and games in progress. ESPN's play-based win probabilities fill live-game gaps. Active games update about every 30 seconds; idle checks are less frequent, and polling pauses when the page is hidden. Scores, game clock, source timestamps and delayed-feed status are shown separately from the underlying market snapshot.
+While the page is open, it reads the public Kalshi game/futures feed and ESPN's scoreboard. Fresh Kalshi prices take priority for scheduled games and games in progress; updated futures also refresh season-outcome estimates. ESPN's play-based win probabilities fill live-game gaps. Active games update about every 30 seconds; idle checks are less frequent, and polling pauses when the page is hidden. Scores, game clock, source timestamps and delayed-feed status are shown separately from the underlying snapshot.
 
 Changed probabilities refresh the playoff forecast, leverage comparisons and outcome paths. Manually selected results remain fixed until an actual final is confirmed; confirmed finals supersede hypothetical picks. A feed failure preserves the last valid estimate with a stale indicator. Live games fall back to ESPN when fresh Kalshi prices are unavailable; a game without either live source explicitly retains older information. These are periodically refreshed forecasts, not a guaranteed real-time exchange or scoreboard feed.
 
@@ -50,7 +71,7 @@ Kalshi currently rejects cross-origin browser requests from the Pages domain. Th
 
 ## Refresh and publication
 
-`.github/workflows/playoffs.yml` tests the code and refreshes `playoffs/data/latest.json` together with `playoffs/data/leverage.json` on the `master` Pages branch. It precomputes full win/loss branches for every remaining game, making weekly and team charts available immediately without spending a phone's battery on the same baseline calculations. A key covering the simulation inputs prevents stale charts from being used with changed odds or results. Timestamp-only updates preserve useful calculations; scenarios with additional picks or changed live odds calculate their own conditional charts in the browser.
+`.github/workflows/playoffs.yml` tests the code, builds the snapshot, fits team-strength offsets, then refreshes `playoffs/data/leverage.json` on the `master` Pages branch. It precomputes full win/loss branches for every remaining game so weekly and team charts are immediately available. Version 2 of the chart cache retains raw joint outcome counts and a model reference, allowing a futures-only price change to reproject those samples without rerunning every game branch. Material changes to game odds, team ratings or final results require new raw simulations. Timestamp-only updates preserve useful work; scenarios with additional picks calculate their own conditional branches in the browser.
 
 The workflow requests a market snapshot refresh every four hours, plus hourly runs in typical Sunday and prime-time game windows during the regular season. Browser live updates run separately from this schedule. GitHub scheduling and upstream feeds can lag; the page distinguishes their freshness. Manual snapshot refresh is available through **Actions → NFL playoff simulator → Run workflow**.
 
@@ -63,6 +84,6 @@ python -m unittest discover -s playoffs/tests -p 'test_*.py' -v
 node --test playoffs/tests/*.test.mjs
 ```
 
-The tests exercise NFL tie-breaking order, tie games, fixed results, reproducible scenarios, playoff field constraints, adaptive precision, conditional leverage, and lazy probability paths. Snapshot integration tests exercise the actual published data through the same engine used in the browser and verify that every cached chart endpoint retains its full sample. `playoffs/tests/mobile-preview.html` provides fixed-width phone frames for manual browser checks.
+The tests exercise NFL tie-breaking order, tie games, fixed results and quotes, reproducible scenarios, playoff field constraints, adaptive precision, futures identity and price conversion, conditional market calibration, effective sample information, leverage and probability paths. Fitter tests include a planted market signal, independent-seed improvement, bounds, safe rejection and idempotent reruns. Snapshot tests use the same engine as the browser and verify full samples in cached branches. `playoffs/tests/mobile-preview.html` provides phone-width frames for manual browser checks.
 
 This project is not affiliated with the NFL, The New York Times, Inpredictable, or Ben Baldwin. Their work is credited as sources and inspiration; their branding and simulator code are not used.

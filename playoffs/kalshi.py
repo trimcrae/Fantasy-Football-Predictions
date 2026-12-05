@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -52,10 +53,30 @@ MARKET_FIELDS = (
     "created_time", "updated_time", "open_time", "close_time", "expected_expiration_time",
     "latest_expiration_time", "occurrence_datetime", "can_close_early", "notional_value_dollars",
     "settlement_value_dollars", "settlement_ts", "settlement_bounds_type", "strike_type",
+    "floor_strike", "cap_strike",
 )
 REQUIRED_STRINGS = ("ticker", "event_ticker", "market_type", "status", "yes_sub_title",
     "yes_bid_dollars", "yes_ask_dollars", "no_bid_dollars", "no_ask_dollars",
     "rules_primary", "rules_secondary", "open_time", "close_time", "updated_time")
+
+# Kalshi labels a season by the year of its championship: -27 is NFL 2026.
+FUTURES_SERIES = ("KXSB", "KXNFLPLAYOFF", "KXNFLAFCCHAMP", "KXNFLNFCCHAMP",
+    "KXNFLAFCEAST", "KXNFLAFCNORTH", "KXNFLAFCSOUTH", "KXNFLAFCWEST",
+    "KXNFLNFCEAST", "KXNFLNFCNORTH", "KXNFLNFCSOUTH", "KXNFLNFCWEST",
+    "KXNFLSEED", "KXNFLSEEDOU")
+TEAM_ALIGNMENT = {
+    team: (conference, division)
+    for conference, divisions in {
+        "AFC": {"East": "BUF MIA NE NYJ", "North": "BAL CIN CLE PIT",
+                "South": "HOU IND JAC TEN", "West": "DEN KC LAC LV"},
+        "NFC": {"East": "DAL NYG PHI WAS", "North": "CHI DET GB MIN",
+                "South": "ATL CAR NO TB", "West": "ARI LAR SEA SF"},
+    }.items() for division, teams in divisions.items() for team in teams.split()
+}
+FUTURE_METRICS = {"playoff", "division", "bye", "conference", "champion"} | {
+    f"{prefix}{seed}" for prefix in ("seed", "seedLe") for seed in range(1, 8)
+}
+FUTURE_PRICE_BASES = {"bid_ask_midpoint", "bid_ask_midpoint_wide", "one_sided_boundary_midpoint"}
 
 
 class KalshiError(ValueError):
@@ -181,8 +202,8 @@ def _trim_market(row: dict) -> dict:
     return {key: row[key] for key in MARKET_FIELDS if key in row}
 
 
-def fetch_snapshot(season: int, *, fetcher=None, allow_empty: bool = False,
-                   deadline_seconds: float = 90) -> dict:
+def _fetch_game_snapshot(season: int, *, fetcher=None, allow_empty: bool = False,
+                         deadline_seconds: float = 90) -> dict:
     """Fetch every page before producing a season-specific, reviewable snapshot."""
     if not isinstance(season, int) or not 2000 <= season <= 2100:
         raise KalshiError("Season must be a four-digit NFL season year")
@@ -232,6 +253,269 @@ def fetch_snapshot(season: int, *, fetcher=None, allow_empty: bool = False,
                    "quoteTimestampAvailable": False,
                    "detail": "capturedAt is the API retrieval time; updated_time is non-trading metadata, not quote age. Individual quote-change times are not supplied."},
         "warnings": warnings}
+
+
+def _future_identity(ticker: str, event: str, season: int) -> tuple[str, str, str]:
+    """Return (Kalshi team, metric, series) only for the exact season/event."""
+    if not isinstance(ticker, str) or not isinstance(event, str):
+        raise KalshiError("A futures market ticker is missing")
+    series = ticker.split("-", 1)[0]
+    if series not in FUTURES_SERIES:
+        raise KalshiError("Unsupported NFL futures series")
+    year = f"{(season + 1) % 100:02d}"
+    if series == "KXNFLSEED":
+        match = re.fullmatch(rf"KXNFLSEED-{year}(AFC|NFC)([1-7])-([A-Z]+)", ticker)
+        if not match or event != ticker.rsplit("-", 1)[0]:
+            raise KalshiError("Exact-seed market does not match this NFL season")
+        team, metric = _team(match[3]), "seed" + match[2]
+        if TEAM_ALIGNMENT[team][0] != match[1]:
+            raise KalshiError("Exact-seed market has the wrong conference for this team")
+    elif series == "KXNFLSEEDOU":
+        match = re.fullmatch(rf"KXNFLSEEDOU-{year}-([A-Z]+)([1-7])", ticker)
+        if not match or event != f"{series}-{year}":
+            raise KalshiError("Seed-threshold market does not match this NFL season")
+        team, metric = _team(match[1]), "seedLe" + match[2]
+    else:
+        match = re.fullmatch(rf"{series}-{year}-([A-Z]+)", ticker)
+        if not match or event != f"{series}-{year}":
+            raise KalshiError("Futures market does not match this NFL season")
+        team = _team(match[1])
+        if series == "KXSB":
+            metric = "champion"
+        elif series == "KXNFLPLAYOFF":
+            metric = "playoff"
+        elif series.endswith("CHAMP"):
+            metric = "conference"
+            if TEAM_ALIGNMENT[team][0] != series[5:8]:
+                raise KalshiError("Championship market has the wrong conference for this team")
+        else:
+            metric = "division"
+            conference, division = TEAM_ALIGNMENT[team]
+            if series != "KXNFL" + conference + division.upper():
+                raise KalshiError("Division market has the wrong division for this team")
+    return team, metric, series
+
+
+def future_market_url(ticker: str, event: str, series: str) -> str:
+    """Public market routes; exact seed/division pages use the series as slug."""
+    slug = {"KXSB": "super-bowl", "KXNFLPLAYOFF": "pro-football-playoff-qualifiers",
+        "KXNFLAFCCHAMP": "american-football-conference-champion",
+        "KXNFLNFCCHAMP": "national-football-conference-champion"}.get(series, series.lower())
+    return f"https://kalshi.com/markets/{series.lower()}/{slug}/{event.lower()}?op_market_ticker={ticker}"
+
+
+def quote_for_future(row: dict, season: int, *, quote_as_of: str,
+                     now: dt.datetime | None = None) -> dict:
+    """Normalize a binary NFL future, preserving its quoted range and identity.
+
+    No cross-team normalization is performed here. Futures pay $1 for Yes, unlike
+    the half-dollar tie settlement of individual NFL games. The quoted midpoint
+    is an observation of the current book; last_price has no reliable trade time
+    in this response and is retained for reference only.
+    """
+    if not isinstance(row, dict):
+        raise KalshiError("A futures market must be an object")
+    team, metric, series = _future_identity(row.get("ticker"), row.get("event_ticker"), season)
+    now = (now or dt.datetime.now(UTC)).astimezone(UTC)
+    if row.get("market_type") != "binary" or row.get("status") != "active" or row.get("result", ""):
+        raise KalshiError("Futures contract is not an active undecided binary market")
+    if _finite(row.get("notional_value_dollars", 1)) != 1 or row.get("settlement_bounds_type", "default") != "default":
+        raise KalshiError("Unsupported futures payout or settlement bounds")
+    if not timestamp(row.get("open_time")) <= now < timestamp(row.get("close_time")):
+        raise KalshiError("Futures contract is outside its trading window")
+    label = TEAM_LABELS[team]
+    conference, division = TEAM_ALIGNMENT[team]
+    season_label = f"{season}-{(season + 1) % 100:02d}"
+    if metric.startswith("seedLe"):
+        seed = int(metric[6:])
+        expected_label = f"{label}: #{seed} seed or better"
+        expected_rule = f"If the {label} Pro Football team is the #{seed} seed or better at the conclusion of the {season_label} Pro Football regular season, then the market resolves to Yes."
+        if row.get("strike_type") != "less" or _finite(row.get("cap_strike")) != seed + .5:
+            raise KalshiError("Futures seed threshold does not match its strike")
+    elif metric.startswith("seed"):
+        seed = int(metric[4:])
+        # The NFC seed series uses city-only LA/NY labels; its conference and
+        # ticker disambiguate them. AFC contracts retain the C/J team suffix.
+        label = {"LAR": "Los Angeles", "NYG": "New York"}.get(team, label)
+        expected_label = label
+        full_conference = "American" if conference == "AFC" else "National"
+        expected_rule = f"If {label} is the #{seed} seed in the {full_conference} Football Conference in the {season_label} Pro Football playoffs, then the market resolves to Yes."
+    elif metric == "champion":
+        expected_label = label
+        expected_rule = f"If {label} wins the {season + 1} Pro Football Championship, then the market resolves to Yes."
+    elif metric == "playoff":
+        expected_label = label
+        expected_rule = f"If {label} is one of the Pro Football playoff qualifiers, then the market resolves to Yes."
+        if season_label not in row.get("title", ""):
+            raise KalshiError("Playoff qualification title does not identify this season")
+    elif metric == "conference":
+        expected_label = label
+        expected_rule = f"If {label} wins the Pro Football {conference} Championship, then the market resolves to Yes."
+    else:
+        expected_label = label
+        expected_rule = f"If {label} wins the Pro Football {conference} {division} Division, then the market resolves to Yes."
+    if row.get("yes_sub_title") != expected_label or row.get("rules_primary") != expected_rule:
+        raise KalshiError("Futures team, objective, or settlement rules do not match the ticker")
+    bid, ask = _finite(row.get("yes_bid_dollars")), _finite(row.get("yes_ask_dollars"))
+    if not 0 <= bid <= ask <= 1:
+        raise KalshiError("Futures book is crossed or outside the one-dollar payout range")
+    boundary = False
+    for field, price, edge in (("yes_bid_size_fp", bid, 0), ("yes_ask_size_fp", ask, 1)):
+        if field not in row:
+            continue
+        size = _finite(row[field])
+        if size < 0 or size == 0 and price != edge:
+            raise KalshiError("Futures book contains a missing non-boundary quote")
+        boundary |= size == 0
+    if bid == 0 and ask == 1:
+        raise KalshiError("An empty futures book supplies no probability information")
+    spread = ask - bid
+    price_basis = ("one_sided_boundary_midpoint" if boundary else
+                   "bid_ask_midpoint_wide" if spread > .0200000001 else "bid_ask_midpoint")
+    last_price = row.get("last_price_dollars")
+    if last_price is not None:
+        last_price = _finite(last_price)
+        if not 0 <= last_price <= 1:
+            raise KalshiError("Futures last trade price is outside its payout range")
+    return {"teamId": {"JAC": "JAX", "LAR": "LA"}.get(team, team), "metric": metric,
+        "probability": (bid + ask) / 2, "quoteAsOf": iso(timestamp(quote_as_of)),
+        "marketUrl": future_market_url(row["ticker"], row["event_ticker"], series),
+        "ticker": row["ticker"], "eventTicker": row["event_ticker"], "seriesTicker": series,
+        "yesBid": bid, "yesAsk": ask, "lastPrice": last_price, "priceBasis": price_basis,
+        "spread": spread, "status": "active", "conference": conference, "division": division,
+        "quoteTimestampAvailable": False}
+
+
+def _fetch_futures_series(series: str, season: int, fetcher, deadline: float) -> tuple[list, list, list]:
+    quotes, sources, warnings, tickers, cursors = [], [], [], set(), set()
+    cursor = ""
+    for _page in range(MAX_PAGES):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise KalshiError("Kalshi futures exceeded the refresh deadline")
+        params = {"series_ticker": series, "status": "open", "limit": "1000"}
+        if cursor:
+            params["cursor"] = cursor
+        url = MARKETS_URL + "?" + urllib.parse.urlencode(params)
+        page, metadata = fetcher(url, timeout=min(15, remaining))
+        if not isinstance(page, dict) or not isinstance(page.get("markets"), list) or not isinstance(page.get("cursor"), str):
+            raise KalshiError(f"Kalshi returned an invalid futures page for {series}")
+        if not isinstance(metadata, dict):
+            raise KalshiError("Kalshi futures fetch metadata is invalid")
+        fetched_at = timestamp(metadata.get("fetchedAt"))
+        age = max(0, int(_finite(metadata.get("cacheAgeSeconds", 0))))
+        observed_at = fetched_at - dt.timedelta(seconds=age)
+        sources.append({"seriesTicker": series, "url": url, "fetchedAt": iso(fetched_at),
+                        "cacheAgeSeconds": age})
+        for row in page["markets"]:
+            if not isinstance(row, dict) or not isinstance(row.get("ticker"), str) or not isinstance(row.get("event_ticker"), str):
+                raise KalshiError("Kalshi returned an incomplete futures market")
+            if row["ticker"] in tickers:
+                raise KalshiError("Kalshi futures pagination repeated a market")
+            tickers.add(row["ticker"])
+            year = re.match(rf"^{re.escape(series)}-(\d{{2}})", row["event_ticker"])
+            if not year or int(year[1]) != (season + 1) % 100:
+                continue
+            try:
+                quotes.append(quote_for_future(row, season, quote_as_of=iso(observed_at), now=fetched_at))
+            except KalshiError as error:
+                warnings.append(f"{row['ticker']}: {error}")
+        cursor = page["cursor"]
+        if not cursor:
+            break
+        if cursor in cursors:
+            raise KalshiError("Kalshi futures pagination repeated a cursor")
+        cursors.add(cursor)
+    else:
+        raise KalshiError("Kalshi futures pagination exceeded the page limit")
+    return quotes, sources, warnings
+
+
+def fetch_futures_snapshot(season: int, *, fetcher=None, deadline_seconds: float = 75) -> dict:
+    """Fetch all supported current-season futures with bounded public requests."""
+    if not isinstance(season, int) or isinstance(season, bool) or not 2000 <= season <= 2100:
+        raise KalshiError("Season must be a four-digit NFL season year")
+    fetcher = fetcher or fetch_json
+    deadline = time.monotonic() + deadline_seconds
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = [pool.submit(_fetch_futures_series, series, season, fetcher, deadline) for series in FUTURES_SERIES]
+        results = [job.result() for job in jobs]
+    quotes = [quote for rows, _, _ in results for quote in rows]
+    sources = [source for _, rows, _ in results for source in rows]
+    warnings = [warning for _, _, rows in results for warning in rows]
+    identities = [(quote["teamId"], quote["metric"]) for quote in quotes]
+    if len(identities) != len(set(identities)):
+        raise KalshiError("Duplicate team/objective futures markets make the feed ambiguous")
+    if not quotes:
+        warnings.append("No usable open NFL futures were returned for this season.")
+    times = [timestamp(source["fetchedAt"]) for source in sources]
+    return {"schemaVersion": 1, "season": season, "capturedAt": iso(min(times)),
+        "quotes": sorted(quotes, key=lambda quote: (quote["teamId"], quote["metric"])),
+        "source": {"name": "Kalshi", "url": MARKETS_URL, "fetchedAt": iso(max(times)),
+            "quoteTimestampAvailable": False,
+            "detail": "Current bid/ask midpoints, with a price-basis label for wide or one-sided boundary books. Quote observation times include HTTP cache age. Last trade prices are reference only; their age is unavailable."},
+        "sources": sources, "warnings": warnings}
+
+
+def validate_futures(payload: dict, season: int, *, now: dt.datetime | None = None,
+                     max_age_seconds: float = 900) -> dict:
+    """Validate a normalized futures collection before build/browser integration.
+
+    Invalid/stale individual contracts are omitted with a visible warning;
+    malformed collection identity raises KalshiError. No market is normalized to
+    make a league total add to 100%, and no missing #1-seed price is invented.
+    """
+    if not isinstance(payload, dict) or payload.get("schemaVersion") != 1 or payload.get("season") != season or not isinstance(payload.get("quotes"), list):
+        raise KalshiError("Futures collection has an invalid schema or season")
+    captured = timestamp(payload.get("capturedAt"))
+    now = (now or dt.datetime.now(UTC)).astimezone(UTC)
+    source = payload.get("source", {})
+    if not isinstance(source, dict):
+        raise KalshiError("Futures source metadata is invalid")
+    fetched = timestamp(source.get("fetchedAt", payload["capturedAt"]))
+    if captured > fetched or fetched > now + dt.timedelta(seconds=60):
+        raise KalshiError("Futures capture time is inconsistent or in the future")
+    warnings = [warning for warning in payload.get("warnings", []) if isinstance(warning, str)]
+    quotes, seen = [], set()
+    for row in payload["quotes"]:
+        try:
+            if not isinstance(row, dict):
+                raise KalshiError("A normalized futures quote is not an object")
+            team, metric, series = _future_identity(row.get("ticker"), row.get("eventTicker"), season)
+            expected_team = {"JAC": "JAX", "LAR": "LA"}.get(team, team)
+            if row.get("teamId") != expected_team or row.get("metric") != metric or row.get("seriesTicker") != series:
+                raise KalshiError("Normalized futures identity does not match its contract")
+            if row.get("status") != "active" or row.get("priceBasis") not in FUTURE_PRICE_BASES:
+                raise KalshiError("Normalized futures quote has an unsupported status or price basis")
+            bid, ask, probability, spread = (_finite(row.get(field)) for field in ("yesBid", "yesAsk", "probability", "spread"))
+            if not 0 <= bid <= probability <= ask <= 1 or abs(probability - (bid + ask) / 2) > 1e-9 or abs(spread - (ask - bid)) > 1e-9 or (bid == 0 and ask == 1):
+                raise KalshiError("Normalized futures midpoint or range is inconsistent")
+            observed = timestamp(row.get("quoteAsOf"))
+            if observed > fetched or observed > now + dt.timedelta(seconds=60) or (now - observed).total_seconds() > max_age_seconds:
+                raise KalshiError("Futures quote observation is stale or in the future")
+            identity = (expected_team, metric)
+            if identity in seen:
+                raise KalshiError("Duplicate normalized futures team/objective")
+            seen.add(identity)
+            clean = dict(row, quoteAsOf=iso(observed), probability=probability, yesBid=bid, yesAsk=ask, spread=spread,
+                         marketUrl=future_market_url(row["ticker"], row["eventTicker"], series))
+            quotes.append(clean)
+        except KalshiError as error:
+            name = row.get("ticker", "Unknown contract") if isinstance(row, dict) else "Unknown contract"
+            warnings.append(f"{name}: {error}")
+    return dict(payload, quotes=quotes, warnings=warnings)
+
+
+def fetch_snapshot(season: int, *, fetcher=None, allow_empty: bool = False,
+                   deadline_seconds: float = 90, include_futures: bool = True) -> dict:
+    """Publish games and futures together only after all requests succeed."""
+    start = time.monotonic()
+    snapshot = _fetch_game_snapshot(season, fetcher=fetcher, allow_empty=allow_empty,
+                                   deadline_seconds=deadline_seconds)
+    if include_futures:
+        snapshot["futures"] = fetch_futures_snapshot(season, fetcher=fetcher,
+            deadline_seconds=max(0, deadline_seconds - (time.monotonic() - start)))
+    return snapshot
 
 
 def _validate_identity(row: dict, game: dict, event: str) -> str:
@@ -329,7 +613,7 @@ def quote_for_game(markets: list[dict], game: dict, *, captured_at: str,
         "spread": quoted_spread, "singleContract": len(valid) == 1,
         "probabilityDetail": (f"Kalshi {method}; quotes checked {captured_at}. "
             f"Largest bid/ask spread {quoted_spread * 100:.3g} cents. A tied game pays $0.50 per team; "
-            f"a modeled {tie * 100:.5g}% tie chance is separated from expected contract payout. "
+            "the modeled tie chance is separated from expected contract payout. "
             "Quote-change timestamps are not supplied; metadata updated_time is not quote age.")}
 
 
@@ -409,7 +693,7 @@ def main(argv=None, *, fetcher=None) -> int:
     except (KalshiError, OSError, ValueError) as error:
         print(f"Kalshi refresh failed; the previous file was preserved: {error}", file=sys.stderr)
         return 1
-    print(f"Wrote {len(payload['markets'])} Kalshi NFL markets for {args.season}; captured {payload['capturedAt']}")
+    print(f"Wrote {len(payload['markets'])} Kalshi NFL game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures for {args.season}; captured {payload['capturedAt']}")
     return 0
 
 

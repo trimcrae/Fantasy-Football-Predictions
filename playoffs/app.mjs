@@ -1,7 +1,11 @@
-import { formatProbability, probabilityInterval, differenceInterval, samplingPolicy } from './precision.mjs';
-import { createLeverageExplorer } from './leverage-ui.mjs';
-import { createTreeExplorer } from './tree-ui.mjs';
-import { createLiveFeed } from './live.mjs';
+import { samplingPolicy } from './precision.mjs?v=20261205-market-tree';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-market-tree';
+import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-market-tree';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-market-tree';
+import { applyTeamPalette } from './palette.mjs?v=20261205-market-tree';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-market-tree';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-market-tree';
+import { createLiveFeed } from './live.mjs?v=20261205-market-tree';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -12,6 +16,7 @@ const state = {
   data: null, teams: new Map(), games: new Map(), records: new Map(),
   team: 'BUF', week: null, conference: 'AFC', filter: 'all', sort: 'playoff',
   rootingMetric: 'playoff', rootingManual: false, picks: Object.create(null), baseline: null, baselineFocus: null, result: null,
+  rawResult: null, rawBaseline: null,
   worker: null, runId: 0, running: false, paused: false, plan: null, precisionMode: 'auto', toastTimer: null,
   liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
 };
@@ -24,19 +29,63 @@ const probability = p => Math.min(1, Math.max(0, Number(p) || 0));
 const hasPicks = () => Object.keys(state.picks).length > 0;
 const getRow = (result, team = state.team) => result?.teams?.find(row => row.id === team);
 
+function displayPercent(estimate, { suffix = true } = {}) {
+  if (!estimate) return '—';
+  return formatPercent(estimate.probability, { suffix,
+    samples: estimate.source === 'market' ? 0 : estimate.samples || 0,
+    interval: estimate.interval });
+}
+function estimateLabel(estimate) {
+  return ({ market: 'Kalshi market quote', 'market-calibrated': 'Kalshi-calibrated model', 'conditional-market': 'Kalshi-calibrated scenario',
+    model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
+}
+function estimateInterval(estimate) {
+  return estimate?.interval ? formatPercentInterval(estimate.interval) : '';
+}
+function effectiveSamplesLabel(estimate) {
+  if (!['conditional-market', 'market-calibrated'].includes(estimate?.source) || !validNumber(estimate.effectiveSamples)) return '';
+  const effective = Math.max(estimate.effectiveSamples > 0 ? 1 : 0, Math.round(estimate.effectiveSamples));
+  return `${effective.toLocaleString()} effective samples`;
+}
+function estimateCaption(estimate) {
+  if (!estimate || !validNumber(estimate.probability)) return 'Calculating…';
+  const anchor = estimate.anchor || estimate.contributors?.[0];
+  let label = escapeHtml(estimateLabel(estimate));
+  if (anchor?.marketUrl) {
+    try {
+      const url = new URL(anchor.marketUrl);
+      if (url.protocol === 'https:' && (url.hostname === 'kalshi.com' || url.hostname.endsWith('.kalshi.com')))
+        label = `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener">${label}</a>`;
+    } catch { /* Retain the source label without an invalid link. */ }
+  }
+  const pieces = [label];
+  if (anchor?.stale || state.data?.futures?.stale) pieces.push('Last known quote · refresh delayed');
+  if (anchor?.quoteAsOf) pieces.push(`Quote checked ${escapeHtml(dateLabel(anchor.quoteAsOf))}`);
+  if (estimate.interval) pieces.push(`95% range ${escapeHtml(estimateInterval(estimate))}`);
+  const effective = effectiveSamplesLabel(estimate);
+  if (effective) pieces.push(escapeHtml(effective));
+  const warnings = (estimate.warnings || []).map(warning => typeof warning === 'string' ? warning : warning.message || '').filter(Boolean);
+  if (warnings.length && estimate.source === 'model-fallback') pieces.push(escapeHtml(formatPercentText(warnings.join(' '))));
+  return pieces.join('<br>');
+}
+function estimateDifference(current, baseline) {
+  if (!validNumber(current?.probability) || !validNumber(baseline?.probability)) return null;
+  if (current.source === 'market' && baseline.source === 'market') return null;
+  return calibratedDifference(current, baseline);
+}
+function reprojectResults() {
+  if (!state.data) return;
+  state.baseline = projectResult(state.data, state.rawBaseline, { baseline: state.rawBaseline, picks: {}, focusTeam: state.team });
+  state.result = projectResult(state.data, state.rawResult, { baseline: state.rawBaseline, picks: { ...state.picks }, focusTeam: state.team });
+}
+
 function percent(p, { sign = true, samples = 0 } = {}) {
-  if (!validNumber(p)) return '—';
-  if (samples > 0) return formatProbability(p, samples, { suffix: sign });
-  const n = probability(p) * 100;
-  const value = n < 0.05 ? '<0.1' : n >= 99.95 ? '>99.9' : n.toFixed(1);
-  return `${value}${sign ? '%' : ''}`;
+  return formatPercent(p, { suffix: sign, samples });
 }
 function delta(p, baseline, { compact = false } = {}) {
   if (!validNumber(p) || !validNumber(baseline)) return '';
-  const pp = (p - baseline) * 100;
-  if (Math.abs(pp) < 0.00005) return compact ? '' : 'No change from baseline';
-  const digits = Math.abs(pp) < .01 ? 4 : Math.abs(pp) < .1 ? 3 : 1;
-  return `${pp > 0 ? '+' : '−'}${Math.abs(pp).toFixed(digits)} pp${compact ? '' : ' vs. baseline'}`;
+  if (p === baseline) return compact ? '' : 'No change from baseline';
+  return `${formatPoints(p - baseline)}${compact ? '' : ' vs. baseline'}`;
 }
 function deltaClass(p, baseline) {
   if (!validNumber(p) || !validNumber(baseline) || Math.abs(p - baseline) < .0005) return '';
@@ -174,8 +223,8 @@ function renderIdentity() {
   $('team-select').title = team.name;
   $('selected-logo').src = teamLogo(state.team);
   $('selected-logo').style.visibility = 'visible';
-  const color = typeof team.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(team.color) ? team.color : '#245a78';
-  document.documentElement.style.setProperty('--team-color', color);
+  const palette = applyTeamPalette(team);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.primary);
   $('team-record').textContent = `${recordLabel(state.records.get(team.id))} · ${team.conference} ${team.division}`;
   $('team-games-button').textContent = `${team.shortName || team.id} games`;
   $('win-out-button').title = `Pick ${team.name} to win every remaining game`;
@@ -209,13 +258,15 @@ function sourcePresentation(game) {
   if (isLiveProbability(game) || source === 'kalshi') {
     const provider = liveProvider(game), timestamp = liveQuoteTime(game);
     return { label: game.live?.stale ? `${provider} stale` : provider === 'Kalshi' ? source === 'kalshi' ? 'Kalshi odds' : 'Kalshi live' : 'ESPN fallback', rating: false,
-      title: `${provider === 'Kalshi' ? 'Kalshi game-winner market estimate' : 'ESPN in-game win probability, used when a usable Kalshi market is unavailable'}${timestamp ? ` observed ${dateLabel(timestamp, { long: true })}` : ''}${validNumber(game.live?.spread) ? `; bid–ask quote spread ${(game.live.spread * 100).toFixed(1)} pp` : ''}${game.live?.singleContract ? '; one quoted outcome, with the opposing side inferred' : ''}${game.live?.stale ? '; last-known estimate, not a fresh live quote' : ''}` };
+      title: `${provider === 'Kalshi' ? 'Kalshi game-winner market estimate' : 'ESPN in-game win probability, used when a usable Kalshi market is unavailable'}${timestamp ? ` observed ${dateLabel(timestamp, { long: true })}` : ''}${validNumber(game.live?.spread) ? `; bid–ask quote spread ${formatPoints(game.live.spread, { signed: false })}` : ''}${game.live?.singleContract ? '; one quoted outcome, with the opposing side inferred' : ''}${game.live?.stale ? '; last-known estimate, not a fresh live quote' : ''}` };
   }
   if (game.status === 'in_progress') return { label: source === 'rating' ? 'Pregame model' : 'Pregame odds', rating: source === 'rating',
     title: 'No fresh live win probability is available. This estimate still uses the pregame snapshot.' };
   if (source === 'moneyline') return { label: 'Moneyline', rating: false, title: 'Two-sided moneyline, with bookmaker margin removed' };
   if (source === 'odds-api') return { label: 'Book odds', rating: false, title: 'Moneyline consensus at the published snapshot time' };
   if (source === 'spread') return { label: 'Spread', rating: false, title: 'Posted point spread converted to win probability' };
+  if (source === 'market-calibrated-rating') return { label: 'Market-fitted model', rating: true,
+    title: 'An inferred game probability from ratings fitted to available game and futures markets; not a direct game quote' };
   return { label: 'Ratings', rating: true, title: 'Team-strength estimate; no posted market price for this game' };
 }
 function gameCard(game) {
@@ -236,7 +287,7 @@ function gameCard(game) {
   };
   const clock = game.live?.statusDetail || [game.live?.period ? `Q${game.live.period}` : '', game.live?.clock || ''].filter(Boolean).join(' · ') || 'In progress';
   const liveHeader = inProgress ? `<span class="game-live-header"><strong>${isLiveProbability(game) && !game.live?.stale ? 'LIVE' : 'IN PROGRESS'}</strong><span>${escapeHtml(clock)}</span></span>` : `<time datetime="${escapeHtml(game.kickoff)}" title="${escapeHtml(dateLabel(game.kickoff, { long: true }))}">${escapeHtml(when)}</time>`;
-  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}${inProgress ? ' in-progress' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta">${liveHeader}${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(inProgress ? source.title : game.probabilityDetail || source.title)}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div>${(inProgress || game.probabilitySource === 'kalshi') && observed ? `<p class="game-quote-time">${escapeHtml(liveProvider(game))} as of ${escapeHtml(dateLabel(observed))}${validNumber(game.live?.spread) ? `<br>Bid–ask spread ${(game.live.spread * 100).toFixed(1)} pp` : ''}${game.live?.singleContract ? '<br>One quoted outcome' : ''}</p>` : ''}</article>`;
+  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}${inProgress ? ' in-progress' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta">${liveHeader}${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(formatPercentText(inProgress ? source.title : game.probabilityDetail || source.title))}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div>${(inProgress || game.probabilitySource === 'kalshi') && observed ? `<p class="game-quote-time">${escapeHtml(liveProvider(game))} as of ${escapeHtml(dateLabel(observed))}${validNumber(game.live?.spread) ? `<br>Bid–ask spread ${escapeHtml(formatPoints(game.live.spread, { signed: false }))}` : ''}${game.live?.singleContract ? '<br>One quoted outcome' : ''}</p>` : ''}</article>`;
 }
 function renderGames() {
   renderWeekTabs();
@@ -248,25 +299,19 @@ function renderGames() {
   $('games-count').textContent = `${open} ${open === 1 ? 'game' : 'games'} to decide`;
   $('game-board').innerHTML = games.length ? games.map(gameCard).join('') : '<div class="empty-state"><strong>No games left to pick.</strong>Every regular-season result for this view is already final.</div>';
 }
-function rangePercent(value) {
-  const p = probability(value) * 100;
-  return p === 0 || p === 100 ? String(p) : String(Number(p.toPrecision(p < 1 || p > 99 ? 4 : 3)));
-}
-function intervalText(value, samples) {
-  const interval = probabilityInterval(value, samples);
-  return interval ? `${rangePercent(interval.low)}–${rangePercent(interval.high)}%` : '—';
-}
 function renderSummary() {
   const row = getRow(state.result), baseline = getRow(state.baseline);
   const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl']];
   $('summary-cards').innerHTML = labels.map(([key, label]) => {
-    const value = row?.[key], samples = state.result?.iterations || 0;
-    const difference = hasPicks() ? delta(value, baseline?.[key]) : 'Unpicked baseline';
-    const differenceBounds = row && baseline ? differenceInterval(value, samples, baseline[key], state.baseline.iterations) : null;
-    const comparisonTitle = differenceBounds && hasPicks() ? `Conservative nominal 95% interval for this change: ${(differenceBounds.low * 100).toFixed(3)} to ${(differenceBounds.high * 100).toFixed(3)} pp. Scenario ${samples.toLocaleString()} samples; baseline ${state.baseline.iterations.toLocaleString()}.` : '';
-    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!row ? ' pending-value' : ''}${row && formatProbability(value, samples, { suffix: false }).length > 7 ? ' long-probability' : ''}">${escapeHtml(percent(value, { sign: false, samples }))}${row ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseline?.[key]) : ''}" title="${escapeHtml(comparisonTitle)}">${row ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${row ? `95% range ${escapeHtml(intervalText(value, samples))}` : 'Sampling uncertainty pending'}</div></div>`;
+    const samples = state.rawResult?.iterations || 0;
+    const estimate = estimateFor(row, key, samples), baseEstimate = estimateFor(baseline, key, state.rawBaseline?.iterations || 0);
+    const value = estimate?.probability, ready = validNumber(value);
+    const difference = hasPicks() ? delta(value, baseEstimate?.probability) : 'Unpicked baseline';
+    const differenceBounds = ready && hasPicks() ? estimateDifference(estimate, baseEstimate) : null;
+    const comparisonTitle = differenceBounds ? `Sampling range for this change: ${formatPointsInterval(differenceBounds)}. Market quotes are held fixed; the range describes simulation noise.` : '';
+    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
   }).join('');
-  $('expected-wins').textContent = row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
+  $('expected-wins').textContent = state.rawResult?.iterations > 0 && row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
 }
 
 function renderStandings() {
@@ -275,7 +320,11 @@ function renderStandings() {
   const teams = state.data.teams.filter(team => team.conference === state.conference).sort((a, b) => (resultMap.get(b.id)?.[state.sort] ?? b.rating) - (resultMap.get(a.id)?.[state.sort] ?? a.rating) || a.id.localeCompare(b.id));
   $('standings-body').innerHTML = teams.map(team => {
     const row = resultMap.get(team.id), base = baselineMap.get(team.id);
-    const cells = ['playoff', 'division', 'bye', 'champion'].map(key => `<td><span class="table-chance">${escapeHtml(percent(row?.[key], { samples: state.result?.iterations || 0 }))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : ''}</td>`).join('');
+    const cells = ['playoff', 'division', 'bye', 'champion'].map(key => {
+      const estimate = estimateFor(row, key, state.rawResult?.iterations || 0);
+      const source = ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
+      return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
+    }).join('');
     return `<tr class="${team.id === state.team ? 'selected' : ''}"><td><button type="button" class="table-team" data-team="${escapeHtml(team.id)}" aria-label="Explore ${escapeHtml(team.name)}"><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy"><span>${escapeHtml(team.id)}<span class="division-label">${escapeHtml(team.division)}</span></span></button></td><td class="table-record">${recordLabel(state.records.get(team.id))}</td>${cells}</tr>`;
   }).join('');
   document.querySelectorAll('[data-sort]').forEach(button => {
@@ -286,15 +335,16 @@ function renderStandings() {
 }
 function renderSeeds() {
   const row = getRow(state.result);
-  if (!row) {
+  if (!row || !Array.isArray(row.seeds) || !(state.rawResult?.iterations > 0)) {
     $('seed-chart').innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="seed-column skeleton"><span class="seed-value">—</span><div class="seed-bar-track"><div class="seed-bar" style="height:0"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
     $('seed-chart').setAttribute('aria-label', 'Seed probabilities are being calculated');
     return;
   }
-  const values = [...(row.seeds || Array(7).fill(0)).slice(0, 7), 1 - probability(row.playoff)];
-  const labels = values.map((p, i) => `${i < 7 ? `Seed ${i + 1}` : 'Miss playoffs'}: ${percent(p, { samples: state.result.iterations })}`);
+  const values = [...(row.coherentSeeds || row.seeds).slice(0, 7), 1 - probability(row.coherentPlayoff ?? row.playoff)];
+  const estimates = values.map((p, i) => row.coherentEstimates?.[i < 7 ? `seed${i + 1}` : 'out'] || estimateFor(row, i < 7 ? `seed${i + 1}` : 'out', state.rawResult.iterations));
+  const labels = values.map((p, i) => `${i < 7 ? `Seed ${i + 1}` : 'Miss playoffs'}: ${displayPercent(estimates[i])}. ${estimateLabel(estimates[i])}`);
   $('seed-chart').setAttribute('aria-label', `${fullName(state.team)}. ${labels.join('. ')}`);
-  $('seed-chart').innerHTML = values.map((p, i) => `<div class="seed-column" title="${escapeHtml(labels[i])}"><span class="seed-value">${escapeHtml(percent(p, { samples: state.result.iterations }))}</span><div class="seed-bar-track"><div class="seed-bar" style="height:${Math.max(p > 0 ? 1.5 : 0, probability(p) * 100)}%"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
+  $('seed-chart').innerHTML = values.map((p, i) => `<div class="seed-column" title="${escapeHtml(labels[i])}"><span class="seed-value">${escapeHtml(displayPercent(estimates[i]))}</span><div class="seed-bar-track"><div class="seed-bar" style="height:${Math.max(p > 0 ? 1.5 : 0, probability(p) * 100)}%"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
 }
 function renderRooting() {
   const goal = {
@@ -313,18 +363,22 @@ function renderRooting() {
   const impacts = (state.result.impacts || []).map(impact => {
     const refined = state.refined.get(impact.gameId);
     const home = refined ? getRow(refined.homeResult) : null, away = refined ? getRow(refined.awayResult) : null;
+    const homeSamples = refined ? refined.iterationsPerBranch : impact.homeSamples;
+    const awaySamples = refined ? refined.iterationsPerBranch : impact.awaySamples;
+    const homeEstimate = home ? estimateFor(home, state.rootingMetric, homeSamples) : impact.homeEstimates?.[state.rootingMetric]
+      || estimateFor({ [state.rootingMetric]: impact[`home${goal.suffix}`] }, state.rootingMetric, homeSamples);
+    const awayEstimate = away ? estimateFor(away, state.rootingMetric, awaySamples) : impact.awayEstimates?.[state.rootingMetric]
+      || estimateFor({ [state.rootingMetric]: impact[`away${goal.suffix}`] }, state.rootingMetric, awaySamples);
     return { ...impact, game: state.games.get(impact.gameId), direct: !!refined,
-      homeChance: home ? home[state.rootingMetric] : impact[`home${goal.suffix}`],
-      awayChance: away ? away[state.rootingMetric] : impact[`away${goal.suffix}`],
-      homeSamples: refined ? refined.iterationsPerBranch : impact.homeSamples,
-      awaySamples: refined ? refined.iterationsPerBranch : impact.awaySamples };
+      homeChance: homeEstimate.probability, awayChance: awayEstimate.probability,
+      homeSamples, awaySamples, homeEstimate, awayEstimate };
   }).filter(impact => impact.game && impact.game.status !== 'final'
     && !state.picks[impact.gameId] && ![impact.game.home, impact.game.away].includes(state.team)
     && validNumber(impact.homeChance) && validNumber(impact.awayChance)
     && impact.homeSamples >= 100 && impact.awaySamples >= 100
   ).map(impact => ({
     ...impact, swing: Math.abs(impact.homeChance - impact.awayChance),
-    difference: differenceInterval(impact.homeChance, impact.homeSamples, impact.awayChance, impact.awaySamples),
+    difference: estimateDifference(impact.homeEstimate, impact.awayEstimate),
   })).sort((a, b) => b.swing - a.swing)
     .filter(impact => impact.swing >= .003 && impact.difference && (impact.difference.low > 0 || impact.difference.high < 0)).slice(0, 4);
   if (!impacts.length) {
@@ -335,29 +389,32 @@ function renderRooting() {
     const homeHelps = impact.homeChance > impact.awayChance;
     const winner = homeHelps ? impact.game.home : impact.game.away;
     const other = homeHelps ? impact.game.away : impact.game.home;
-    const withWin = homeHelps ? impact.homeChance : impact.awayChance;
-    const withLoss = homeHelps ? impact.awayChance : impact.homeChance;
-    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. Conservative nominal 95% difference interval: ${(impact.difference.low * 100).toFixed(2)} to ${(impact.difference.high * 100).toFixed(2)} pp.`;
-    return `<div class="rooting-item" title="${escapeHtml(samples)}"><img src="${teamLogo(winner)}" alt="" width="30" height="30" loading="lazy"><div class="rooting-item-main"><div class="rooting-team">Root for ${escapeHtml(teamName(winner))}</div><div class="rooting-matchup">${escapeHtml(impact.game.away)} at ${escapeHtml(impact.game.home)} · Week ${impact.game.week}</div><div class="rooting-detail">${escapeHtml(percent(withWin, { samples: homeHelps ? impact.homeSamples : impact.awaySamples }))} with a ${escapeHtml(winner)} win · ${escapeHtml(percent(withLoss, { samples: homeHelps ? impact.awaySamples : impact.homeSamples }))} with ${escapeHtml(other)}</div><div class="rooting-refinement"><span>${impact.direct ? `${impact.homeSamples.toLocaleString()} direct samples per winner` : `${Math.min(impact.homeSamples, impact.awaySamples).toLocaleString()}+ samples per winner`}</span><button type="button" data-refine-game="${escapeHtml(impact.gameId)}" ${state.refining.has(impact.gameId) ? 'disabled' : ''}>${state.refining.has(impact.gameId) ? 'Refining…' : impact.direct ? 'Refine more' : 'Refine'}</button></div></div><div class="rooting-swing">${(impact.swing * 100).toFixed(1)}<small>pp swing</small></div></div>`;
+    const withWin = homeHelps ? impact.homeEstimate : impact.awayEstimate;
+    const withLoss = homeHelps ? impact.awayEstimate : impact.homeEstimate;
+    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. Sampling range for the change: ${formatPointsInterval(impact.difference)}. ${estimateLabel(impact.homeEstimate)}. ${effectiveSamplesLabel(impact.homeEstimate)}.`;
+    return `<div class="rooting-item" title="${escapeHtml(samples)}"><img src="${teamLogo(winner)}" alt="" width="30" height="30" loading="lazy"><div class="rooting-item-main"><div class="rooting-team">Root for ${escapeHtml(teamName(winner))}</div><div class="rooting-matchup">${escapeHtml(impact.game.away)} at ${escapeHtml(impact.game.home)} · Week ${impact.game.week}</div><div class="rooting-detail">${escapeHtml(displayPercent(withWin))} with a ${escapeHtml(winner)} win · ${escapeHtml(displayPercent(withLoss))} with ${escapeHtml(other)}</div><div class="rooting-refinement"><span>${impact.direct ? `${impact.homeSamples.toLocaleString()} direct samples per winner` : `${Math.min(impact.homeSamples, impact.awaySamples).toLocaleString()}+ samples per winner`}</span><button type="button" data-refine-game="${escapeHtml(impact.gameId)}" ${state.refining.has(impact.gameId) ? 'disabled' : ''}>${state.refining.has(impact.gameId) ? 'Refining…' : impact.direct ? 'Refine more' : 'Refine'}</button></div></div><div class="rooting-swing">${escapeHtml(formatPoints(impact.swing, { signed: false, suffix: false }))}<small>pp swing</small></div></div>`;
   }).join('');
 }
 function renderDiagnostics() {
   const result = state.result;
   if (!result) return;
-  const interval = probabilityInterval(getRow(result)?.[state.rootingMetric], result.iterations);
-  const fallback = validNumber(result.deepTiebreakRate) ? `${(result.deepTiebreakRate * 100).toFixed(2)}%` : 'an unreported share';
+  const estimate = estimateFor(getRow(result), state.rootingMetric, state.rawResult?.iterations || 0);
+  const fallback = validNumber(result.deepTiebreakRate) ? formatPercent(result.deepTiebreakRate, { exact: true }) : 'an unreported share';
   const policy = samplingPolicy(state.precisionMode);
-  $('simulation-details').textContent = `${result.iterations.toLocaleString()} valid simulated seasons for this scenario, with every selected outcome forced in every season. Auto first returns 20,000 seasons, then adapts to its goal’s precision and rare-event counts. ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% Wilson radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. Pause and Run more preserve accumulated samples. The selected goal’s current interval is ${interval ? intervalText(interval.estimate, result.iterations) : 'pending'}. Baseline comparisons use ${state.baseline?.iterations.toLocaleString() || 'pending'} baseline samples and conservative difference intervals. Intervals describe Monte Carlo noise only and are not formal anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
+  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Other futures and picked scenarios are calibrated to those markets, or explicitly labeled as model fallbacks. Direct quotes have no Monte Carlo interval. For modeled estimates, ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% sampling radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. ${estimate.interval ? `The selected goal’s range is ${estimateInterval(estimate)}. ` : ''}${effectiveSamplesLabel(estimate) ? `${effectiveSamplesLabel(estimate)} after calibration. ` : ''}Pause and Run more preserve all raw samples. Displayed percentages and ranges use whole numbers; range endpoints round outward. Sampling intervals do not include market mispricing, model error, or future injury uncertainty and are not anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
 
 function renderResults() {
   renderSummary(); renderStandings(); renderSeeds(); renderRooting(); renderDiagnostics();
+  state.treeExplorer?.updateScenario({ row: getRow(state.result), iterations: state.rawResult?.iterations || 0,
+    picks: { ...state.picks }, running: state.running });
 }
 function renderSources() {
   const data = state.data;
   $('season-label').textContent = `${data.season} NFL PLAYOFF SIMULATOR`;
   $('snapshot-label').textContent = `Snapshot ${dateLabel(data.generatedAt || data.asOf)}`;
   let warnings = Array.isArray(data.warnings) ? data.warnings.map(w => typeof w === 'string' ? w : w.message || String(w)) : [];
+  warnings.push(...(data.futures?.warnings || []).map(w => typeof w === 'string' ? w : w.message || String(w)));
   const inProgress = data.games.filter(g => g.status === 'in_progress');
   warnings = warnings.filter(w => !data.games.some(g => g.status === 'final' && w.startsWith(`${g.id}: more than eight hours`)));
   if (inProgress.length && inProgress.every(g => isLiveProbability(g) && !g.live?.stale)) warnings = warnings.filter(w => !w.startsWith('Games in progress use the snapshot'));
@@ -365,9 +422,16 @@ function renderSources() {
   if (!inProgress.length) warnings = warnings.filter(w => !w.startsWith('Games in progress use the snapshot'));
   const timestamp = new Date(data.asOf || data.generatedAt).getTime();
   if (Number.isFinite(timestamp) && Date.now() - timestamp > 36 * 3600000) warnings.unshift(`This snapshot is more than 36 hours old (${dateLabel(data.asOf || data.generatedAt, { long: true })}). Games and prices may have changed.`);
-  $('notice').textContent = [...new Set(warnings)].join(' ');
+  $('notice').textContent = formatPercentText([...new Set(warnings)].join(' '));
   $('notice').hidden = warnings.length === 0;
   const sources = Array.isArray(data.sources) ? [...data.sources] : [];
+  if (data.futures?.quotes?.length) {
+    const quotes = data.futures.quotes, times = quotes.map(quote => quote.quoteAsOf).filter(Boolean).sort();
+    sources.push({ name: 'Kalshi playoff, seeding and title futures', url: 'https://kalshi.com/sports/football',
+      asOf: times[0] || null, fetchedAt: data.futures.capturedAt,
+      status: data.futures.stale || quotes.some(quote => quote.stale) ? 'stale / last-known quotes' : 'available',
+      detail: `${quotes.length} futures quotes. Matching unpicked outcomes display the market price directly. Unquoted futures and conditional scenarios use a calibrated joint model; unavailable calibration is labeled as a model fallback.` });
+  }
   for (const provider of ['Kalshi', 'ESPN']) {
     const selected = data.games.filter(g => g.status !== 'final' && liveProvider(g) === provider);
     if (!selected.length) continue;
@@ -383,13 +447,13 @@ function renderSources() {
     try { const candidate = new URL(source.url); if (candidate.protocol === 'https:' || candidate.protocol === 'http:') url = candidate.href; } catch { /* Keep invalid source URLs inert. */ }
     const label = source.asOf ? `As of ${dateLabel(source.asOf, { long: true })}` : `Fetched ${dateLabel(source.fetchedAt || data.generatedAt, { long: true })}`;
     const status = source.status && !['ok', 'current', 'fresh', 'available'].includes(source.status) ? ` · ${source.status}` : '';
-    return `<div class="source-row"><div class="source-main"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name || 'Data source')}</a>${source.detail ? `<span class="source-detail">${escapeHtml(source.detail)}</span>` : ''}</div><span>${escapeHtml(label + status)}</span></div>`;
+    return `<div class="source-row"><div class="source-main"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name || 'Data source')}</a>${source.detail ? `<span class="source-detail">${escapeHtml(formatPercentText(source.detail))}</span>` : ''}</div><span>${escapeHtml(label + status)}</span></div>`;
   }).join('');
-  $('ratings-body').innerHTML = [...data.teams].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id)).map((team, index) => { const rating = validNumber(team.sourceRating) ? team.sourceRating : team.rating; return `<tr><td>${index + 1}</td><td><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy">${escapeHtml(team.name)}</td><td>${rating > 0 ? '+' : ''}${rating.toFixed(1)}</td></tr>`; }).join('');
+  $('ratings-body').innerHTML = [...data.teams].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id)).map((team, index) => { const rating = team.rating; return `<tr><td>${index + 1}</td><td><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy">${escapeHtml(team.name)}</td><td>${rating > 0 ? '+' : ''}${rating.toFixed(1)}</td></tr>`; }).join('');
   const model = data.model || {};
   const open = data.games.filter(g => g.status !== 'final');
   const priced = open.filter(g => ['moneyline', 'spread', 'odds-api', 'kalshi', 'kalshi-live'].includes(g.probabilitySource)).length;
-  $('model-description').textContent = `${priced} of ${open.length} remaining games have posted market prices in this snapshot. Rating source: ${model.ratingSource || 'Inpredictable / betting markets'}. Home field: ${Number(model.homeFieldPoints || 0).toFixed(2)} points; spread-to-win scale: ${Number(model.spreadSigma || 0).toFixed(2)} points. The baseline tie probability is ${(Number(model.tieProbability || 0) * 100).toFixed(2)}%; selected ties are always honored.`;
+  $('model-description').textContent = `${priced} of ${open.length} remaining games have posted market prices in this snapshot. Rating source: ${model.ratingSource || 'Inpredictable / betting markets'}. Home field: ${Number(model.homeFieldPoints || 0).toFixed(2)} points; spread-to-win scale: ${Number(model.spreadSigma || 0).toFixed(2)} points. The baseline tie probability is ${formatPercent(Number(model.tieProbability || 0), { exact: true })}; selected ties are always honored.`;
 }
 
 function setRunning(running) {
@@ -397,7 +461,7 @@ function setRunning(running) {
   $('status-dot').classList.toggle('running', running);
   $('pause-simulation').textContent = running ? 'Pause' : state.paused ? 'Resume' : 'Complete';
   $('pause-simulation').disabled = !running && !state.paused;
-  $('more-simulations').disabled = !state.result;
+  $('more-simulations').disabled = !(state.rawResult?.iterations > 0);
 }
 function goalLabel() {
   return { playoff: 'playoffs', division: 'division title', bye: 'No. 1 seed', champion: 'Super Bowl title' }[state.rootingMetric];
@@ -405,21 +469,25 @@ function goalLabel() {
 function renderSampling() {
   $('precision-mode').value = state.precisionMode;
   $('precision-goal').value = state.rootingMetric;
-  const samples = state.result?.iterations || 0, plan = state.plan;
+  const samples = state.rawResult?.iterations || 0, plan = state.plan;
+  const estimate = estimateFor(getRow(state.result), state.rootingMetric, samples);
   if (!samples) {
-    $('simulation-status').textContent = state.paused ? 'Paused · resume to calculate the current inputs' : 'Calculating a first estimate…';
-    $('sampling-detail').textContent = 'Every simulated season honors all of your locked picks.';
+    $('simulation-status').textContent = state.paused ? 'Paused · resume to calculate the current inputs'
+      : estimate.source === 'market' ? 'Kalshi odds loaded · preparing scenarios…' : 'Calculating a first estimate…';
+    $('sampling-detail').textContent = estimate.source === 'market' ? 'The baseline is the current Kalshi quote. Simulations calculate conditional scenarios and fill unquoted outcomes.' : 'Every simulated season honors all of your locked picks.';
     $('progress-bar').style.width = '0%'; return;
   }
   const status = state.running ? `refining ${goalLabel()}` : state.paused ? 'paused; samples saved'
-    : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
+    : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
   $('simulation-status').textContent = `${samples.toLocaleString()} valid ${hasPicks() ? 'conditional ' : ''}seasons · ${status}`;
   const row = getRow(state.result), baseline = getRow(state.baseline);
-  const interval = intervalText(row?.[state.rootingMetric], samples);
-  let detail = `${goalLabel()}: nominal 95% range ${interval}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season; no matching-results filter is used.` : 'Every season counts toward the estimate.'}`;
+  const interval = estimateInterval(estimate);
+  let detail = `${goalLabel()}: ${estimateLabel(estimate)}${interval ? ` · 95% range ${interval}` : ''}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season.` : estimate.source === 'market' ? 'Simulations do not replace the market quote.' : 'Every season counts toward the estimate.'}`;
+  const effective = effectiveSamplesLabel(estimate);
+  if (effective) detail += ` ${effective} after calibration; all ${samples.toLocaleString()} raw seasons are retained.`;
   if (hasPicks() && baseline) {
-    const bounds = differenceInterval(row[state.rootingMetric], samples, baseline[state.rootingMetric], state.baseline.iterations);
-    detail += ` Baseline ${state.baseline.iterations.toLocaleString()} samples${state.baseline.iterations === samples ? ' (matched count)' : ''}; change interval ${bounds ? `${(bounds.low * 100).toFixed(2)} to ${(bounds.high * 100).toFixed(2)} pp` : 'pending'}.`;
+    const bounds = estimateDifference(estimate, estimateFor(baseline, state.rootingMetric, state.rawBaseline?.iterations || 0));
+    detail += ` Baseline model: ${(state.rawBaseline?.iterations || 0).toLocaleString()} samples; change range ${bounds ? formatPointsInterval(bounds) : 'pending'}.`;
   }
   $('sampling-detail').textContent = detail;
   const target = Math.max(samples, plan?.target || ITERATIONS);
@@ -431,12 +499,14 @@ function updateExplorers() {
     metric: state.rootingMetric, precisionMode: state.precisionMode };
   state.leverageExplorer?.update(context);
   state.treeExplorer?.update(context);
+  state.treeExplorer?.updateScenario({ row: getRow(state.result), iterations: state.rawResult?.iterations || 0,
+    picks: { ...state.picks }, running: state.running });
 }
-function applyPathPicks(picks) {
+function applyPathPicks(picks, { keepPosition = false, quiet = false } = {}) {
   state.picks = validPicks(picks);
   saveSelections(); renderIdentity(); renderGames(); startSimulation();
-  $('simulator').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  showToast('Outcome path applied to your main scenario.');
+  if (!keepPosition) $('simulator').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!quiet) showToast('Outcome path applied to your main scenario.');
 }
 function setupExplorers() {
   if (!state.leverageExplorer) state.leverageExplorer = createLeverageExplorer($('leverage-explorer'), {
@@ -444,7 +514,9 @@ function setupExplorers() {
     onCancel: requestId => state.worker?.postMessage({ type: 'leverageCancel', requestId }),
     onSelectTeam: selectTeam,
   });
-  if (!state.treeExplorer) state.treeExplorer = createTreeExplorer($('tree-explorer'), { onApplyPicks: applyPathPicks });
+  if (!state.treeExplorer) state.treeExplorer = createTreeExplorer($('tree-explorer'), {
+    onApplyPicks: applyPathPicks, onRefineScenario: () => configureSampling({ more: true }),
+  });
 }
 function handleWorkerMessage(message) {
   if (message.type.startsWith('leverage') || message.requestId) {
@@ -467,8 +539,9 @@ function handleWorkerMessage(message) {
   if (message.type === 'error') { showError(`Calculation failed: ${message.message}`); return; }
   if (!['progress', 'complete', 'paused'].includes(message.type)) return;
   if (!message.result || !Array.isArray(message.result.teams)) { showError('The simulator returned an invalid result.'); return; }
-  state.result = message.result;
-  if (message.baseline) state.baseline = message.baseline;
+  state.rawResult = message.result;
+  if (message.baseline) state.rawBaseline = message.baseline;
+  reprojectResults();
   state.plan = message.plan; state.paused = message.type === 'paused';
   const previousGoal = state.rootingMetric;
   if (!state.rootingManual && message.metric) state.rootingMetric = message.metric;
@@ -480,7 +553,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-market-tree', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;
@@ -493,7 +566,8 @@ function ensureWorker() {
 function startSimulation() {
   if (!state.data) return;
   ++state.runId;
-  state.result = null; state.plan = null; state.paused = false;
+  state.rawResult = null; state.plan = null; state.paused = false;
+  reprojectResults();
   state.refined.clear(); state.refining.clear(); state.branchRequests.clear();
   $('error-panel').hidden = true;
   renderResults(); setRunning(true); renderSampling();
@@ -579,11 +653,18 @@ function applyLiveUpdate(update) {
   state.games = new Map(state.data.games.map(game => [game.id, game]));
   if (update.modelChanged) {
     state.picks = validPicks(state.picks); calculateRecords(); saveSelections();
-    state.worker?.terminate(); state.worker = null; state.baseline = null; state.result = null; state.plan = null;
+    state.worker?.terminate(); state.worker = null; state.rawBaseline = null; state.rawResult = null;
+    state.baseline = null; state.result = null; state.plan = null;
     renderSources(); renderIdentity(); renderGames(); startSimulation();
     if (wasPaused) { state.worker?.postMessage({ type: 'pause', runId: state.runId }); state.paused = true; setRunning(false); renderSampling(); }
     if (update.finalizedGameIds?.length) showToast(`${update.finalizedGameIds.length} ${update.finalizedGameIds.length === 1 ? 'final score' : 'final scores'} confirmed. Standings and scenarios updated.`);
+  } else if (update.futuresChanged) {
+    state.worker?.postMessage({ type: 'futures', futures: state.data.futures });
+    state.refined.clear();
+    reprojectResults(); renderResults(); renderSampling();
+    renderGames(); renderSources(); updateExplorers();
   } else if (update.displayChanged) {
+    reprojectResults(); renderResults(); renderSampling();
     renderGames(); renderSources(); updateExplorers();
   }
 }
@@ -630,7 +711,7 @@ async function init() {
   try {
     const response = await fetch(new URL('./data/latest.json', import.meta.url), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`The published season snapshot could not be retrieved (HTTP ${response.status}). Please try again shortly.`);
-    const data = await response.json();
+    const data = applyFuturesQuotes(await response.json(), null).data;
     validateData(data);
     state.data = data;
     state.teams = new Map(data.teams.map(team => [team.id, team]));

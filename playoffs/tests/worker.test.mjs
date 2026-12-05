@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 import { createSimulator } from '../engine.mjs';
+import { projectResult } from '../anchors.mjs';
 
 // Run the actual browser worker module behind a small Node message adapter.
 const entry = new URL('../worker.mjs', import.meta.url).href;
@@ -63,6 +64,21 @@ function harness(t) {
     send(message, matches) { const response = wait(matches); worker.postMessage(message); return response; } };
 }
 
+test('automatic goal is chosen after the full initial sample and survives unchanged controls', async t => {
+  const h = harness(t), data = syntheticData();
+  await h.send({ type: 'init', data, seed: 42 }, message => message.type === 'ready');
+  const initial = await h.send({ type: 'scenario', runId: 70, picks: {}, focusTeam: 'BUF', mode: 'high', metric: null },
+    message => message.type === 'progress' && message.runId === 70);
+  assert.ok(initial.result.iterations < 20000);
+  assert.equal(initial.metric, null);
+  const chosen = await h.wait(message => message.runId === 70 && message.result?.iterations >= 20000 && message.metric, 0);
+  assert.ok(['playoff', 'division', 'bye', 'champion'].includes(chosen.metric));
+  const paused = await h.send({ type: 'pause', runId: 70 }, message => message.type === 'paused' && message.runId === 70);
+  const resumed = await h.send({ type: 'configure', runId: 70, mode: 'high', metric: null },
+    message => message.runId === 70 && message.result?.iterations > paused.result.iterations);
+  assert.equal(resumed.metric, chosen.metric);
+});
+
 test('persistent worker counts, continuation, cancellation, and error isolation', async t => {
   const h = harness(t), data = syntheticData(), picks = { g3: 'BUF' };
   await h.send({ type: 'init', data, seed: 0 }, message => message.type === 'ready');
@@ -110,4 +126,41 @@ test('persistent worker counts, continuation, cancellation, and error isolation'
     assert.equal(continued.result.iterations, continued.baseline.iterations);
     await h.send({ type: 'pause', runId: 3 }, message => message.type === 'paused' && message.runId === 3);
   });
+});
+
+test('quoted baseline completes at20k and futures refreshes preserve baseline and paused scenario samples', async t => {
+  const h = harness(t), data = syntheticData();
+  data.season = 2026;
+  const quote = { teamId: 'BUF', metric: 'champion', probability: .165,
+    yesBid: .16, yesAsk: .17, quoteAsOf: '2026-12-05T18:00:00Z', status: 'active' };
+  data.futures = { schemaVersion: 1, season: 2026, quotes: [quote] };
+  await h.send({ type: 'init', data, seed: 0 }, message => message.type === 'ready');
+  const complete = await h.send({ type: 'scenario', runId: 20, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
+    message => message.type === 'complete' && message.runId === 20);
+  assert.equal(complete.result.iterations, 20000);
+  assert.equal(complete.baseline.iterations, 20000);
+  assert.equal(complete.plan.reason, 'market'); assert.equal(complete.plan.interval, null);
+
+  const repriced = { ...data.futures, quotes: [{ ...quote, probability: .225, yesBid: .22, yesAsk: .23 }] };
+  const refreshed = await h.send({ type: 'futures', futures: repriced },
+    message => message.type === 'complete' && message.runId === 20);
+  assert.deepEqual(refreshed.result, complete.result);
+  assert.deepEqual(refreshed.baseline, complete.baseline);
+  const displayed = projectResult({ ...data, futures: repriced }, refreshed.result, { baseline: refreshed.baseline });
+  const row = displayed.teams.find(team => team.id === 'BUF');
+  assert.equal(row.champion, .225); assert.equal(row.estimates.champion.source, 'market');
+  assert.equal(row.estimates.champion.interval, null);
+
+  await h.send({ type: 'scenario', runId: 21, picks: { g3: 'BUF' }, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
+    message => message.type === 'progress' && message.runId === 21);
+  const paused = await h.send({ type: 'pause', runId: 21 }, message => message.type === 'paused' && message.runId === 21);
+  const nextFutures = { ...repriced, quotes: [{ ...quote, probability: .305, yesBid: .30, yesAsk: .31 }] };
+  const preserved = await h.send({ type: 'futures', futures: nextFutures },
+    message => message.type === 'paused' && message.runId === 21);
+  assert.equal(preserved.paused, true);
+  assert.deepEqual(preserved.result, paused.result);
+  assert.deepEqual(preserved.baseline, paused.baseline);
+  for (const team of preserved.result.teams) {
+    assert.equal(team.jointCounts.reduce((sum, count) => sum + count, 0), preserved.result.iterations);
+  }
 });

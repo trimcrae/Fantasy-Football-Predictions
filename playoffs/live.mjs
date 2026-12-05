@@ -1,3 +1,5 @@
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-market-tree';
+
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 export const ESPN_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
@@ -356,7 +358,7 @@ export function applyKalshiQuotes(data, payload, { now = Date.now(), fetchedAt =
       } : null);
       return { ...game, homeWinProbability: quote.homeWinProbability, tieProbability: quote.tieProbability,
         probabilitySource: game.status === 'in_progress' ? 'kalshi-live' : 'kalshi', probabilityAsOf: quote.quoteAsOf,
-        probabilityDetail: `Kalshi ${quote.singleContract ? 'single-contract' : 'paired-contract'} book midpoint; ${(quote.spread * 100).toFixed(1)}¢ maximum bid–ask spread. Tie payout split using ${(quote.tieProbability * 100).toFixed(3)}% modeled tie mass.`,
+        probabilityDetail: `Kalshi ${quote.singleContract ? 'single-contract' : 'paired-contract'} book midpoint; ${Math.round(quote.spread * 100)}¢ maximum bid–ask spread. The modeled tie chance is separated from the contract's half-dollar tie payout.`,
         live: { ...prior, pregame, source: 'kalshi', available: true, stale: false,
           fetchedAt, quoteAsOf: quote.quoteAsOf, probabilityAsOf: quote.quoteAsOf,
           homeWinProbability: quote.rawHome, tieProbability: quote.tieProbability,
@@ -432,7 +434,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     try {
       return await Promise.race([aborted, (async () => {
         const response = await fetchImpl(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error(`ESPN request failed (${response.status}).`);
+        if (!response.ok) throw new Error(`Live-data request failed (${response.status}).`);
         return response.json();
       })()]);
     } finally {
@@ -494,12 +496,15 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     if (latest.season !== starting.season) { rerun = true; return null; }
     const espnMerged = mergeLiveUpdates(latest, { events, summaries, failedEventIds,
       scoreboardFailed: failures > 0, fetchedAt: iso(now()), now: now() });
-    const selected = applyKalshiQuotes(espnMerged.data, kalshiPayload, { now: now(), fetchedAt: iso(now()) });
+    const gamesSelected = applyKalshiQuotes(espnMerged.data, kalshiPayload, { now: now(), fetchedAt: iso(now()) });
+    const futuresMerged = applyFuturesQuotes(gamesSelected, kalshiPayload, { now: now() });
+    const selected = futuresMerged.data;
     const updatedGameIds = selected.games.filter((game, index) => JSON.stringify(game) !== JSON.stringify(latest.games[index])).map(game => game.id);
     const modelChanged = selected.games.some((game, index) => modelSignature(game) !== modelSignature(latest.games[index]));
-    const merged = { ...espnMerged, modelChanged, displayChanged: updatedGameIds.length > 0, updatedGameIds,
+    const displayChanged = updatedGameIds.length > 0 || futuresMerged.displayChanged;
+    const merged = { ...espnMerged, modelChanged, futuresChanged: futuresMerged.futuresChanged, displayChanged, updatedGameIds,
       staleGameIds: selected.games.filter(game => game.status !== 'final' && game.live?.stale).map(game => game.id),
-      data: updatedGameIds.length ? { ...selected, liveAsOf: modelChanged ? iso(now()) : latest.liveAsOf } : latest };
+      data: displayChanged ? { ...selected, liveAsOf: modelChanged ? iso(now()) : latest.liveAsOf } : latest };
     const stillLive = new Set(merged.data.games.filter(game => game.status === 'in_progress')
       .map(game => String(game.espnEventId || game.live?.eventId || '')));
     for (const id of summaryCache.keys()) if (!stillLive.has(id)) summaryCache.delete(id);

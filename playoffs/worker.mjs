@@ -1,6 +1,8 @@
-import { createSimulator } from './engine.mjs';
-import { samplingPlan, samplingPolicy } from './precision.mjs';
-import { createLeverageJob, leverageKey } from './leverage.mjs';
+import { createSimulator } from './engine.mjs?v=20261205-market-tree';
+import { samplingPolicy } from './precision.mjs?v=20261205-market-tree';
+import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261205-market-tree';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261205-market-tree';
+import { largestImpactGoal } from './goal-order.mjs?v=20261205-market-tree';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
@@ -25,10 +27,12 @@ function runBaselineTo(target) {
 }
 function currentPlan() {
   if (!main) return null;
+  const matched = baselineSnapshots.get(main.result?.iterations) || baselineResult;
   if (!main.metric && !main.resolvedMetric && (main.result?.iterations || 0) >= 20000) {
-    main.resolvedMetric = chooseGoal(teamRow(main.result, main.focusTeam));
+    const projected = projectResult(data, main.result, { baseline: matched, picks: main.picks, focusTeam: main.focusTeam });
+    main.resolvedMetric = largestImpactGoal(projected, { picks: main.picks }) || chooseGoal(teamRow(projected, main.focusTeam));
   }
-  return samplingPlan(main.result, { team: main.focusTeam,
+  return anchoredSamplingPlan(data, main.result, { baseline: matched, picks: main.picks, team: main.focusTeam,
     metric: main.metric || main.resolvedMetric || 'playoff', mode: main.mode, minimum: main.minimum });
 }
 function publishMain(type = 'progress', force = false) {
@@ -39,7 +43,7 @@ function publishMain(type = 'progress', force = false) {
     || (baselineResult?.iterations === main.result.iterations ? compactBaseline(baselineResult) : null);
   self.postMessage({ type, runId: main.runId, result: main.result,
     baseline: matched || compactBaseline(baselineResult), plan: currentPlan(),
-    metric: main.metric || main.resolvedMetric || chooseGoal(teamRow(main.result, main.focusTeam) || teamRow(baselineResult, main.focusTeam)),
+    metric: main.metric || main.resolvedMetric || null,
     mode: main.mode, paused: main.paused });
 }
 function ensurePump() {
@@ -137,7 +141,25 @@ function accept(message) {
     self.postMessage({ type: 'ready' }); return;
   }
   if (!data) throw new Error('The worker needs a season snapshot before it can calculate.');
-  if (message.type === 'scenario') {
+  if (message.type === 'futures') {
+    data = { ...data, futures: message.futures };
+    for (const cached of branchJobs.values()) {
+      cached.job.updateFutures(message.futures);
+      cached.result = cached.job.run(0); cached.lastPosted = 0;
+    }
+    for (const [requestId, request] of branchRequests) {
+      for (const gameId of request.games) {
+        const cached = branchJobs.get(request.keys.get(gameId));
+        if (cached?.result) self.postMessage({ type: 'leverageProgress', requestId, gameId,
+          result: cached.result, completedGames: 0, totalGames: request.games.length, target: request.iterations });
+      }
+    }
+    if (main) {
+      main.resolvedMetric = null;
+      if (!main.paused) main.running = !currentPlan().done;
+      publishMain(main.paused ? 'paused' : main.running ? 'progress' : 'complete', true);
+    }
+  } else if (message.type === 'scenario') {
     const picks = message.picks || {};
     const isBaseline = Object.keys(picks).length === 0 && message.focusTeam === 'BUF';
     main = { runId: message.runId, picks, focusTeam: message.focusTeam,
@@ -151,7 +173,9 @@ function accept(message) {
     main.running = false; main.paused = true; publishMain('paused', true);
   } else if (['resume', 'configure', 'more'].includes(message.type) && main?.runId === message.runId) {
     if (message.mode) main.mode = samplingPolicy(message.mode).mode;
-    if (message.metric !== undefined) { main.metric = message.metric || null; main.resolvedMetric = null; }
+    if (message.metric !== undefined && (message.metric || null) !== main.metric) {
+      main.metric = message.metric || null; main.resolvedMetric = null;
+    }
     if (message.type === 'more') main.minimum = Math.max(main.minimum,
       (main.result?.iterations || 0) + samplingPolicy(main.mode).increment);
     main.running = true; main.paused = false;
