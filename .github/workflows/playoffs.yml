@@ -72,6 +72,8 @@ jobs:
         run: node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
       - name: Precompute weekly and team leverage charts
         run: node playoffs/build-leverage.mjs --samples 20000
+      - name: Precompute complete team outcome paths
+        run: node playoffs/build-paths.mjs --samples 20000
       - name: Validate the refreshed snapshot with the simulation engine
         run: node --test playoffs/tests/snapshot.test.mjs playoffs/tests/leverage-snapshot.test.mjs
       - name: Publish snapshot to the existing Pages branch
@@ -80,12 +82,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add playoffs/data/latest.json playoffs/data/leverage.json
+          git add playoffs/data/latest.json playoffs/data/leverage.json playoffs/data/paths.json
           if git diff --cached --quiet; then
             echo "Snapshot unchanged."
             exit 0
           fi
-          git commit -m "playoffs: refresh market data, results and leverage charts"
+          git commit -m "playoffs: refresh market data, results and saved forecasts"
           for attempt in 1 2 3; do
             git fetch origin master
             # Do not overwrite concurrent source changes or a newer snapshot on conflict.

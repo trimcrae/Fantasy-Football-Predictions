@@ -99,6 +99,10 @@
 }
 .path-tree-footer [data-tree-focus] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path-tree-footer [data-tree-status] { white-space: nowrap; }
+.path-overall { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.path-overall-label { font-size: 11px; color: var(--muted); }
+.path-overall-value { font-size: 17px; font-weight: 750; line-height: 1.2; color: var(--team-primary-text); font-variant-numeric: tabular-nums; }
+.path-tree-footer:has(.path-overall) { min-height: 32px; }
 .path-details {
   position: absolute; z-index: 5; left: 8px; right: 8px; bottom: 28px; max-height: 80%;
   padding: 12px; border: 1px solid var(--line); border-top: 3px solid var(--team-secondary);

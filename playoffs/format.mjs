@@ -1,4 +1,4 @@
-import { probabilityInterval } from './precision.mjs?v=20261205-pie-paths';
+import { probabilityInterval } from './precision.mjs?v=20261205-precomputed-paths';
 
 const validProbability = value => Number.isFinite(value) && value >= 0 && value <= 1;
 const withSuffix = (value, suffix, unit) => `${value}${suffix ? unit : ''}`;

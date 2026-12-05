@@ -8,8 +8,9 @@
  * Raw simulations are retained in full. Calibration weights can reduce their
  * effective size, which is reported separately from their actual count.
  */
-import { createSimulator } from './engine.mjs?v=20261205-pie-paths';
-import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-pie-paths';
+import { createSimulator } from './engine.mjs?v=20261205-precomputed-paths';
+import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-precomputed-paths';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-precomputed-paths';
 
 export const ANCHOR_VERSION = 1;
 export const JOINT_SIZE = 24;
@@ -77,12 +78,14 @@ export function hasEffectivePicks(data, picks = {}) {
     && [game.home, game.away, 'tie'].includes(picks?.[game.id]));
 }
 
-function smoothed(counts) {
+function smoothed(counts, support = CELLS) {
   if (!Array.isArray(counts) || counts.length !== JOINT_SIZE
     || counts.some(value => !Number.isSafeInteger(value) || value < 0)
     || counts[1] || counts[2]) return null;
-  const samples = total(counts), denominator = samples + HALF * CELLS.length;
-  return { samples, probabilities: counts.map((count, cell) => CELLS.includes(cell) ? (count + HALF) / denominator : 0),
+  // A proven-impossible state must receive neither observations nor pseudo-counts.
+  if (counts.some((count, cell) => count && !support.includes(cell))) return null;
+  const samples = total(counts), denominator = samples + HALF * support.length;
+  return { samples, probabilities: counts.map((count, cell) => support.includes(cell) ? (count + HALF) / denominator : 0),
     concentration: denominator };
 }
 
@@ -283,11 +286,18 @@ function calibratedInterval(fit, scenario, mask, conditional) {
     unsupported: conditional && !weightedCount };
 }
 
-function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = ANCHOR_METRICS }) {
+function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = ANCHOR_METRICS, certainties = {} }) {
   if (!quotes.length) return row;
   const slots = divisionSlots(data, row.id);
-  const fit = fitMarketPrior(reference?.jointCounts, quotes, { divisionSlots: slots });
-  const scenario = smoothed(row.jointCounts);
+  const facts = Object.entries(certainties).filter(([metric]) => metric !== 'out' && ANCHOR_METRICS.includes(metric));
+  const support = CELLS.filter(cell => facts.every(([metric, fact]) => jointMask(metric, slots)[cell] === fact.probability));
+  // For an unpicked clinch, facts replace obsolete prices for the same events.
+  // Conditional scenarios retain the unpicked market prior and restrict only
+  // their own outcome support; that avoids applying the scenario evidence twice.
+  const fittingQuotes = conditional ? quotes : [...quotes.filter(quote => !certainties[quote.metric]),
+    ...facts.map(([metric, fact]) => ({ metric, probability: fact.probability }))];
+  const fit = fitMarketPrior(reference?.jointCounts, fittingQuotes, { divisionSlots: slots });
+  const scenario = smoothed(row.jointCounts, support);
   if (scenario) scenario.counts = row.jointCounts;
   const usable = ['exact', 'spread-fit'].includes(fit.status) && scenario?.samples > 0;
   const estimates = {}, coherentEstimates = {};
@@ -321,6 +331,24 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
   return projected;
 }
 
+/** Certainty is evidence from standings, not a rounded Monte Carlo frequency. */
+function certifyRow(row, facts = {}, samples = 0) {
+  if (!Object.keys(facts).length) return row;
+  const estimates = { ...row.estimates }, coherentEstimates = { ...row.coherentEstimates };
+  for (const [metric, fact] of Object.entries(facts)) {
+    const previous = estimateFor(row, metric, samples);
+    estimates[metric] = { ...previous, ...fact, samples, interval: null, effectiveSamples: null };
+    coherentEstimates[metric] = estimates[metric];
+  }
+  const next = { ...row, estimates, coherentEstimates, certainties: facts };
+  for (const metric of ['playoff', 'division', 'bye', 'conference', 'champion']) if (facts[metric]) next[metric] = facts[metric].probability;
+  if (Array.isArray(row.seeds)) next.seeds = row.seeds.map((value, index) => facts[`seed${index + 1}`]?.probability ?? value);
+  if (Array.isArray(row.coherentSeeds) || Array.isArray(next.seeds)) next.coherentSeeds = (row.coherentSeeds || next.seeds).map((value, index) => facts[`seed${index + 1}`]?.probability ?? value);
+  if (Array.isArray(row.seedCdf)) next.seedCdf = row.seedCdf.map((value, index) => facts[`seedLe${index + 1}`]?.probability ?? value);
+  if (facts.playoff) next.coherentPlayoff = facts.playoff.probability;
+  return next;
+}
+
 function emptyResult(data) {
   if (!emptyCache.has(data)) emptyCache.set(data, createSimulator(data, { trackImpacts: false }).run(0));
   return emptyCache.get(data);
@@ -346,16 +374,19 @@ export function createAnchorReference(data, { seed = 20261205 } = {}) {
 /** Exact unpicked quote display, or coherent conditional market calibration. */
 export function projectResult(data, rawResult, { baseline = rawResult, picks = {}, focusTeam } = {}) {
   const result = rawResult || emptyResult(data), reference = baseline || emptyResult(data);
-  const quotes = cleanQuotes(data);
-  if (!quotes.length) return result;
+  const quotes = cleanQuotes(data), certainties = clinchedOutcomes(data, picks);
+  if (!quotes.length) {
+    const teams = result.teams.map(row => certifyRow(row, certainties[row.id], result.iterations));
+    return teams.every((row, index) => row === result.teams[index]) ? result : { ...result, teams };
+  }
   const conditional = hasEffectivePicks(data, picks);
   const byTeam = new Map(data.teams.map(team => [team.id, quotes.filter(quote => quote.teamId === team.id)]));
   const referenceTeams = new Map(reference.teams.map(row => [row.id, row]));
-  const teams = result.teams.map(row => projectTeam(data, row, referenceTeams.get(row.id), byTeam.get(row.id) || [],
-    { samples: result.iterations, baselineSamples: reference.iterations, conditional }));
+  const teams = result.teams.map(row => certifyRow(projectTeam(data, row, referenceTeams.get(row.id), byTeam.get(row.id) || [],
+    { samples: result.iterations, baselineSamples: reference.iterations, conditional, certainties: certainties[row.id] }), certainties[row.id], result.iterations));
   let impacts = result.impacts || [];
   if (focusTeam && byTeam.get(focusTeam)?.length) impacts = impacts.map(impact => {
-    const next = { ...impact };
+    const next = { ...impact }, game = data.games.find(candidate => candidate.id === impact.gameId);
     for (const side of ['home', 'away', 'tie']) {
       const samples = impact[`${side}Samples`] || 0;
       const row = { id: focusTeam, jointCounts: impact[`${side}JointCounts`], seeds: Array(7).fill(0),
@@ -365,8 +396,9 @@ export function projectResult(data, rawResult, { baseline = rawResult, picks = {
         row.seeds = Array.from({ length: 7 }, (_, seed) => total(row.jointCounts.slice((seed + 1) * 3, (seed + 2) * 3)) / samples);
         row.conference = row.jointCounts.reduce((sum, count, cell) => sum + (cell % 3 > 0 ? count : 0), 0) / samples;
       }
-      const projected = projectTeam(data, row, referenceTeams.get(focusTeam), byTeam.get(focusTeam),
-        { samples, baselineSamples: reference.iterations, conditional: true, metrics: ['playoff', 'division', 'bye', 'champion'] });
+      const branchFacts = game ? clinchedOutcomes(data, { ...picks, [game.id]: side === 'tie' ? 'tie' : game[side] })[focusTeam] : {};
+      const projected = certifyRow(projectTeam(data, row, referenceTeams.get(focusTeam), byTeam.get(focusTeam),
+        { samples, baselineSamples: reference.iterations, conditional: true, metrics: ['playoff', 'division', 'bye', 'champion'], certainties: branchFacts }), branchFacts, samples);
       next[`${side}Estimates`] = projected.estimates;
       for (const metric of ['playoff', 'division', 'bye', 'champion']) next[`${side}${metric[0].toUpperCase()}${metric.slice(1)}`] = projected[metric];
     }
@@ -380,6 +412,14 @@ export function projectResult(data, rawResult, { baseline = rawResult, picks = {
 /** Precision policy uses supplied calibrated variance, never Wilson(p*N,N). */
 export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, picks = {}, team,
   metric = 'playoff', mode = 'auto', minimum = 0 } = {}) {
+  const certainty = clinchedOutcomes(data, picks)[team]?.[metric];
+  if (certainty) {
+    const policy = samplingPolicy(mode), samples = rawResult?.iterations || 0;
+    const floor = Math.max(policy.initial, Number.isSafeInteger(minimum) ? minimum : 0);
+    return { done: samples >= floor, reason: samples >= floor ? 'mathematical' : 'initial',
+      required: floor, target: floor, max: Math.max(policy.max, floor), interval: null,
+      rare: false, precisionMet: true, policy, source: 'mathematical', exact: true };
+  }
   const quotes = cleanQuotes(data).filter(quote => quote.teamId === team);
   if (!quotes.length) return samplingPlan(rawResult, { team, metric, mode, minimum });
   const policy = samplingPolicy(mode), samples = rawResult?.iterations || 0;
@@ -391,7 +431,7 @@ export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, pi
   const row = rawResult?.teams.find(candidate => candidate.id === team);
   const reference = baseline?.teams.find(candidate => candidate.id === team);
   if (!row || !reference) return samplingPlan(rawResult, { team, metric, mode, minimum });
-  const projected = projectTeam(data, row, reference, quotes, { samples, baselineSamples: baseline.iterations, conditional, metrics: [metric] });
+  const projected = projectTeam(data, row, reference, quotes, { samples, baselineSamples: baseline.iterations, conditional, metrics: [metric], certainties: clinchedOutcomes(data, picks)[team] });
   const estimate = estimateFor(projected, metric, samples);
   if (!estimate.source.includes('market') || !estimate.interval || estimate.source === 'model-fallback') {
     return samplingPlan(rawResult, { team, metric, mode, minimum });
