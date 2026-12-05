@@ -619,11 +619,12 @@ it does not keep filtering an inadequate cohort.
 
 ### Branching team paths
 
-The phone interface shows a compact win/loss overview for the followed team's remaining
-weeks immediately, without making the user open one large card at a time. Estimates
-arrive progressively, prioritizing the selected path and the root. Week/opponent W/L
-controls have at least 44-pixel tap targets. Selecting an outcome updates the main picks
-while keeping the remaining weeks in view. All overview nodes share one starting
+The phone interface opens a full-screen, top-down win/loss tree for the followed team's
+remaining weeks. It starts at readable card size; dragging and pinching reach the wider
+branches. All offers an optional complete overview, and Reset restores readable size.
+Terminal seed estimates arrive progressively, prioritizing the selected path. The Picks
+drawer's week/opponent W/L controls have at least 44-pixel tap targets. Selecting an outcome
+updates the main picks; Back preserves those picks and restores the main page. All tree nodes share one starting
 scenario: only main picks for **other teams' games** are fixed at the root. Each node adds
 the followed team's explicit prefix of results. Its previously selected later outcomes
 do not leak into the root or earlier branches. Confirmed final results remain immutable.
@@ -634,17 +635,18 @@ own-team picks. Changing only the followed team's selection highlights leaves th
 tree key and accumulated branch samples unchanged; other-game picks and material game
 inputs still change the conditional calculation.
 
-The selected node has one compact footer with the selected objective, No. 1 seed odds,
-most likely overall seed outcome, sample information, and game-odds path likelihood.
+Every node's central percentage is its cumulative game-odds path likelihood. Only terminal
+nodes, after all remaining games, show No. 1 seed odds and the most likely overall seed
+outcome beneath that likelihood. The compact footer shows the selected path or picks and
+their likelihood; sample information and source details are available in a drawer.
 The modal seed compares seeds 1–7 and missing the playoffs using the coherent fitted
 seed distribution where available, otherwise the model distribution. It is not an
 expected/average seed. Team colors carry through the controls and chart.
 
-Week controls can select nonconsecutive outcomes. In that mode, the footer uses the
-main simulator's projected row and actual sample count for exactly those picks, while
-the overview highlights every compatible branch. The selection likelihood multiplies
+Week controls can select nonconsecutive outcomes. In that mode, the tree highlights every
+compatible branch. The selection likelihood multiplies
 only chosen own-team outcomes; unpicked weeks remain open. Tapping an SVG node switches
-the footer back to the node's explicit prefix forecast. No intervening outcomes are
+the footer back to the node's explicit prefix likelihood. No intervening outcomes are
 silently filled in.
 
 Each explicit W/L branch uses the game's unconditional win/loss mass, including the
@@ -659,10 +661,12 @@ The binary overview omits ties. Its win/loss branch probabilities therefore need
 to 100%; they are not renormalized to conceal the omitted mass. Ties remain available in
 the main game controls and are still sampled for unforced games.
 
-Each calculated node gets its own full initial 20,000-sample conditional run, even for a
+Internal path likelihoods are products of game inputs and do not require simulation.
+Each calculated seed estimate gets its own full initial 20,000-sample conditional run, even for a
 very unlikely path. Rendering is capped at eight games (511 nodes), with an explicit
 notice for longer schedules; controls still include every remaining week and a longer
-selected path remains inspectable. The six-game development example draws all 127 nodes.
+selected path remains inspectable. The six-game development example draws all 127 nodes,
+including 64 terminal cards; branches outside the viewport remain accessible by panning.
 The work queue and accumulator cache are bounded; drawing the overview does not launch
 a simulation for every one of an early season's exponentially many sequences. A selected
 path can be prioritized and refined. If a cached accumulator

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#172637">
   <meta name="description" content="Make your NFL picks and explore how the playoff race changes, using betting-market odds and Inpredictable team ratings.">
   <title>Playoff Lab · NFL Playoff Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=20261205-market-tree">
-  <link rel="stylesheet" href="tree.css?v=20261205-market-tree">
-  <script type="module" src="app.mjs?v=20261205-market-tree"></script>
+  <link rel="stylesheet" href="styles.css?v=20261205-vertical-paths">
+  <link rel="stylesheet" href="tree.css?v=20261205-vertical-paths">
+  <script type="module" src="app.mjs?v=20261205-vertical-paths"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to simulator</a>
@@ -24,7 +24,7 @@
       <h1 id="page-title">The playoff picture.<br class="mobile-break"> <span>You make the calls.</span></h1>
       <p class="lede">Pick game winners. See who gets in, who gets a bye, and how your team’s path changes.</p>
     </section>
-    <nav class="jump-nav" aria-label="Simulator sections"><a href="#simulator" aria-label="Scenario and picks">Scenario</a><a href="#leverage-explorer" aria-label="Leverage charts">Leverage</a><a href="#tree-explorer" aria-label="Outcome paths">Paths</a></nav>
+    <nav class="jump-nav" aria-label="Simulator sections"><a href="#simulator" aria-label="Scenario and picks">Scenario</a><a href="#leverage-explorer" aria-label="Leverage charts">Leverage</a><a href="#paths" data-open-paths aria-label="Open outcome paths" aria-haspopup="dialog">Paths</a></nav>
     <section class="live-feed" aria-label="Live game updates"><div class="live-feed-heading"><span class="feed-dot" id="live-feed-dot" aria-hidden="true"></span><span id="live-feed-status" role="status" aria-live="polite">Checking for live NFL games…</span></div><div class="live-feed-detail"><span id="live-feed-checked">Live win probabilities refresh while games are in progress.</span><button type="button" class="button button-light" id="refresh-live">Refresh</button></div></section>
     <div id="notice" class="notice" role="status" hidden></div>
     <div id="error-panel" class="error-panel" role="alert" hidden><h2>We couldn’t load the simulator.</h2><p id="error-message"></p><button class="button" id="retry-button" type="button">Try again</button><a href="../picks/">Back to eliminator picks</a></div>
@@ -70,6 +70,13 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </main>
   <footer class="site-footer"><span>Playoff Lab</span><span>An independent project. Not affiliated with the NFL, NYT, Inpredictable, or Ben Baldwin.</span><a href="https://github.com/trimcrae/Fantasy-Football-Predictions/tree/master/playoffs" target="_blank" rel="noopener noreferrer">View the code </a></footer>
+  <dialog id="paths-dialog" class="paths-dialog" aria-label="Outcome paths">
+    <header id="paths-toolbar" class="paths-toolbar">
+      <button type="button" id="paths-close" class="paths-back" autofocus><span aria-hidden="true">‹</span> Back</button>
+      <label class="paths-team-label" for="paths-team-select"><span>Paths</span><select id="paths-team-select" aria-label="Team for outcome paths"></select></label>
+    </header>
+    <div id="paths-stage" class="paths-stage"></div>
+  </dialog>
   <noscript><p class="notice">This simulator needs JavaScript to run its calculations. Enable JavaScript and reload the page.</p></noscript>
 </body>
 </html>

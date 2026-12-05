@@ -1,4 +1,4 @@
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-market-tree';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-vertical-paths';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';

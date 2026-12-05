@@ -1,11 +1,12 @@
-import { samplingPolicy } from './precision.mjs?v=20261205-market-tree';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-market-tree';
-import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-market-tree';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-market-tree';
-import { applyTeamPalette } from './palette.mjs?v=20261205-market-tree';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-market-tree';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-market-tree';
-import { createLiveFeed } from './live.mjs?v=20261205-market-tree';
+import { samplingPolicy } from './precision.mjs?v=20261205-vertical-paths';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-vertical-paths';
+import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-vertical-paths';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-vertical-paths';
+import { applyTeamPalette } from './palette.mjs?v=20261205-vertical-paths';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-vertical-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-vertical-paths';
+import { createLiveFeed } from './live.mjs?v=20261205-vertical-paths';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-vertical-paths';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -19,6 +20,7 @@ const state = {
   rawResult: null, rawBaseline: null,
   worker: null, runId: 0, running: false, paused: false, plan: null, precisionMode: 'auto', toastTimer: null,
   liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
+  pathsViewport: null,
 };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const validNumber = value => typeof value === 'number' && Number.isFinite(value);
@@ -204,22 +206,19 @@ function restoreSelections() {
   const discarded = Object.keys(saved.picks || {}).length - Object.keys(state.picks).length;
   if (discarded > 0) showToast('Outdated or completed-game picks were removed from this scenario.');
 }
-function scenarioUrl() {
-  const params = new URLSearchParams({ s: String(state.data.season), t: state.team, w: String(state.week) });
-  const picks = Object.entries(state.picks).sort(([a], [b]) => a.localeCompare(b)).map(([id, pick]) => `${id}:${pick}`).join(',');
-  if (picks) params.set('p', picks);
-  const url = new URL(location.href);
-  url.hash = params.toString();
-  return url.href;
+function scenarioUrl(view = state.pathsViewport?.isOpen() || pathsRequested(location.hash) ? 'paths' : null) {
+  return scenarioLocation(location.href, { season: state.data.season, team: state.team,
+    week: state.week, picks: state.picks, view });
 }
 function saveSelections() {
   try { localStorage.setItem(`playoff-lab:${state.data.season}`, JSON.stringify({ season: state.data.season, team: state.team, week: state.week, picks: state.picks })); } catch { /* Saving is optional; simulations still work. */ }
-  try { history.replaceState(null, '', scenarioUrl()); } catch { /* Some embedded contexts restrict history. */ }
+  try { history.replaceState(history.state, '', scenarioUrl()); } catch { /* Some embedded contexts restrict history. */ }
 }
 
 function renderIdentity() {
   const team = state.teams.get(state.team);
   $('team-select').value = state.team;
+  $('paths-team-select').value = state.team;
   $('team-select').title = team.name;
   $('selected-logo').src = teamLogo(state.team);
   $('selected-logo').style.visibility = 'visible';
@@ -517,6 +516,11 @@ function setupExplorers() {
   if (!state.treeExplorer) state.treeExplorer = createTreeExplorer($('tree-explorer'), {
     onApplyPicks: applyPathPicks, onRefineScenario: () => configureSampling({ more: true }),
   });
+  if (!state.pathsViewport) state.pathsViewport = createPathsViewport({
+    dialog: $('paths-dialog'), stage: $('paths-stage'), tree: $('tree-explorer'), closeButton: $('paths-close'),
+    getUrl: view => scenarioUrl(view), onViewport: active => state.treeExplorer?.setViewport?.(active),
+    onResize: () => state.treeExplorer?.resize?.(),
+  });
 }
 function handleWorkerMessage(message) {
   if (message.type.startsWith('leverage') || message.requestId) {
@@ -553,7 +557,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-market-tree', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-vertical-paths', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;
@@ -676,6 +680,11 @@ function setupLiveFeed() {
 function installEvents() {
   $('refresh-live').addEventListener('click', () => state.liveFeed?.refresh());
   $('team-select').addEventListener('change', event => selectTeam(event.target.value));
+  $('paths-team-select').addEventListener('change', event => selectTeam(event.target.value));
+  document.querySelectorAll('[data-open-paths]').forEach(link => link.addEventListener('click', event => {
+    if (!state.pathsViewport || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); state.pathsViewport.open(link);
+  }));
   $('game-board').addEventListener('click', event => { const button = event.target.closest('[data-game][data-pick]'); if (button) pickGame(button.dataset.game, button.dataset.pick); });
   $('week-tabs').addEventListener('click', event => { const button = event.target.closest('[data-week]'); if (!button) return; state.week = Number(button.dataset.week); saveSelections(); renderGames(); });
   $('all-games-button').addEventListener('click', () => { state.filter = 'all'; renderGames(); });
@@ -698,11 +707,17 @@ function installEvents() {
   $('more-simulations').addEventListener('click', () => configureSampling({ more: true }));
   $('rooting-guide').addEventListener('click', event => { const button = event.target.closest('[data-refine-game]'); if (button) refineGame(button.dataset.refineGame); });
   $('retry-button').addEventListener('click', () => state.data ? startSimulation() : init());
-  window.addEventListener('hashchange', () => {
-    if (!state.data || !decodeHash()) return;
+  const locationChanged = () => {
+    if (!state.data) return;
+    state.pathsViewport?.sync();
+    if (!decodeHash()) return;
+    const before = selectionSignature(state);
     restoreSelections(); state.conference = state.teams.get(state.team).conference;
+    if (selectionSignature(state) === before) return;
     renderIdentity(); renderGames(); startSimulation();
-  });
+  };
+  window.addEventListener('hashchange', locationChanged);
+  window.addEventListener('popstate', locationChanged);
   document.addEventListener('error', event => { if (event.target instanceof HTMLImageElement) event.target.style.visibility = 'hidden'; }, true);
 }
 async function init() {
@@ -722,11 +737,13 @@ async function init() {
     restoreSelections();
     state.conference = state.teams.get(state.team).conference;
     $('team-select').innerHTML = [...data.teams].sort((a, b) => a.name.localeCompare(b.name)).map(team => `<option value="${escapeHtml(team.id)}">${escapeHtml(team.name)}</option>`).join('');
+    $('paths-team-select').innerHTML = $('team-select').innerHTML;
     renderSources(); renderIdentity(); renderGames(); renderResults();
     $('loading-panel').hidden = true;
     $('simulator').hidden = false;
     setupExplorers();
     startSimulation();
+    state.pathsViewport.sync();
     setupLiveFeed();
   } catch (error) { showError(error.message || String(error), { fatal: true }); }
 }

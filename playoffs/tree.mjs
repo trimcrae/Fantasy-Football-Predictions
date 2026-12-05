@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261205-market-tree';
-import { scenarioKey } from './leverage.mjs?v=20261205-market-tree';
-import { samplingPolicy } from './precision.mjs?v=20261205-market-tree';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-market-tree';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-vertical-paths';
+import { scenarioKey } from './leverage.mjs?v=20261205-vertical-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-vertical-paths';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-vertical-paths';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
