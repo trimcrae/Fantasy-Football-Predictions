@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSimulator } from '../engine.mjs';
 import { ANCHOR_METRICS, jointMask, fitMarketPrior, projectResult, estimateFor,
-  futuresKey, anchoredSamplingPlan } from '../anchors.mjs';
+  futuresKey, anchoredSamplingPlan, modelEstimateFor } from '../anchors.mjs';
 
 function dataFixture(quotes = []) {
   const teams = Array.from({ length: 32 }, (_, index) => ({ id: index === 0 ? 'BUF' : `T${index}`,
@@ -72,69 +72,115 @@ test('unpicked baselines match every coherent available quote exactly, including
   assert.equal(raw.teams[0].champion, .14);
 });
 
-test('a conditional scenario with the same joint frequencies reproduces the market joint prior', () => {
+test('conditional scenarios preserve game-model frequencies instead of transporting futures priors', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'champion', probability: .1 }]);
   const raw = resultFixture();
   const result = projectResult(data, raw, { baseline: raw, picks: { g: 'BUF' } });
   const row = result.teams[0];
-  close(row.playoff, .6); close(row.champion, .1);
-  assert.equal(row.estimates.champion.source, 'conditional-market');
-  assert.equal(row.estimates.champion.interval.method, 'calibrated-delta');
+  close(row.playoff, raw.teams[0].playoff); close(row.champion, raw.teams[0].champion);
+  assert.equal(row.estimates.champion.source, 'conditional-model');
+  assert.equal(row.estimates.champion.interval.successes, 1400);
   assert.equal(row.estimates.champion.samples, 10000);
-  assert.equal(row.estimates.champion.baselineSamples, 10000);
+  assert.equal(row.estimates.champion.effectiveSamples, 10000);
+  assert.equal(row.estimates.champion.baselineSamples, 0);
+  assert.equal(row.estimates.champion.anchor, null);
 });
 
-test('conditional joint replacement preserves seed CDF, division, bye, and title nesting', () => {
+test('conditional model preserves seed CDF, division, bye, and title nesting', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'division', probability: .3 },
     { metric: 'bye', probability: .08 }, { metric: 'conference', probability: .2 }, { metric: 'champion', probability: .1 }]);
   const counts = countsFixture(); counts[0] -= 2000; counts[3] += 1000; counts[5] += 1000;
   const baseline = resultFixture(), conditional = resultFixture(counts);
   const row = projectResult(data, conditional, { baseline, picks: { g: 'BUF' } }).teams[0];
-  assert.ok(row.playoff > .6); assert.ok(row.champion > .1);
   assert.ok(row.champion <= row.conference && row.conference <= row.playoff);
   assert.ok(row.bye <= row.division && row.division <= row.playoff);
   close(row.bye, row.seeds[0]); close(row.playoff, row.seeds.reduce((a, b) => a + b, 0));
   for (let index = 1; index < 7; index++) assert.ok(row.seedCdf[index] >= row.seedCdf[index - 1]);
   for (const metric of ANCHOR_METRICS) {
     const estimate = row.estimates[metric];
+    close(estimate.probability, modelEstimateFor(conditional.teams[0], metric, conditional.iterations).probability);
     assert.ok(estimate.interval.low <= estimate.probability && estimate.probability <= estimate.interval.high);
-    assert.ok(estimate.effectiveSamples >= 0 && estimate.effectiveSamples <= conditional.iterations + 1e-8);
+    assert.equal(estimate.effectiveSamples, conditional.iterations);
   }
 });
 
-test('finite-sample zero outcomes are smoothed, with full counts and nonzero uncertainty retained', () => {
-  const data = dataFixture([{ metric: 'playoff', probability: .6 }]);
+test('finite-sample zeros retain a Wilson bound without adding phantom outcome counts', () => {
+  const data = dataFixture([{ metric: 'playoff', probability: 1 }]);
   const zeros = Array(24).fill(0); zeros[0] = 20000;
   const result = projectResult(data, resultFixture(zeros), { baseline: resultFixture(), picks: { g: 'T1' } });
   const estimate = result.teams[0].estimates.playoff;
-  assert.ok(estimate.probability > 0 && estimate.probability < .01);
-  assert.ok(estimate.interval.high > estimate.probability);
-  assert.equal(result.iterations, 20000); assert.equal(estimate.baselineSamples, 10000);
+  assert.equal(estimate.probability, 0);
+  assert.ok(estimate.interval.high > 0);
+  assert.equal(estimate.exact, undefined);
+  assert.equal(estimate.effectiveSamples, 20000);
+  assert.equal(result.iterations, 20000);
 });
 
-test('a scenario with no observed support under a boundary market prior reports zero effective samples', () => {
-  const data = dataFixture([{ metric: 'playoff', probability: 1 }]);
-  const counts = Array(24).fill(0); counts[0] = 20000;
-  const row = projectResult(data, resultFixture(counts), { baseline: resultFixture(), picks: { g: 'T1' } }).teams[0];
-  const estimate = row.estimates.playoff;
-  assert.equal(estimate.samples, 20000); assert.equal(estimate.effectiveSamples, 0);
-  assert.equal(estimate.interval.low, 0); assert.equal(estimate.interval.high, 1);
-  assert.ok(estimate.warnings.some(warning => warning.includes('no observed support')));
+test('model estimates recover raw counts from a row displaying exact market quotes', () => {
+  const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'champion', probability: .1 }]);
+  const raw = resultFixture();
+  const marketRow = projectResult(data, raw).teams[0];
+  assert.equal(marketRow.playoff, .6);
+  const model = modelEstimateFor(marketRow, 'playoff', raw.iterations);
+  assert.equal(model.probability, .7); assert.equal(model.interval.successes, 7000);
+  assert.equal(model.samples, 10000); assert.equal(model.source, 'model');
+  assert.equal(modelEstimateFor(marketRow, 'champion').probability, .14);
 });
 
-test('a single-event joint calibration equals Bayesian odds transport and its analytic delta uncertainty', () => {
-  const data = dataFixture([{ metric: 'playoff', probability: .6 }]);
-  const counts = countsFixture(); counts[0] -= 1000; counts[3] += 1000;
-  const baseline = resultFixture(), conditional = resultFixture(counts);
-  const estimate = projectResult(data, conditional, { baseline, picks: { g: 'BUF' } }).teams[0].estimates.playoff;
-  // Dirichlet half counts over22 cells:21 qualify, one misses the playoffs.
-  const pb = (7000 + 10.5) / 10011, pc = (8000 + 10.5) / 10011;
-  const odds = (.6 / .4) * (pc / (1 - pc)) / (pb / (1 - pb));
-  const expected = odds / (1 + odds);
-  close(estimate.probability, expected);
-  const se = expected * (1 - expected) * (1 / Math.sqrt(pb * (1 - pb) * 10012)
-    + 1 / Math.sqrt(pc * (1 - pc) * 10012));
-  close(estimate.interval.standardError, se, 1e-9);
+test('Bills lose-out seed quote cannot turn a 75% division model into a 12% scenario', () => {
+  const data = dataFixture([{ metric: 'division', probability: .99, yesBid: .98, yesAsk: 1 },
+    { metric: 'playoff', probability: .995, yesBid: .99, yesAsk: 1 },
+    { metric: 'seed6', probability: .015, yesBid: .01, yesAsk: .02 }]);
+  const baseline = resultFixture([0,0,0,9325,2673,3358,2272,397,423,935,110,138,304,22,31,4,0,0,4,0,0,4,0,0]);
+  const conditional = resultFixture([168,0,0,0,0,0,10,0,2,903,99,129,11612,995,1157,90,16,12,2205,165,203,1930,141,163]);
+  const row = projectResult(data, conditional, { baseline, picks: { g: 'T1' } }).teams[0];
+  close(row.division, .74535); close(row.seeds[5], .12865); close(row.playoff, .9916);
+  assert.equal(row.estimates.division.effectiveSamples, 20000);
+  assert.equal(projectResult(data, baseline).teams[0].division, .99);
+});
+
+test('conditional forecasts conserve league totals and every division has one winner', () => {
+  const data = dataFixture([{ metric: 'playoff', probability: .9 }, { metric: 'division', probability: .99 },
+    { metric: 'champion', probability: .8 }]);
+  const raw = createSimulator(data, { seed: 3, picks: { g: 'T1' }, focusTeam: 'BUF' }).run(300);
+  const result = projectResult(data, raw, { baseline: raw, picks: { g: 'T1' }, focusTeam: 'BUF' });
+  for (const conference of ['AFC', 'NFC']) {
+    const members = data.teams.filter(team => team.conference === conference);
+    const rows = result.teams.filter(row => members.some(team => team.id === row.id));
+    close(rows.reduce((sum, row) => sum + row.playoff, 0), 7);
+    close(rows.reduce((sum, row) => sum + row.bye, 0), 1);
+    close(rows.reduce((sum, row) => sum + row.conference, 0), 1);
+    for (const division of new Set(members.map(team => team.division))) {
+      close(rows.filter(row => members.find(team => team.id === row.id).division === division)
+        .reduce((sum, row) => sum + row.division, 0), 1);
+    }
+  }
+  close(result.teams.reduce((sum, row) => sum + row.champion, 0), 1);
+});
+
+test('reduced fixtures do not count wildcard seeds as division winners', () => {
+  const data = dataFixture([{ metric: 'division', probability: .99 }]);
+  data.teams.forEach((team, index) => { team.division = `D${Math.floor(index % 16 / 8)}`; });
+  const raw = createSimulator(data, { seed: 3, picks: { g: 'T1' }, trackImpacts: false }).run(100);
+  const result = projectResult(data, raw, { baseline: raw, picks: { g: 'T1' } });
+  for (const row of result.teams) {
+    const before = raw.teams.find(team => team.id === row.id);
+    close(row.division, before.division);
+    close(modelEstimateFor(row, 'division', raw.iterations, { divisionSlots: 2 }).probability, before.division);
+    close(estimateFor(before, 'division', raw.iterations).probability, before.division);
+  }
+});
+
+test('unpicked impact branches also retain their conditional game-model frequencies', () => {
+  const data = dataFixture([{ metric: 'playoff', probability: .9 }, { metric: 'division', probability: .99 }]);
+  const raw = createSimulator(data, { seed: 3, focusTeam: 'BUF' }).run(300);
+  const result = projectResult(data, raw, { baseline: raw, focusTeam: 'BUF' });
+  const before = raw.impacts[0], after = result.impacts[0];
+  for (const side of ['home', 'away']) {
+    close(after[`${side}Division`], before[`${side}Division`]);
+    assert.equal(after[`${side}Estimates`].division.source, 'conditional-model');
+    assert.equal(after[`${side}Estimates`].division.effectiveSamples, after[`${side}Samples`]);
+  }
 });
 
 test('inconsistent midpoints use a disclosed coherent fit within their bid–ask bounds', () => {
@@ -147,10 +193,10 @@ test('inconsistent midpoints use a disclosed coherent fit within their bid–ask
   assert.ok(baseline.calibration.warnings.length);
   const conditional = projectResult(data, raw, { baseline: raw, picks: { g: 'BUF' } }).teams[0];
   close(conditional.playoff, conditional.seedCdf[6]);
-  assert.ok(conditional.playoff >= .59 - 1e-8 && conditional.playoff <= .62 + 1e-8);
+  close(conditional.playoff, raw.teams[0].playoff);
 });
 
-test('contradictions even outside bid–ask ranges retain direct prices and explicitly fall back conditionally', () => {
+test('contradictory unpicked prices do not alter conditional model scenarios', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .2, yesBid: .19, yesAsk: .21 },
     { metric: 'champion', probability: .3, yesBid: .29, yesAsk: .31 }]);
   const raw = resultFixture();
@@ -158,8 +204,8 @@ test('contradictions even outside bid–ask ranges retain direct prices and expl
   assert.equal(baseline.playoff, .2); assert.equal(baseline.champion, .3);
   const conditional = projectResult(data, raw, { baseline: raw, picks: { g: 'BUF' } }).teams[0];
   assert.equal(conditional.playoff, raw.teams[0].playoff);
-  assert.equal(conditional.estimates.playoff.source, 'model-fallback');
-  assert.equal(conditional.calibration.status, 'inconsistent');
+  assert.equal(conditional.estimates.playoff.source, 'conditional-model');
+  assert.equal(conditional.calibration.status, 'conditional-model');
 });
 
 test('joint seed constraints detect aggregate contradictions and implicit zero seed cells', () => {
@@ -188,13 +234,15 @@ test('quote-only refresh changes projection without changing raw counts or model
   assert.equal(futuresKey(repriced), futuresKey({ ...repriced, futures: { ...repriced.futures, capturedAt: 'later' } }));
 });
 
-test('quoted baseline precision stops at the reference floor, and forced scenarios use calibrated uncertainty', () => {
+test('quoted baseline precision stops at its floor, and forced scenarios use actual sample counts', () => {
   const data = dataFixture([{ metric: 'champion', probability: .1 }]);
   const raw = resultFixture(countsFixture().map(count => count * 2));
   const plan = anchoredSamplingPlan(data, raw, { baseline: raw, team: 'BUF', metric: 'champion' });
   assert.equal(plan.done, true); assert.equal(plan.reason, 'market'); assert.equal(plan.interval, null);
   const conditional = anchoredSamplingPlan(data, raw, { baseline: raw, picks: { g: 'BUF' }, team: 'BUF', metric: 'champion' });
-  assert.equal(conditional.interval.method, 'calibrated-delta');
+  assert.equal(conditional.source, 'conditional-model');
+  assert.equal(conditional.interval.successes, 2800);
+  assert.equal(conditional.effectiveSamples, raw.iterations);
   assert.equal(conditional.interval.samples, raw.iterations);
 });
 

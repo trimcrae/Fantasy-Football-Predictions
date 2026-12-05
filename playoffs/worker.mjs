@@ -1,8 +1,8 @@
-import { createSimulator } from './engine.mjs?v=20261205-precomputed-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
-import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261205-precomputed-paths';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261205-precomputed-paths';
-import { largestImpactGoal } from './goal-order.mjs?v=20261205-precomputed-paths';
+import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
+import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
+import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261205-conditional-odds';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261205-conditional-odds';
+import { largestImpactGoal } from './goal-order.mjs?v=20261205-conditional-odds';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.

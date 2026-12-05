@@ -117,11 +117,12 @@ test('zero-sample and malformed requests do not manufacture estimates', () => {
   assert.throws(() => createLeverageJob(fixture(), { gameId: 'absent' }), /Unknown leverage game/);
 });
 
-test('futures-only updates reproject live and saved raw branches without new simulations', () => {
+test('futures-only updates preserve live and saved conditional branches without new simulations', () => {
   const data = fixture();
   data.futures = { schemaVersion: 1, season: 2026, quotes: [{ teamId: 'A', metric: 'bye', probability: .2 }] };
   const job = createLeverageJob(data, { gameId: 'target', seed: 7 });
   const first = job.run(200);
+  assert.equal(first.raw.baseline.iterations, 0, 'conditional branches do not simulate an unused baseline');
   const rawHome = first.raw.homeResult, rawAway = first.raw.awayResult;
   const updatedData = { ...data, futures: { ...data.futures, quotes: [{ ...data.futures.quotes[0], probability: .6 }] } };
   job.updateFutures(updatedData.futures);
@@ -130,8 +131,10 @@ test('futures-only updates reproject live and saved raw branches without new sim
   assert.deepEqual(updated.raw.homeResult, rawHome); assert.deepEqual(updated.raw.awayResult, rawAway);
   const before = first.rows.find(row => row.teamId === 'A' && row.goal === 'bye');
   const after = updated.rows.find(row => row.teamId === 'A' && row.goal === 'bye');
-  assert.ok(after.ifWin > before.ifWin);
-  assert.equal(after.winEstimate.source, 'conditional-market');
+  assert.equal(after.ifWin, before.ifWin);
+  assert.equal(after.ifLose, before.ifLose);
+  assert.equal(after.winEstimate.source, 'conditional-model');
+  assert.deepEqual(updated.rows, first.rows);
   const cache = { ...first, raw: { homeResult: { ...rawHome, teams: rawHome.teams.filter(team => ['A', 'B'].includes(team.id)) },
     awayResult: { ...rawAway, teams: rawAway.teams.filter(team => ['A', 'B'].includes(team.id)) } } };
   const reprojected = projectLeverageResult(updatedData, cache, { baseline: first.raw.baseline });
