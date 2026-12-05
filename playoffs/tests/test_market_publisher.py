@@ -1,4 +1,5 @@
 """Exercise publication against a local bare remote, without network or accounts."""
+import copy
 import datetime as dt
 import importlib.util
 import json
@@ -67,6 +68,49 @@ class PublisherTests(unittest.TestCase):
             retained = publisher.publish(older)
         self.assertEqual(retained, first)
         self.assertEqual(self.git("ls-remote", "origin", "refs/heads/live-odds").split()[0], first)
+
+    def test_futures_can_advance_while_games_remain_cached_without_regressing_either_component(self):
+        payload = {"schemaVersion": 1, "season": 2026, "capturedAt": "2026-12-05T17:00:30Z", "markets": [],
+            "futures": {"schemaVersion": 1, "season": 2026, "capturedAt": "2026-12-05T17:00:30Z",
+                "quotes": [{"ticker": "KXSB-27-BUF", "quoteAsOf": "2026-12-05T17:00:30Z", "probability": .165}]}}
+        newer_futures = copy.deepcopy(payload)
+        newer_futures["futures"]["capturedAt"] = "2026-12-05T17:01:00Z"
+        newer_futures["futures"]["quotes"][0].update(quoteAsOf="2026-12-05T17:01:00Z", probability=.175)
+        with patch.object(publisher, "ROOT", self.repository):
+            first = publisher.publish(payload)
+            second = publisher.publish(newer_futures)
+            self.assertNotEqual(first, second)
+            self.assertEqual(self.git("rev-parse", f"{second}^"), first)
+            self.assertEqual(json.loads(self.git("show", f"{second}:kalshi.json")), newer_futures)
+            self.assertEqual(publisher.publish(newer_futures), second)
+
+            newer_games_old_futures = copy.deepcopy(payload)
+            newer_games_old_futures["capturedAt"] = "2026-12-05T17:01:30Z"
+            old_games_newer_futures = copy.deepcopy(newer_futures)
+            old_games_newer_futures["capturedAt"] = "2026-12-05T17:00:00Z"
+            old_games_newer_futures["futures"]["capturedAt"] = "2026-12-05T17:01:30Z"
+            old_games_newer_futures["futures"]["quotes"][0]["quoteAsOf"] = "2026-12-05T17:01:30Z"
+            newer_games_missing_futures = dict(newer_futures, capturedAt="2026-12-05T17:01:30Z")
+            del newer_games_missing_futures["futures"]
+            for stale in (newer_games_old_futures, old_games_newer_futures, newer_games_missing_futures):
+                with self.subTest(payload=stale):
+                    self.assertEqual(publisher.publish(stale), second)
+            self.assertEqual(self.git("ls-remote", "origin", "refs/heads/live-odds").split()[0], second)
+
+    def test_individual_futures_cache_regression_cannot_hide_behind_newer_collection_times(self):
+        previous = {"capturedAt": "2026-12-05T17:00:30Z", "futures": {
+            "capturedAt": "2026-12-05T17:00:30Z", "quotes": [
+                {"ticker": "KXSB-27-BUF", "quoteAsOf": "2026-12-05T17:00:30Z"},
+                {"ticker": "KXNFLPLAYOFF-27-BUF", "quoteAsOf": "2026-12-05T17:00:00Z"}]}}
+        cached = copy.deepcopy(previous)
+        cached["capturedAt"] = cached["futures"]["capturedAt"] = "2026-12-05T17:01:00Z"
+        cached["futures"]["quotes"][0]["quoteAsOf"] = "2026-12-05T17:00:20Z"
+        cached["futures"]["quotes"][1]["quoteAsOf"] = "2026-12-05T17:01:00Z"
+        self.assertFalse(publisher.publication_advances(previous, cached))
+        # A genuinely fresh, explicit empty collection can report closed books.
+        empty = copy.deepcopy(cached)
+        empty["futures"]["quotes"] = []
+        self.assertTrue(publisher.publication_advances(previous, empty))
 
     def test_polling_window_uses_actual_schedule_including_non_sunday_games(self):
         now = dt.datetime(2026, 12, 3, 22, 0, tzinfo=dt.timezone.utc)

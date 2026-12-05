@@ -1,5 +1,6 @@
 """Offline tests for data integrity, market conversion, and safe refresh behavior."""
 import copy
+import contextlib
 import csv
 import datetime as dt
 import importlib.util
@@ -8,13 +9,14 @@ import json
 import math
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 import urllib.error
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("playoffs_build", Path(__file__).resolve().parents[1] / "build.py")
 build = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(build)
+import kalshi  # noqa: E402; build installs the repository-local module path.
 NOW = dt.datetime(2026, 12, 5, 16, 0, tzinfo=dt.timezone.utc)
 
 
@@ -73,6 +75,32 @@ def csv_text(rows, history):
     writer.writeheader()
     writer.writerows(history + rows)
     return output.getvalue()
+
+
+def published_feed(game, observed=None):
+    observed = observed or NOW - dt.timedelta(seconds=30)
+    stamp = build.iso(observed)
+    home, away = kalshi._team(game["home"]), kalshi._team(game["away"])
+    event = kalshi.expected_event_ticker(game)
+    day = kalshi.event_date(event)
+    label = kalshi.TEAM_LABELS[home]
+    market = {"ticker": event + "-" + home, "event_ticker": event, "title": label + " wins",
+        "yes_sub_title": label, "market_type": "binary", "status": "active", "result": "",
+        "yes_bid_dollars": "0.7000", "yes_ask_dollars": "0.7100",
+        "no_bid_dollars": "0.2900", "no_ask_dollars": "0.3000",
+        "yes_bid_size_fp": "100.00", "yes_ask_size_fp": "200.00",
+        "open_time": "2026-11-30T00:00:00Z", "close_time": "2027-02-01T00:00:00Z",
+        "updated_time": "2026-11-30T00:00:00Z",
+        "rules_primary": f"If {label} wins the {kalshi.TEAM_LABELS[away]} vs {label} Pro Football game originally scheduled for {kalshi.MONTHS[day.month - 1].title()} {day.day}, {day.year}, then the market resolves to Yes.",
+        "rules_secondary": "If the game ends in a tie, the market will resolve to $0.50 for each team."}
+    future = {"teamId": "BUF", "metric": "champion", "probability": .165,
+        "quoteAsOf": stamp, "ticker": "KXSB-27-BUF", "eventTicker": "KXSB-27",
+        "seriesTicker": "KXSB", "yesBid": .16, "yesAsk": .17, "spread": .01,
+        "status": "active", "priceBasis": "bid_ask_midpoint"}
+    return {"schemaVersion": 1, "season": 2026, "capturedAt": stamp, "markets": [market],
+        "source": {"name": "Kalshi", "fetchedAt": stamp, "cacheAgeSeconds": 0}, "warnings": [],
+        "futures": {"schemaVersion": 1, "season": 2026, "capturedAt": stamp,
+            "source": {"name": "Kalshi", "fetchedAt": stamp}, "quotes": [future], "warnings": []}}
 
 
 class MarketConversionTests(unittest.TestCase):
@@ -304,6 +332,126 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(game["status"], "scheduled")
         self.assertTrue(game["kickoffTbd"])
         self.assertTrue(any("eight hours" in w for w in payload["warnings"]))
+
+
+class PublishedMarketFallbackTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows, cls.history, cls.scoreboard = fixture()
+        cls.csv = csv_text(cls.rows, cls.history)
+        cls.base = build.build_snapshot(cls.csv, ratings_html(), cls.scoreboard, now=NOW)
+        cls.game = next(game for game in cls.base["games"] if game["status"] == "scheduled")
+
+    def run_main(self, output, feed):
+        class FrozenDateTime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return NOW.astimezone(tz) if tz else NOW.replace(tzinfo=None)
+
+        def fetch(url):
+            if url == build.SCHEDULE_URL:
+                return self.csv, {"fetchedAt": build.iso(NOW)}
+            if url == build.RATINGS_URL:
+                return ratings_html(), {"fetchedAt": build.iso(NOW)}
+            if url.startswith(build.ESPN_URL):
+                return json.dumps(self.scoreboard), {"fetchedAt": build.iso(NOW)}
+            raise AssertionError("Unexpected source URL")
+
+        messages = io.StringIO()
+        with patch.object(build.dt, "datetime", FrozenDateTime), patch.object(build, "fetch", side_effect=fetch), \
+                patch.object(build, "fetch_kalshi_snapshot", side_effect=build.KalshiError("Kalshi returned HTTP 403")), \
+                patch.object(build, "fetch_kalshi_json", return_value=(feed, {"fetchedAt": build.iso(NOW)})) as downloaded, \
+                patch.dict(build.os.environ, {}, clear=True), contextlib.redirect_stdout(messages):
+            status = build.main(["--season", "2026", "--output", str(output)])
+        return status, messages.getvalue(), downloaded
+
+    def test_main_primary_failure_uses_fresh_published_game_and_futures_without_timestamp_laundering(self):
+        feed = published_feed(self.game)
+        original_stamp = feed["capturedAt"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            status, messages, downloaded = self.run_main(path, feed)
+            self.assertEqual(status, 0)
+            payload = json.loads(path.read_text())
+        selected = next(game for game in payload["games"] if game["id"] == self.game["id"])
+        self.assertEqual(selected["probabilitySource"], "kalshi")
+        self.assertEqual(selected["probabilityAsOf"], original_stamp)
+        self.assertEqual(payload["futures"]["quotes"][0]["probability"], .165)
+        self.assertEqual(payload["futures"]["capturedAt"], original_stamp)
+        self.assertEqual(payload["futures"]["quotes"][0]["quoteAsOf"], original_stamp)
+        self.assertFalse(payload["futures"].get("stale", False))
+        source = next(source for source in payload["sources"] if source["name"] == "Kalshi NFL season markets")
+        self.assertEqual(source["status"], "fresh")
+        self.assertEqual(source["publicationRetrievedAt"], build.iso(NOW))
+        self.assertEqual(source["fetchedAt"], original_stamp)
+        self.assertIn("HTTP 403", messages)
+        self.assertIn("validated public market publication", messages)
+        requested = downloaded.call_args.args[0]
+        self.assertEqual(requested, f"{build.KALSHI_PUBLISHED_URL}?v={int(NOW.timestamp()) // 30}")
+        self.assertTrue(downloaded.call_args.kwargs["allow_plain_text"])
+
+    def test_stale_publication_is_rejected_and_only_explicitly_stale_original_futures_survive(self):
+        feed = published_feed(self.game, NOW - dt.timedelta(minutes=16))
+        previous = copy.deepcopy(self.base)
+        previous["futures"] = published_feed(self.game, NOW - dt.timedelta(minutes=30))["futures"]
+        stamp = previous["futures"]["capturedAt"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            build.write_snapshot(previous, path)
+            status, messages, _ = self.run_main(path, feed)
+            self.assertEqual(status, 0)
+            payload = json.loads(path.read_text())
+        self.assertTrue(payload["futures"]["stale"])
+        self.assertEqual(payload["futures"]["capturedAt"], stamp)
+        self.assertEqual(payload["model"]["remainingSourceCounts"].get("kalshi", 0), 0)
+        self.assertIn("HTTP 403", messages)
+        self.assertIn("stale", messages)
+
+    def test_partial_wrong_season_empty_or_future_dated_publications_cannot_replace_valid_quotes(self):
+        cases = []
+        feed = published_feed(self.game)
+        cases.append(dict(feed, season=2025))
+        cases.append(dict(feed, markets=[]))
+        partial = copy.deepcopy(feed)
+        partial["futures"]["quotes"].append(dict(partial["futures"]["quotes"][0], teamId="KC"))
+        cases.append(partial)
+        stale_future = copy.deepcopy(feed)
+        stale_future["futures"]["quotes"][0]["quoteAsOf"] = build.iso(NOW - dt.timedelta(minutes=16))
+        cases.append(stale_future)
+        future_source = copy.deepcopy(feed)
+        future_source["source"]["fetchedAt"] = build.iso(NOW + dt.timedelta(hours=1))
+        cases.append(future_source)
+        empty_future = copy.deepcopy(feed)
+        empty_future["futures"]["quotes"] = []
+        cases.append(empty_future)
+        bad_row = copy.deepcopy(feed)
+        bad_row["markets"][0].pop("rules_primary")
+        cases.append(bad_row)
+        for payload in cases:
+            with self.subTest(payload=payload), self.assertRaises(build.KalshiError):
+                build.validate_published_kalshi(payload, 2026, now=NOW)
+
+    def test_published_game_age_keeps_the_stricter_live_quote_limit(self):
+        feed = published_feed(self.game, NOW - dt.timedelta(minutes=3))
+        accepted = build.validate_published_kalshi(feed, 2026, now=NOW)
+        self.assertIn(self.game["id"], build.quotes_for_games(accepted, [self.game], now=NOW))
+        active = dict(self.game, status="in_progress")
+        self.assertEqual(build.quotes_for_games(accepted, [active], now=NOW), {})
+
+    def test_raw_github_plain_text_json_is_allowed_only_with_explicit_transport_opt_in(self):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {"Content-Type": "text/plain; charset=utf-8", "Age": "4"}
+        response.read.return_value = json.dumps(published_feed(self.game)).encode()
+        with patch.object(kalshi.urllib.request, "urlopen", return_value=response):
+            with self.assertRaisesRegex(build.KalshiError, "non-JSON"):
+                build.fetch_kalshi_json(build.KALSHI_PUBLISHED_URL)
+            payload, _ = build.fetch_kalshi_json(build.KALSHI_PUBLISHED_URL, allow_plain_text=True)
+            self.assertEqual(len(payload["futures"]["quotes"]), 1)
+            response.read.return_value = b'{"markets": [NaN]}'
+            with self.assertRaises(build.KalshiError):
+                build.fetch_kalshi_json(build.KALSHI_PUBLISHED_URL, allow_plain_text=True)
 
 
 if __name__ == "__main__":

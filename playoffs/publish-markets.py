@@ -57,6 +57,41 @@ def observation_time(payload: dict) -> dt.datetime:
     return min(captured, fetched) - dt.timedelta(seconds=age)
 
 
+def publication_clocks(payload: dict) -> dict:
+    """Keep games and futures on their own original observation clocks."""
+    clocks = {"games": observation_time(payload)}
+    futures = payload.get("futures")
+    if futures is None:
+        return clocks  # Publications predating season-market support remain readable.
+    if not isinstance(futures, dict) or not isinstance(futures.get("quotes"), list):
+        raise ValueError("Invalid futures publication")
+    clocks["futures"] = observation_time(futures)
+    observed = []
+    for quote in futures["quotes"]:
+        if not isinstance(quote, dict) or not isinstance(quote.get("ticker"), str):
+            raise ValueError("Invalid futures quote observation")
+        key = ("future", quote["ticker"])
+        if key in clocks:
+            raise ValueError("Repeated futures quote observation")
+        # quoteAsOf already includes the API cache age. Retrieval of the public
+        # file must never advance it, and different series may have different ages.
+        clocks[key] = observation_time({"capturedAt": quote["quoteAsOf"]})
+        observed.append(clocks[key])
+    clocks["futures-observed"] = min(observed + [clocks["futures"]])
+    return clocks
+
+
+def publication_advances(previous: dict, payload: dict) -> bool:
+    """Accept a newer component only when no retained component goes backwards."""
+    before, after = publication_clocks(previous), publication_clocks(payload)
+    if "futures" in before and "futures" not in after:
+        return False  # Missing is an outage; an explicitly empty list is allowed.
+    common = before.keys() & after.keys()
+    if any(after[key] < before[key] for key in common):
+        return False
+    return any(key not in before or observed > before[key] for key, observed in after.items())
+
+
 def active_window(data: dict, now: dt.datetime) -> bool:
     """Keep checking during kickoff/game windows, including flexed weekdays."""
     for game in data.get("games", []):
@@ -90,8 +125,8 @@ def publish(payload: dict) -> str:
                 raise RuntimeError("live-odds contains unrelated files; refusing to replace that branch's tree")
             if "kalshi.json" in existing_files:
                 previous = json.loads(run_git("show", f"{parent}:kalshi.json"))
-                if previous.get("season") == payload.get("season") and observation_time(previous) >= observation_time(payload):
-                    return parent  # A concurrent writer already published equally fresh or newer books.
+                if previous.get("season") == payload.get("season") and not publication_advances(previous, payload):
+                    return parent  # Preserve newer games/futures; do not drop a futures-only advance.
         author = dict(os.environ, GIT_AUTHOR_NAME="github-actions[bot]",
                       GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com",
                       GIT_COMMITTER_NAME="github-actions[bot]",
