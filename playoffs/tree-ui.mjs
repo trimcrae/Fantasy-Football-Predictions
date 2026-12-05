@@ -1,10 +1,10 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-conditional-odds';
-import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
-import { formatPercent } from './format.mjs?v=20261205-conditional-odds';
-import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-conditional-odds';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-conditional-odds';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261205-conditional-odds';
-import { clinchedOutcomes } from './clinch.mjs?v=20261205-conditional-odds';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-scenario-audit';
+import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
+import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
+import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-scenario-audit';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-scenario-audit';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261205-scenario-audit';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-scenario-audit';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -102,9 +102,11 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         state.statuses.set(node.key, { state: 'complete' });
       }
     }
-    if (GOALS[results.preferredGoal]) {
+    // Saved branches provide an immediate fallback. The first completed main
+    // scenario can still choose the goal from the games that matter under the
+    // current picks, including other teams' games. Once chosen, keep it stable.
+    if (GOALS[results.preferredGoal] && state.goalContext !== contextKey()) {
       state.metric = results.preferredGoal;
-      state.goalContext = contextKey();
     }
   }
   function goalLabel(node) {
@@ -352,7 +354,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-conditional-odds', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-scenario-audit', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
@@ -473,10 +475,10 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         }
       }
       const key = contextKey();
-      if (sameSelections && state.goalContext !== key && (iterations >= TREE_INITIAL_SAMPLES || !state.goalContext)) {
+      if (sameSelections && state.goalContext !== key && iterations >= TREE_INITIAL_SAMPLES) {
         const goal = relevantPathGoal(projected, { teamId: state.model.team, row, picks: selections,
-          automaticGoal: iterations >= TREE_INITIAL_SAMPLES ? state.metricHint : null });
-        if (iterations >= TREE_INITIAL_SAMPLES) state.goalContext = key;
+          automaticGoal: state.metricHint });
+        state.goalContext = key;
         if (goal !== state.metric) {
           state.metric = goal;
           if (state.active) { state.generation++; configure(); requestLeaves(); }

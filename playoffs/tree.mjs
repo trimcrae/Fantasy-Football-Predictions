@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261205-conditional-odds';
-import { scenarioKey } from './leverage.mjs?v=20261205-conditional-odds';
-import { samplingPolicy } from './precision.mjs?v=20261205-conditional-odds';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-conditional-odds';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-scenario-audit';
+import { scenarioKey } from './leverage.mjs?v=20261205-scenario-audit';
+import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-scenario-audit';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTreeExplorer } from '../tree-ui.mjs';
 import { createTreeModel } from '../tree.mjs';
+import { snapshotKey } from '../leverage.mjs';
+import { terminalPathNodes } from '../path-cache.mjs';
 
 const observerContexts = new WeakSet();
 const decode = value => String(value).replace(/&(amp|lt|gt|quot|#39);/g,
@@ -337,6 +339,49 @@ test('the largest available game swing chooses the relevant goal and keeps it st
   view.explorer.updateScenario({ row, result: { teams: [row], impacts: [{ ...impact, homeBye: .99, awayBye: .01 }] }, iterations: 40000, picks: {} });
   await flushPaint();
   assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'progress does not make the goal label jump between objectives');
+});
+
+test('saved path goals yield once to current scenario impacts and then remain stable', async t => {
+  const data = seasonFixture(), picks = ownPicks(data, 'MIA');
+  const model = createTreeModel(data, { team: 'BUF', overview: true });
+  const samples = 20000;
+  const rawRow = bye => {
+    const counts = Array(24).fill(0);
+    counts[3] = Math.round(bye * samples);
+    counts[6] = samples - counts[3];
+    return { id: 'BUF', expectedWins: 3, playoff: 1, division: 1, bye,
+      conference: 0, champion: 0, seeds: [bye, 1 - bye, 0, 0, 0, 0, 0], jointCounts: counts };
+  };
+  const precomputed = { schemaVersion: 1, season: data.season, seed: 20261205,
+    generatedAt: '2026-12-05T20:00:00Z', snapshotKey: snapshotKey(data), iterationsPerPath: samples,
+    baseline: { iterations: samples, teams: [rawRow(.5)] },
+    teams: [{ teamId: 'BUF', gameIds: model.games.map(game => game.id),
+      paths: terminalPathNodes(model).map(node => ({ nodeId: node.id,
+        row: rawRow(node.id.startsWith('W') ? .9 : .1), deepTiebreakCount: 0 })) }] };
+  const view = harness(t, data, picks, { precomputed });
+  assert.equal(view.query('[data-path-goal]').textContent, 'No. 1 seed');
+  const row = scenarioRow({ playoff: .99, division: .75, bye: 0 });
+  const impact = { gameId: 'external', homeSamples: 1000, awaySamples: 1000,
+    homePlayoff: .995, awayPlayoff: .985, homeDivision: .95, awayDivision: .55,
+    homeBye: 0, awayBye: 0 };
+  view.explorer.updateScenario({ picks, row, result: { teams: [row], impacts: [impact] }, iterations: 2000 });
+  await flushPaint();
+  assert.equal(view.query('[data-path-goal]').textContent, 'No. 1 seed', 'partial batches do not replace the immediate cached goal');
+  view.explorer.updateScenario({ picks, row, result: { teams: [row], impacts: [impact] }, iterations: 20000 });
+  await flushPaint();
+  assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'current external-game impacts can replace a cached unconditional goal');
+  view.update({ precomputed });
+  assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'reloading saved leaves cannot undo the selected scenario goal');
+  view.explorer.updateScenario({ picks, row, result: { teams: [row], impacts: [{ ...impact,
+    homeBye: .99, awayBye: .01 }] }, iterations: 40000 });
+  await flushPaint();
+  assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'later simulation batches retain the chosen goal');
+  const nextPicks = { ...picks, g1: 'BUF' };
+  view.update({ picks: nextPicks });
+  view.explorer.updateScenario({ picks: nextPicks, row, result: { teams: [row], impacts: [{ ...impact,
+    homePlayoff: .99, awayPlayoff: .01 }] }, iterations: 20000 });
+  await flushPaint();
+  assert.equal(view.query('[data-path-goal]').textContent, 'Playoffs', 'changed picks permit one new goal selection');
 });
 
 test('a selected tie rules out binary combinations, and tapping its row reopens it', t => {

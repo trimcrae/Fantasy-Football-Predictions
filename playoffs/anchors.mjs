@@ -9,9 +9,9 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { createSimulator } from './engine.mjs?v=20261205-conditional-odds';
-import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-conditional-odds';
-import { clinchedOutcomes } from './clinch.mjs?v=20261205-conditional-odds';
+import { createSimulator } from './engine.mjs?v=20261205-scenario-audit';
+import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-scenario-audit';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;

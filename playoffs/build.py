@@ -34,6 +34,7 @@ from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa:
 from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
                     fetch_json as fetch_kalshi_json, validate_futures, KalshiError,
                     timestamp as kalshi_timestamp, event_date as kalshi_event_date,
+                    expected_event_ticker as kalshi_event_ticker,
                     _trim_market as validate_kalshi_market_row,
                     SOURCE_URL as KALSHI_URL)  # noqa: E402
 
@@ -476,7 +477,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
         except KalshiError as error:
             kalshi_error = str(error)
     if kalshi_error:
-        warnings.append(f"Kalshi snapshot unavailable ({kalshi_error}); the page will retry the public market feed. Other market odds and ratings supply the saved fallback.")
+        warnings.append(f"Kalshi snapshot unavailable ({kalshi_error}); the page will retry the public market feed. Matching last known scheduled-game quotes are retained when available; other market odds and ratings supply the remaining fallback.")
     transport = kalshi_payload.get("transport", {}) if kalshi_payload else {}
     if transport.get("primaryError"):
         warnings.append(f"Direct Kalshi refresh failed ({transport['primaryError']}); using the validated public market publication with its original observation times.")
@@ -589,8 +590,68 @@ def validate_snapshot(payload: dict, previous: dict | None = None):
     json.dumps(payload, allow_nan=False)
 
 
+def retain_scheduled_kalshi_quotes(payload: dict, previous: dict | None):
+    """A failed feed does not withdraw a scheduled market; match the browser policy."""
+    source = next((row for row in payload.get("sources", [])
+                   if row.get("name") == "Kalshi NFL game markets" and row.get("status") == "fallback"), None)
+    if not source or not previous or previous.get("season") != payload["season"]:
+        return
+    now = kalshi_timestamp(payload["generatedAt"])
+    old_games = {game["id"]: game for game in previous.get("games", [])}
+    retained = []
+    for game in payload["games"]:
+        old = old_games.get(game["id"], {})
+        if (game["status"] != "scheduled" or old.get("status") != "scheduled"
+                or old.get("probabilitySource") != "kalshi"
+                or game.get("probabilitySource") in ("kalshi", "kalshi-live")
+                or any(old.get(field) != game.get(field) for field in ("home", "away", "week", "espnEventId"))):
+            continue
+        live = old.get("live", {})
+        if not isinstance(live, dict):
+            continue
+        quote = live.get("kalshiQuote")
+        if not isinstance(quote, dict):
+            continue
+        try:
+            event = kalshi_event_ticker(game)
+            stamp = kalshi_timestamp(quote.get("quoteAsOf"))
+            values = [quote.get(field) for field in ("homeWinProbability", "tieProbability", "marketHomeProbability")]
+            if (kalshi_event_ticker(old) != event or quote.get("eventTicker") != event
+                    or live.get("kalshiEventTicker") != event or quote.get("gameId") != game["id"]
+                    or stamp > now + dt.timedelta(seconds=30)
+                    or old.get("probabilityAsOf") != quote["quoteAsOf"]
+                    or live.get("quoteAsOf") != quote["quoteAsOf"]
+                    or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                           or not math.isfinite(value) or not 0 <= value <= 1 for value in values)):
+                continue
+            home, tie, market = values
+            if (old.get("homeWinProbability") != home or old.get("tieProbability") != tie
+                    or not math.isclose(market, (1 - tie) * home + tie / 2, abs_tol=1e-9)):
+                continue
+        except KalshiError:
+            continue
+        pregame = {field: game[field] for field in ("homeWinProbability", "tieProbability",
+                   "probabilitySource", "probabilityAsOf", "probabilityDetail")}
+        game.update(homeWinProbability=home, tieProbability=tie, probabilitySource="kalshi",
+                    probabilityAsOf=quote["quoteAsOf"],
+                    probabilityDetail="Last known Kalshi pregame probability; the current market feed is unavailable or delayed.")
+        game["live"] = dict(live, pregame=pregame, source="kalshi", available=True, stale=True)
+        retained.append(game)
+    if not retained:
+        return
+    quoted = [game for game in payload["games"] if game["status"] != "final"
+              and game.get("probabilitySource") in ("kalshi", "kalshi-live")]
+    source.update(status="stale", gamesPriced=len(quoted), retainedGames=len(retained),
+                  asOf=min(game["probabilityAsOf"] for game in quoted),
+                  detail="Last known scheduled-game quotes retained after a failed refresh; original observation times are unchanged. The page retries the public feed.")
+    payload["model"]["remainingSourceCounts"] = dict(Counter(
+        game["probabilitySource"] for game in payload["games"] if game["status"] != "final"))
+    payload["warnings"].append(f"Game market refresh unavailable. {len(retained)} matching scheduled-game Kalshi quotes are retained as stale; their original observation times are unchanged.")
+
+
 def write_snapshot(payload: dict, destination: Path):
     previous = json.loads(destination.read_text()) if destination.exists() else None
+    retain_scheduled_kalshi_quotes(payload, previous)
     if ("futures" not in payload and previous and previous.get("season") == payload["season"]
             and previous.get("futures")):
         try:

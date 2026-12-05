@@ -161,6 +161,22 @@ test('future tied records surface deep random tiebreaks without fabricated score
   assert.ok(result.teams[0].bye > 0.2 && result.teams[0].bye < 0.8);
 });
 
+test('deep tiebreak diagnostics identify only the affected conference', () => {
+  const data = fixture([team('A'), team('B', 'North'),
+    team('C', 'East', 'NFC'), team('D', 'East', 'NFC')],
+  [['A', 'B'], ['C', 'D', 10, 10]]);
+  for (const seed of [1, 42, 20261205]) {
+    const ranking = rankSeason(data, {}, { seed });
+    assert.equal(ranking.deepTiebreak, true);
+    assert.deepEqual(ranking.deepTiebreakConferences, ['NFC']);
+    assert.deepEqual(ranking.conferences.AFC, ['A', 'B']);
+  }
+  data.games[1].homeScore = 17;
+  const settled = rankSeason(data);
+  assert.equal(settled.deepTiebreak, false);
+  assert.deepEqual(settled.deepTiebreakConferences, []);
+});
+
 test('each conference sends four division champions and three wildcards', () => {
   const data = syntheticSeason();
   const simulator = createSimulator(data, { focusTeam: 'A0', seed: 912 });
