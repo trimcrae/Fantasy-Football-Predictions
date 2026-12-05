@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "season": 2026,
-  "generatedAt": "2026-12-05T16:36:59Z",
-  "asOf": "2026-12-05T16:36:59Z",
+  "generatedAt": "2026-12-05T16:42:40Z",
+  "asOf": "2026-12-05T16:42:40Z",
   "currentWeek": 13,
   "sources": [
     {
       "name": "nflverse schedule, results and market lines",
       "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
-      "fetchedAt": "2026-12-05T16:36:59Z",
+      "fetchedAt": "2026-12-05T16:42:40Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Per-quote timestamps are not supplied; fetchedAt is retrieval time"
@@ -16,7 +16,7 @@
     {
       "name": "ESPN completion-status verification",
       "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000",
-      "fetchedAt": "2026-12-05T16:36:59Z",
+      "fetchedAt": "2026-12-05T16:42:40Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Only completed=true events are locked as final"
@@ -24,7 +24,7 @@
     {
       "name": "Inpredictable betting-market rankings",
       "url": "https://stats.inpredictable.com/rankings/nfl.php",
-      "fetchedAt": "2026-12-05T16:36:59Z",
+      "fetchedAt": "2026-12-05T16:42:40Z",
       "asOf": "2026-12-05T05:00:00Z",
       "status": "fresh",
       "detail": "Date published on the rankings page"
