@@ -619,59 +619,62 @@ it does not keep filtering an inadequate cohort.
 
 ### Branching team paths
 
-The phone interface opens a full-screen, top-down win/loss tree for the followed team's
-remaining weeks. It starts at readable card size; dragging and pinching reach the wider
-branches. All offers an optional complete overview, and Reset restores readable size.
-Terminal seed estimates arrive progressively, prioritizing the selected path. The Picks
-drawer's week/opponent W/L controls have at least 44-pixel tap targets. Selecting an outcome
-updates the main picks; Back preserves those picks and restores the main page. All tree nodes share one starting
-scenario: only main picks for **other teams' games** are fixed at the root. Each node adds
-the followed team's explicit prefix of results. Its previously selected later outcomes
-do not leak into the root or earlier branches. Confirmed final results remain immutable.
+Paths opens a full-screen, top-down tree that fits the phone width. There is one
+win/loss probability pie per game row, beside a complete branching diagram. Tapping
+anywhere on a row cycles Open → Win → Loss → Open with a minimum 44-pixel target.
+A selected game becomes a solid green or red pie. Conflicting branches and complete
+combinations remain visible in gray. Back preserves picks and restores the main page.
 
-The followed team's main selections are retained separately for control states and
-highlights. Applying a path replaces those selections with that prefix, clearing later
-own-team picks. Changing only the followed team's selection highlights leaves the raw
-tree key and accumulated branch samples unchanged; other-game picks and material game
-inputs still change the conditional calculation.
+Only the bottom combination grid displays numerical percentages. Cards wrap within
+the screen width and scroll vertically. Each card shows the complete W/L sequence,
+its conditional path chance, and the chance at one consistent objective: playoffs,
+division, or No. 1 seed. The objective uses the largest reliable current game swings
+among those three goals, excluding championship odds. Available market estimates
+inform the initial fallback before full simulation results arrive. A chosen goal
+remains stable until the picks, model inputs, or numeric futures prices change.
 
-Every node's central percentage is its cumulative game-odds path likelihood. Only terminal
-nodes, after all remaining games, show No. 1 seed odds and the most likely overall seed
-outcome beneath that likelihood. The compact footer shows the selected path or picks and
-their likelihood; sample information and source details are available in a drawer.
-The modal seed compares seeds 1–7 and missing the playoffs using the coherent fitted
-seed distribution where available, otherwise the model distribution. It is not an
-expected/average seed. Team colors carry through the controls and chart.
+Every complete combination is simulated with the same picks for **other teams'
+games** held fixed, then all of the followed team's outcomes in that combination
+imposed. Own-team row selections do not change the combination's conditional goal
+estimate; they determine its compatibility and conditional path chance. Consequently,
+row changes preserve accumulated branch samples. Incompatible cards show a zero path
+chance and retain their goal estimates in gray as alternative scenarios. Tapping a
+card traces its branch without changing picks; its estimate can be refined in Details.
 
-Week controls can select nonconsecutive outcomes. In that mode, the tree highlights every
-compatible branch. The selection likelihood multiplies
-only chosen own-team outcomes; unpicked weeks remain open. Tapping an SVG node switches
-the footer back to the node's explicit prefix likelihood. No intervening outcomes are
-silently filled in.
+For a compatible complete combination, the displayed **path chance given picks** is
+the product of its **unpicked** game-outcome probabilities. Picked outcomes contribute
+one. A conflict contributes zero. This handles nonconsecutive selections, such as
+picking only Week 18, without filling in earlier weeks. With every game picked, the
+one matching complete combination has conditional path probability one.
 
-Each explicit W/L branch uses the game's unconditional win/loss mass, including the
-separate tie mass. Its cumulative **game-odds path likelihood** is the product of those
-branch probabilities, starting from 100% at the empty path conditional on the other-game
-picks. This is a calculation under the fixed independent game-input model. It is distinct from the futures-calibrated
-probability of the playoff objective if that path occurs, and it is not a claim that
-all marginal futures prices identify a global probability for that sequence. The same
-other-game assumptions apply to both opposing branches and every deeper prefix.
+The calculation never divides by the probability of the selected sequence, so rare
+or underflowing combinations of picks do not reduce precision. Log probabilities
+preserve positive unpicked paths that underflow numerically. Selecting an outcome
+with zero input probability is treated as an explicitly forced hypothetical scenario,
+not as ordinary conditioning on an event of positive model probability. The helper
+records those zero-probability picks separately.
 
-The binary overview omits ties. Its win/loss branch probabilities therefore need not add
-to 100%; they are not renormalized to conceal the omitted mass. Ties remain available in
-the main game controls and are still sampled for unforced games.
+This path likelihood uses the fixed independent game-input model. It is distinct
+from the futures-calibrated probability of the playoff objective if that combination
+occurs. Marginal futures prices do not identify a global probability for each sequence.
+The same external-game assumptions apply across all branches.
 
-Internal path likelihoods are products of game inputs and do not require simulation.
-Each calculated seed estimate gets its own full initial 20,000-sample conditional run, even for a
-very unlikely path. Rendering is capped at eight games (511 nodes), with an explicit
-notice for longer schedules; controls still include every remaining week and a longer
-selected path remains inspectable. The six-game development example draws all 127 nodes,
-including 64 terminal cards; branches outside the viewport remain accessible by panning.
-The work queue and accumulator cache are bounded; drawing the overview does not launch
-a simulation for every one of an early season's exponentially many sequences. A selected
-path can be prioritized and refined. If a cached accumulator
-is evicted and later reopened, its count accurately starts again. Live price updates
-preserve the explored path when compatible; confirmed finals are reconciled explicitly.
+The binary tree omits ties. An open game's win and loss mass is not renormalized to
+conceal the separate tie mass, so complete W/L combinations can sum to less than one.
+Ties selected on the Scenario page remain selected and make all complete binary
+combinations incompatible; tapping that row clears the tie. Ties are still sampled
+for unforced games when calculating playoff outcomes.
+
+Only complete terminal combinations need branch simulations; row pies and path
+likelihoods are computed directly from game inputs. Every calculated combination
+receives a full initial 20,000-sample conditional run, even when the sequence is very
+unlikely. Compatible combinations and a selected card are queued first. Rendering
+is capped at eight games (511 prefixes), with an explicit notice for longer schedules;
+every remaining game stays editable, and incomplete boundaries are never presented
+as complete final combinations. The six-game example retains all 127 prefixes and
+64 terminal cards. The work queue and accumulator cache are bounded. If an accumulator
+is evicted, its count restarts honestly. Confirmed final results remain immutable,
+and changed inputs refresh the view without replacing saved selections arbitrarily.
 
 For an unweighted model estimate from `N` independent simulated seasons, standard error
 is approximately `sqrt(p * (1 - p) / N)`. The worst-case standard error at 20,000 seasons

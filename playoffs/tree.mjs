@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261205-vertical-paths';
-import { scenarioKey } from './leverage.mjs?v=20261205-vertical-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-vertical-paths';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-vertical-paths';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-pie-paths';
+import { scenarioKey } from './leverage.mjs?v=20261205-pie-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-pie-paths';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
@@ -323,13 +323,25 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
       } else if (message.type === 'visible') {
         const visible = new Set(message.nodeIds || []);
         for (const id of queue.keys()) if (!visible.has(id)) queue.delete(id);
+      } else if (message.type === 'prioritize') {
+        // Reorder the same jobs. Their samples, adaptive goals, and minimum
+        // targets survive focus/selection changes and source-only refreshes.
+        const ordered = new Map();
+        for (const id of message.nodeIds || []) if (queue.has(id)) ordered.set(id, queue.get(id));
+        for (const [id, job] of queue) if (!ordered.has(id)) ordered.set(id, job);
+        queue.clear();
+        for (const [id, job] of ordered) queue.set(id, job);
       } else if (message.type === 'pause') paused = true;
       else if (message.type === 'resume') paused = false;
       else if (message.type === 'request') {
         for (const requested of message.nodes || []) {
           const node = model.node(requested.path);
-          const existing = queue.get(node.id)?.sampler || cache.get(node.key);
+          const queued = queue.get(node.id);
+          const existing = queued?.sampler || cache.get(node.key);
           existing?.updateFutures(model.data.futures);
+          // An ordinary visibility request must not replace an active Refine
+          // job with the initial preview, or report it complete at its current N.
+          if (queued && !requested.refine) continue;
           const count = existing?.iterations || 0;
           const policy = samplingPolicy(mode);
           const minimum = requested.refine
@@ -343,7 +355,8 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
             send({ type: 'error', nodeId: node.id, message: 'Tree queue is full. Let the visible paths finish, then retry.' });
             continue;
           }
-          queue.set(node.id, { node, minimum, adaptive: Boolean(requested.refine), generation, sampler: existing });
+          queue.set(node.id, { node, minimum: Math.max(minimum, queued?.minimum || 0),
+            adaptive: Boolean(requested.refine || queued?.adaptive), generation, sampler: existing });
         }
       }
       status();

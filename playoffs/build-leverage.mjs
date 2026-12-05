@@ -3,8 +3,8 @@
 import { readFile, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLeverageJob, snapshotKey, scenarioKey, LEVERAGE_SCHEMA_VERSION } from './leverage.mjs?v=20261205-vertical-paths';
-import { createAnchorReference } from './anchors.mjs?v=20261205-vertical-paths';
+import { createLeverageJob, snapshotKey, scenarioKey, LEVERAGE_SCHEMA_VERSION } from './leverage.mjs?v=20261205-pie-paths';
+import { createAnchorReference } from './anchors.mjs?v=20261205-pie-paths';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);

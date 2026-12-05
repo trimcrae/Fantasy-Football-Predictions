@@ -362,6 +362,63 @@ test('futures updates reproject cached tree nodes without losing samples or the 
   } finally { runner.destroy(); }
 });
 
+test('priority, repeated preview requests, and futures updates preserve active refinement jobs', async () => {
+  const data = season();
+  data.futures = { schemaVersion: 1, season: 2026,
+    quotes: [{ teamId: 'A', metric: 'bye', probability: .3, quoteAsOf: '2026-12-05T18:00:00Z' }] };
+  const model = createTreeModel(data, { team: 'A', overview: true });
+  const [win, loss] = model.children(model.node()), messages = [];
+  let releaseYield = null;
+  const runner = createTreeRunner(message => messages.push(message), {
+    initialSamples: 8, batchSize: 8,
+    yieldTask: () => new Promise(resolve => { releaseYield = resolve; }),
+  });
+  const release = () => { const resume = releaseYield; releaseYield = null; resume?.(); };
+  const latest = id => messages.findLast(message => message.type === 'node' && message.nodeId === id);
+  try {
+    runner.handle({ type: 'configure', generation: 1, data, team: 'A', metric: 'bye', overview: true, paused: true });
+    runner.handle({ type: 'request', generation: 1, nodes: [{ path: win.path }] });
+    runner.handle({ type: 'resume', generation: 1 });
+    assert.equal(latest(win.id).result.iterations, 8);
+    runner.handle({ type: 'pause', generation: 1 }); release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    runner.handle({ type: 'request', generation: 1, nodes: [{ path: win.path, refine: true }, { path: loss.path, refine: true }] });
+    runner.handle({ type: 'resume', generation: 1 });
+    const refining = latest(win.id);
+    assert.equal(refining.result.iterations, 16);
+    assert.equal(refining.state, 'running');
+    assert.ok(refining.target >= 50008, 'Refine has a higher target than the eight-sample preview');
+    runner.handle({ type: 'pause', generation: 1 });
+
+    runner.handle({ type: 'futures', generation: 1, futures: { ...data.futures,
+      quotes: [{ ...data.futures.quotes[0], probability: .45 }] } });
+    assert.equal(latest(win.id).result.iterations, 16, 'repricing does not consume or discard samples');
+    assert.equal(runner.state().paused, true);
+    runner.handle({ type: 'visible', generation: 1, nodeIds: [win.id, loss.id] });
+    // Round robin left Loss first after Win's batch. Reprioritization should
+    // move Win first again without reconstructing either refinement job.
+    runner.handle({ type: 'prioritize', generation: 1, nodeIds: [win.id, win.id, 'unknown', loss.id] });
+    const ordinaryRequestStart = messages.length;
+    runner.handle({ type: 'request', generation: 1, nodes: [{ path: win.path }, { path: loss.path }] });
+    assert.equal(runner.state().queued, 2);
+    assert.equal(messages.slice(ordinaryRequestStart).some(message => message.type === 'node' && message.state === 'complete'), false);
+    runner.handle({ type: 'resume', generation: 1 }); release();
+    await waitFor(() => latest(win.id)?.result.iterations === 24);
+    assert.ok(latest(win.id).target >= 50008, 'the requested higher minimum survives; the adaptive precision target can change with new prices');
+    assert.equal(latest(win.id).state, 'running');
+    assert.equal(latest(loss.id), undefined, 'the requested priority was respected');
+
+    runner.handle({ type: 'pause', generation: 1 });
+    runner.handle({ type: 'prioritize', generation: 1, nodeIds: [loss.id] });
+    runner.handle({ type: 'resume', generation: 1 }); release();
+    await waitFor(() => latest(loss.id)?.result.iterations === 8);
+    assert.ok(latest(loss.id).target >= 50000, 'even an unstarted Refine job retains its target after a repeated preview request');
+    assert.equal(latest(loss.id).state, 'running');
+    assert.equal(runner.state().queued, 2, 'priority never cancels other visible combinations');
+  } finally { runner.destroy(); release(); }
+});
+
 test('exact rare path formatting never rounds a positive path likelihood to zero', () => {
   assert.equal(formatPathProbability(1), '100%');
   for (const probability of [1e-4, 1e-9, 1e-35]) {
