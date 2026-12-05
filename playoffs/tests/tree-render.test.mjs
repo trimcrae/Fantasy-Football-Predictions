@@ -138,7 +138,7 @@ const combination = (view, id) => view.query(`[data-combination="${id}"]`);
 const chance = (view, id) => combination(view, id).querySelector('[data-combination-chance]').textContent;
 const goal = (view, id) => combination(view, id).querySelector('[data-combination-goal]').textContent;
 
-test('six game rows each have one pie, every branch is visible, and percentages stay in terminal cards', t => {
+test('six game controls each have one pie, every branch is visible, and percentages stay at endpoints', t => {
   const view = harness(t);
   assert.equal(view.all('[data-tree-row]').length, 6);
   assert.equal(view.all('[data-game-pie]').length, 6);
@@ -151,10 +151,8 @@ test('six game rows each have one pie, every branch is visible, and percentages 
     assert.equal(row.tagName, 'button');
     assert.equal(row.querySelectorAll('[data-game-pie]').length, 1);
     assert.doesNotMatch(row.textContent, /\d\s*%/);
-    assert.ok(Number(row.getAttribute('style').match(/height:(\d+)px/)[1]) >= 44, 'each row has a full touch target');
   }
-  assert.doesNotMatch(view.plot.textContent, /\d\s*%/, 'the graph and game rows contain no numeric percentage labels');
-  assert.equal(view.plot.querySelector('.path-overview-svg').querySelectorAll('text').length, 0);
+  assert.doesNotMatch(view.plot.querySelector('.path-overview-svg').textContent, /\d\s*%/, 'percentages belong to endpoint buttons, not internal forks');
   assert.ok(view.all('[data-combination]').every(card => !card.querySelector('[data-game-pie]')));
 });
 
@@ -163,8 +161,8 @@ test('the graph fits a phone width without a pan or zoom surface', t => {
   const svg = view.plot.querySelector('.path-overview-svg');
   assert.equal(Number(svg.getAttribute('width')), 320);
   assert.equal(Number(svg.getAttribute('viewBox').split(' ')[2]), 320);
-  assert.ok(Number.parseFloat(view.plot.style.height) > 0);
-  for (const point of view.all('[data-tree-point]')) assert.ok(Number(point.getAttribute('cx')) >= 0 && Number(point.getAttribute('cx')) <= 228);
+  assert.ok(Number(svg.getAttribute('height')) > 0);
+  for (const point of view.all('[data-tree-point]')) assert.ok(Number(point.getAttribute('cx')) >= 0 && Number(point.getAttribute('cx')) <= 320);
   assert.deepEqual([...view.container.listeners.keys()], ['click'], 'the tree does not require a drag gesture');
 });
 

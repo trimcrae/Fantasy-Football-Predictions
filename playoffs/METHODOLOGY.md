@@ -619,15 +619,15 @@ it does not keep filtering an inadequate cohort.
 
 ### Branching team paths
 
-Paths opens a full-screen, top-down tree that fits the phone width. There is one
-win/loss probability pie per game row, beside a complete branching diagram. Tapping
-anywhere on a row cycles Open → Win → Loss → Open with a minimum 44-pixel target.
+Paths opens a full-screen tree that fits the phone width. Two sides spreads the
+first game's win and loss branches outward from one center; Left → right provides
+a conventional horizontal alternative. One win/loss probability pie per game sits
+in a compact strip. Tapping a game cycles Open → Win → Loss → Open.
 A selected game becomes a solid green or red pie. Conflicting branches and complete
 combinations remain visible in gray. Back preserves picks and restores the main page.
 
-Only the bottom combination grid displays numerical percentages. Cards wrap within
-the screen width and scroll vertically. Each card shows the complete W/L sequence,
-its conditional path chance, and the chance at one consistent objective: playoffs,
+Only the complete branch endpoints display numerical percentages: their conditional
+path chance and the chance at one consistent objective: playoffs,
 division, or No. 1 seed. The objective uses the largest reliable current game swings
 among those three goals, excluding championship odds. Available market estimates
 inform the initial fallback before full simulation results arrive. A chosen goal
@@ -637,9 +637,9 @@ Every complete combination is simulated with the same picks for **other teams'
 games** held fixed, then all of the followed team's outcomes in that combination
 imposed. Own-team row selections do not change the combination's conditional goal
 estimate; they determine its compatibility and conditional path chance. Consequently,
-row changes preserve accumulated branch samples. Incompatible cards show a zero path
+game changes preserve accumulated branch samples. Incompatible endpoints show a zero path
 chance and retain their goal estimates in gray as alternative scenarios. Tapping a
-card traces its branch without changing picks; its estimate can be refined in Details.
+result traces its branch without changing picks; its estimate can be refined in Details.
 
 For a compatible complete combination, the displayed **path chance given picks** is
 the product of its **unpicked** game-outcome probabilities. Picked outcomes contribute
@@ -672,7 +672,10 @@ unlikely. Compatible combinations and a selected card are queued first. Renderin
 is capped at eight games (511 prefixes), with an explicit notice for longer schedules;
 every remaining game stays editable, and incomplete boundaries are never presented
 as complete final combinations. The six-game example retains all 127 prefixes and
-64 terminal cards. The work queue and accumulator cache are bounded. If an accumulator
+64 terminal results. Layout changes preserve selections and accumulated estimates.
+Two sides uses 32 endpoint rows on each side for six games; longer schedules can
+scroll vertically while keeping the entire diagram within the phone width.
+The work queue and accumulator cache are bounded. If an accumulator
 is evicted, its count restarts honestly. Confirmed final results remain immutable,
 and changed inputs refresh the view without replacing saved selections arbitrarily.
 
