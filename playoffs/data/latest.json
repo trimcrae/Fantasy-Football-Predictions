@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "season": 2026,
-  "generatedAt": "2026-12-05T19:40:39Z",
-  "asOf": "2026-12-05T19:40:39Z",
+  "generatedAt": "2026-12-05T20:03:27Z",
+  "asOf": "2026-12-05T20:03:27Z",
   "currentWeek": 13,
   "sources": [
     {
@@ -17,7 +17,7 @@
     {
       "name": "nflverse schedule, results and market lines",
       "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
-      "fetchedAt": "2026-12-05T19:40:38Z",
+      "fetchedAt": "2026-12-05T20:03:26Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Per-quote timestamps are not supplied; fetchedAt is retrieval time"
@@ -25,7 +25,7 @@
     {
       "name": "ESPN completion-status verification",
       "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000",
-      "fetchedAt": "2026-12-05T19:40:38Z",
+      "fetchedAt": "2026-12-05T20:03:27Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Only completed=true events are locked as final"
@@ -33,7 +33,7 @@
     {
       "name": "Inpredictable betting-market rankings",
       "url": "https://stats.inpredictable.com/rankings/nfl.php",
-      "fetchedAt": "2026-12-05T19:40:38Z",
+      "fetchedAt": "2026-12-05T20:03:26Z",
       "asOf": "2026-12-05T05:00:00Z",
       "status": "fresh",
       "detail": "Date published on the rankings page"
@@ -4665,14 +4665,14 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.26483876,
+      "homeWinProbability": 0.26537621,
       "tieProbability": 0.003357113,
       "homeMargin": -7,
       "totalPoints": 40.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": 263,
+      "homeMoneyline": 262,
       "awayMoneyline": -325,
       "postedHomeMargin": -7
     },
@@ -4734,15 +4734,15 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.593369754,
+      "homeWinProbability": 0.597536435,
       "tieProbability": 0.003357113,
       "homeMargin": 3,
       "totalPoints": 43.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": -162,
-      "awayMoneyline": 136,
+      "homeMoneyline": -164,
+      "awayMoneyline": 139,
       "postedHomeMargin": 3
     },
     {
@@ -4757,15 +4757,15 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.716505443,
+      "homeWinProbability": 0.71727899,
       "tieProbability": 0.003357113,
       "homeMargin": 6,
       "totalPoints": 41.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": -293,
-      "awayMoneyline": 239,
+      "homeMoneyline": -294,
+      "awayMoneyline": 240,
       "postedHomeMargin": 6
     },
     {
@@ -4780,7 +4780,7 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.275452189,
+      "homeWinProbability": 0.275292033,
       "tieProbability": 0.003357113,
       "homeMargin": -6.5,
       "totalPoints": 46.5,
@@ -4788,7 +4788,7 @@
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
       "homeMoneyline": 249,
-      "awayMoneyline": -306,
+      "awayMoneyline": -307,
       "postedHomeMargin": -6.5
     },
     {
@@ -4803,7 +4803,7 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.358851675,
+      "homeWinProbability": 0.358469893,
       "tieProbability": 0.003357113,
       "homeMargin": -3.5,
       "totalPoints": 42.5,
@@ -4811,7 +4811,7 @@
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
       "homeMoneyline": 168,
-      "awayMoneyline": -200,
+      "awayMoneyline": -201,
       "postedHomeMargin": -3.5
     },
     {
@@ -4849,15 +4849,15 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.365166801,
+      "homeWinProbability": 0.362615225,
       "tieProbability": 0.003357113,
       "homeMargin": -3.5,
       "totalPoints": 37.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": 163,
-      "awayMoneyline": -195,
+      "homeMoneyline": 165,
+      "awayMoneyline": -197,
       "postedHomeMargin": -3.5
     },
     {
@@ -4872,15 +4872,15 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.199058212,
+      "homeWinProbability": 0.196577803,
       "tieProbability": 0.003357113,
       "homeMargin": -8.5,
       "totalPoints": 44.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": 383,
-      "awayMoneyline": -499,
+      "homeMoneyline": 389,
+      "awayMoneyline": -509,
       "postedHomeMargin": -8.5
     },
     {
@@ -4918,14 +4918,14 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.45408083,
+      "homeWinProbability": 0.452914534,
       "tieProbability": 0.003357113,
       "homeMargin": -1.5,
       "totalPoints": 36.5,
       "probabilitySource": "moneyline",
       "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied",
       "probabilityAsOf": null,
-      "homeMoneyline": 112,
+      "homeMoneyline": 113,
       "awayMoneyline": -131,
       "postedHomeMargin": -1.5
     },
