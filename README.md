@@ -1,6 +1,6 @@
 # Public football market feed
 
-This branch holds the public Kalshi game quotes used by Playoff Lab on GitHub
+This branch holds the public Kalshi game and season quotes used by Playoff Lab on GitHub
 Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
 
 `kalshi.json` records when an anonymous public API response was observed. A
