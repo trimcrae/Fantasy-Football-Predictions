@@ -1,12 +1,12 @@
-import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-pie-paths';
-import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-pie-paths';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-pie-paths';
-import { applyTeamPalette } from './palette.mjs?v=20261205-pie-paths';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-pie-paths';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-wide-paths';
-import { createLiveFeed } from './live.mjs?v=20261205-pie-paths';
-import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-pie-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
+import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-precomputed-paths';
+import { projectResult, estimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-precomputed-paths';
+import { applyFuturesQuotes } from './futures.mjs?v=20261205-precomputed-paths';
+import { applyTeamPalette } from './palette.mjs?v=20261205-precomputed-paths';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-precomputed-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-precomputed-paths';
+import { createLiveFeed } from './live.mjs?v=20261205-precomputed-paths';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-precomputed-paths';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -19,7 +19,7 @@ const state = {
   rootingMetric: 'playoff', rootingManual: false, picks: Object.create(null), baseline: null, baselineFocus: null, result: null,
   rawResult: null, rawBaseline: null,
   worker: null, runId: 0, running: false, paused: false, plan: null, precisionMode: 'auto', toastTimer: null,
-  liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
+  liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, precomputedPaths: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
   pathsViewport: null,
 };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -35,14 +35,15 @@ function displayPercent(estimate, { suffix = true } = {}) {
   if (!estimate) return '—';
   return formatPercent(estimate.probability, { suffix,
     samples: estimate.source === 'market' ? 0 : estimate.samples || 0,
-    interval: estimate.interval });
+    interval: estimate.interval, exact: estimate.exact === true });
 }
 function estimateLabel(estimate) {
+  if (estimate?.source === 'mathematical') return estimate.probability === 1 ? 'Mathematically clinched' : 'Mathematically ruled out';
   return ({ market: 'Kalshi market quote', 'market-calibrated': 'Kalshi-calibrated model', 'conditional-market': 'Kalshi-calibrated scenario',
     model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
 }
 function estimateInterval(estimate) {
-  return estimate?.interval ? formatPercentInterval(estimate.interval) : '';
+  return estimate?.interval && !estimate.exact ? formatPercentInterval(estimate.interval) : '';
 }
 function effectiveSamplesLabel(estimate) {
   if (!['conditional-market', 'market-calibrated'].includes(estimate?.source) || !validNumber(estimate.effectiveSamples)) return '';
@@ -51,6 +52,7 @@ function effectiveSamplesLabel(estimate) {
 }
 function estimateCaption(estimate) {
   if (!estimate || !validNumber(estimate.probability)) return 'Calculating…';
+  if (estimate.source === 'mathematical') return escapeHtml(estimateLabel(estimate));
   const anchor = estimate.anchor || estimate.contributors?.[0];
   let label = escapeHtml(estimateLabel(estimate));
   if (anchor?.marketUrl) {
@@ -321,7 +323,8 @@ function renderStandings() {
     const row = resultMap.get(team.id), base = baselineMap.get(team.id);
     const cells = ['playoff', 'division', 'bye', 'champion'].map(key => {
       const estimate = estimateFor(row, key, state.rawResult?.iterations || 0);
-      const source = ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
+      const source = estimate?.source === 'mathematical' ? estimate.probability === 1 ? 'Clinched' : 'Ruled out'
+        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
       return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
     }).join('');
     return `<tr class="${team.id === state.team ? 'selected' : ''}"><td><button type="button" class="table-team" data-team="${escapeHtml(team.id)}" aria-label="Explore ${escapeHtml(team.name)}"><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy"><span>${escapeHtml(team.id)}<span class="division-label">${escapeHtml(team.division)}</span></span></button></td><td class="table-record">${recordLabel(state.records.get(team.id))}</td>${cells}</tr>`;
@@ -477,7 +480,7 @@ function renderSampling() {
     $('progress-bar').style.width = '0%'; return;
   }
   const status = state.running ? `refining ${goalLabel()}` : state.paused ? 'paused; samples saved'
-    : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
+    : plan?.reason === 'mathematical' ? 'outcome mathematically settled' : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
   $('simulation-status').textContent = `${samples.toLocaleString()} valid ${hasPicks() ? 'conditional ' : ''}seasons · ${status}`;
   const row = getRow(state.result), baseline = getRow(state.baseline);
   const interval = estimateInterval(estimate);
@@ -495,7 +498,7 @@ function renderSampling() {
 function updateExplorers() {
   if (!state.data) return;
   const context = { data: state.data, picks: { ...state.picks }, team: state.team,
-    metric: state.rootingMetric, precisionMode: state.precisionMode };
+    metric: state.rootingMetric, precisionMode: state.precisionMode, precomputed: state.precomputedPaths };
   state.leverageExplorer?.update(context);
   state.treeExplorer?.update(context);
   state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
@@ -557,7 +560,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-pie-paths', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261205-precomputed-paths', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;
@@ -724,11 +727,16 @@ async function init() {
   $('error-panel').hidden = true;
   $('loading-panel').hidden = false;
   try {
+    // Fetch alongside the snapshot so Paths has its finished forecasts before
+    // its worker can start duplicating that work on the phone.
+    const savedPaths = fetch(new URL('./data/paths.json', import.meta.url), { cache: 'no-cache' })
+      .then(response => response.ok ? response.json() : null).catch(() => null);
     const response = await fetch(new URL('./data/latest.json', import.meta.url), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`The published season snapshot could not be retrieved (HTTP ${response.status}). Please try again shortly.`);
     const data = applyFuturesQuotes(await response.json(), null).data;
     validateData(data);
     state.data = data;
+    state.precomputedPaths = await savedPaths;
     state.teams = new Map(data.teams.map(team => [team.id, team]));
     state.games = new Map(data.games.map(game => [game.id, game]));
     calculateRecords();

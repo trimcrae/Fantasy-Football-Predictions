@@ -1,8 +1,8 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261205-pie-paths';
-import { futuresKey } from './anchors.mjs?v=20261205-pie-paths';
-import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-pie-paths';
-import { teamPalette } from './palette.mjs?v=20261205-pie-paths';
-import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-pie-paths';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261205-precomputed-paths';
+import { futuresKey } from './anchors.mjs?v=20261205-precomputed-paths';
+import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-precomputed-paths';
+import { teamPalette } from './palette.mjs?v=20261205-precomputed-paths';
+import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-precomputed-paths';
 
 const GOALS = { playoff: 'Make the playoffs', division: 'Win the division', bye: 'No. 1 seed' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -128,8 +128,8 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
       for (const row of group.rows) {
         const nickname = team(row.teamId)?.shortName || row.teamId;
         const matchup = `${row.teamId} ${row.atHome ? 'vs' : '@'} ${row.opponentId}`;
-        const lose = formatPercent(row.ifLose, { samples: row.loseSamples || row.samples, interval: row.loseEstimate?.interval });
-        const win = formatPercent(row.ifWin, { samples: row.winSamples || row.samples, interval: row.winEstimate?.interval });
+        const lose = formatPercent(row.ifLose, { samples: row.loseSamples || row.samples, interval: row.loseEstimate?.interval, exact: row.loseEstimate?.exact === true });
+        const win = formatPercent(row.ifWin, { samples: row.winSamples || row.samples, interval: row.winEstimate?.interval, exact: row.winEstimate?.exact === true });
         const loX = plotX(row.ifLose), hiX = plotX(row.ifWin);
         const lineY = y + (mobile ? 37 : 22);
         const intervalText = row.swingInterval ? `Sampling range for swing: ${formatPointsInterval(row.swingInterval)}.` : '';

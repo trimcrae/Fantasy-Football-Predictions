@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTreeExplorer } from '../tree-ui.mjs';
+import { createTreeModel } from '../tree.mjs';
 
 const observerContexts = new WeakSet();
 const decode = value => String(value).replace(/&(amp|lt|gt|quot|#39);/g,
@@ -251,7 +252,7 @@ test('incomplete main scenarios and materially older model results never fill co
   assert.equal(goal(view, 'WWWWWW'), '…', 'a changed game model invalidates earlier scenario estimates');
 });
 
-test('progress patches terminal goal text without rebuilding rows, graph, cards, or scroll state', async t => {
+test('completed terminal odds stay steady through background main-scenario progress', async t => {
   const data = seasonFixture(), picks = ownPicks(data), view = harness(t, data, picks);
   const row = view.query('[data-tree-row][data-game="g1"]'), plot = view.plot;
   const card = combination(view, 'WWWWWW'), goalText = card.querySelector('[data-combination-goal]');
@@ -269,9 +270,60 @@ test('progress patches terminal goal text without rebuilding rows, graph, cards,
   assert.equal(scroll.scrollTop, 220);
   view.explorer.updateScenario({ picks, iterations: 40000, row: scenarioRow({ bye: .31 }) });
   await flushPaint();
-  assert.equal(goalText.textContent, '31%');
+  assert.equal(goalText.textContent, '23%', 'background main sampling does not replace an already published path forecast');
   assert.equal(chance(view, 'WWWWWW'), '100%', 'sampling progress does not modify exact game-odds likelihoods');
   assert.equal(view.container.htmlWrites, writes);
+});
+
+test('worker batches stay hidden until complete and explicit refinement replaces a value once', async t => {
+  const previousWorker = globalThis.Worker;
+  let worker;
+  globalThis.Worker = class {
+    constructor() { worker = this; this.messages = []; }
+    postMessage(message) { this.messages.push(message); }
+    terminate() {}
+  };
+  t.after(() => { if (previousWorker === undefined) delete globalThis.Worker; else globalThis.Worker = previousWorker; });
+  const data = seasonFixture(), view = harness(t, data), node = createTreeModel(data, { team: 'BUF', overview: true })
+    .node(data.games.slice(0, 6).map(game => ({ gameId: game.id, winner: 'BUF' })));
+  view.explorer.setViewport(true);
+  const emit = (iterations, probability, state) => worker.onmessage({ data: {
+    type: 'node', generation: worker.messages.findLast(message => message.type === 'configure').generation,
+    nodeId: node.id, state, result: { nodeId: node.id, nodeKey: node.key, iterations,
+      estimates: Object.fromEntries(['playoff', 'division', 'bye'].map(metric => [metric,
+        { probability, source: 'model', interval: { low: probability - .01, high: probability + .01 } }])) },
+  } });
+  emit(500, .9, 'running'); await flushPaint();
+  assert.equal(goal(view, 'WWWWWW'), '…');
+  emit(20000, .23, 'complete'); await flushPaint();
+  assert.equal(goal(view, 'WWWWWW'), '23%');
+  emit(40000, .31, 'complete'); await flushPaint();
+  assert.equal(goal(view, 'WWWWWW'), '23%', 'unsolicited later batches cannot move a displayed completed value');
+  view.click('[data-combination="WWWWWW"]'); view.click('[data-tree-action="refine"]');
+  emit(50000, .45, 'running'); await flushPaint();
+  assert.equal(goal(view, 'WWWWWW'), '23%', 'the prior completed forecast stays visible while refining');
+  emit(70000, .45, 'complete'); await flushPaint();
+  assert.equal(goal(view, 'WWWWWW'), '45%');
+});
+
+test('overall odds use current selections, publish completed estimates once, and omit the progress counter', async t => {
+  const view = harness(t, seasonFixture(), { g1: 'BUF' });
+  const label = () => view.query('[data-overall-value]').textContent;
+  view.explorer.updateScenario({ picks: view.picks, iterations: 500, row: scenarioRow({ bye: .8 }) });
+  await flushPaint(); assert.equal(label(), '…');
+  view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .27 }) });
+  await flushPaint(); assert.equal(label(), '27%');
+  assert.equal(view.query('[data-overall-label]').textContent, 'Overall No. 1 seed');
+  view.explorer.updateScenario({ picks: view.picks, iterations: 40000, row: scenarioRow({ bye: .4 }) });
+  await flushPaint(); assert.equal(label(), '27%');
+  view.update({ picks: { g1: 'BUF', g2: 'MIA' } });
+  assert.equal(label(), '…', 'the old selection never appears as the new scenario');
+  assert.doesNotMatch(view.container.textContent, /\d+\/\d+\s+ready/);
+  view.update({ picks: {} });
+  const quoted = scenarioRow({ playoff: .999, division: .999, bye: .76 });
+  Object.values(quoted.estimates).forEach(estimate => { estimate.source = 'market'; estimate.interval = null; });
+  view.explorer.updateScenario({ picks: {}, iterations: 0, row: quoted });
+  await flushPaint(); assert.equal(label(), '76%', 'an observed baseline quote needs no simulation');
 });
 
 test('the largest available game swing chooses the relevant goal and keeps it stable while sampling', async t => {

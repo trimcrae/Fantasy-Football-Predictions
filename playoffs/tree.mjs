@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261205-pie-paths';
-import { scenarioKey } from './leverage.mjs?v=20261205-pie-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-pie-paths';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-precomputed-paths';
+import { scenarioKey } from './leverage.mjs?v=20261205-precomputed-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-precomputed-paths';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

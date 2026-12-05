@@ -679,6 +679,33 @@ The work queue and accumulator cache are bounded. If an accumulator
 is evicted, its count restarts honestly. Confirmed final results remain immutable,
 and changed inputs refresh the view without replacing saved selections arbitrarily.
 
+The snapshot workflow publishes raw results for every complete W/L path of teams
+with eight or fewer remaining games. The browser validates their simulation-input
+fingerprint, then projects those saved samples against current futures prices.
+Own-team picks reuse the existing conditional paths. Changes to other-team picks,
+game odds, or results invalidate this cache; futures-price changes only require
+reprojection. Displayed values are published after a complete initial run, and
+remain steady during unrelated background refinement. Explicit refinement replaces
+the old value only when it finishes. The footer's overall probability includes ties:
+it uses the saved baseline, a fully selected leaf, or a completed matching main
+calculation. It never averages already-calibrated binary leaves for partial picks.
+
+### Mathematical certainty
+
+`clinch.mjs` uses completed results and forced selections independently of odds or
+sample frequencies. It requires a complete 32-team, 17-game schedule and proves
+outcomes using record bounds, wildcard bounds, and critical ties through the early
+NFL head-to-head, division, common-game and conference criteria. Unresolved strength
+or scoring tiebreaks remain unknown. Complete-season rankings supply certificates
+only when no random deep-tiebreak fallback was required.
+
+Proven outcomes have `source: mathematical` and `exact: true`; they display 100% or 0%
+without a sampling interval. A finite all-success or all-failure simulation retains
+its uncertainty. Before conditional market calibration, the Dirichlet smoother now
+assigns pseudocounts only to mathematically possible seed/stage cells. A guaranteed
+No. 1 seed therefore keeps seed 1 at exactly one and every other seed at zero through
+calibration, instead of reintroducing impossible outcomes through smoothing.
+
 For an unweighted model estimate from `N` independent simulated seasons, standard error
 is approximately `sqrt(p * (1 - p) / N)`. The worst-case standard error at 20,000 seasons
 is roughly one-third of a percentage point. Market-calibrated estimates use the separate

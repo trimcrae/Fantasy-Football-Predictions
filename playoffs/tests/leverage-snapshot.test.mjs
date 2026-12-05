@@ -22,7 +22,7 @@ test('published leverage cache matches the published model inputs and includes e
   assert.equal(cache.baseline.teams.length, 32);
 });
 
-test('every published leverage endpoint has a complete conditional sample and a valid interval', () => {
+test('every published leverage endpoint has complete samples and uncertainty or a mathematical certificate', () => {
   for (const entry of cache.games) {
     const game = remaining.find(game => game.id === entry.gameId);
     assert.ok(game, `Cannot branch a final or unknown game: ${entry.gameId}`);
@@ -48,8 +48,14 @@ test('every published leverage endpoint has a complete conditional sample and a 
         assert.equal(row.opponentId, teamId === game.home ? game.away : game.home);
         assert.equal(row.winSamples, cache.iterationsPerBranch);
         assert.equal(row.loseSamples, cache.iterationsPerBranch);
-        for (const [probability, interval] of [[row.ifWin, row.winInterval], [row.ifLose, row.loseInterval]]) {
+        for (const [probability, interval, estimate] of [[row.ifWin, row.winInterval, row.winEstimate], [row.ifLose, row.loseInterval, row.loseEstimate]]) {
           assert.ok(probability >= 0 && probability <= 1);
+          if (estimate.exact) {
+            assert.equal(estimate.source, 'mathematical');
+            assert.ok(probability === 0 || probability === 1);
+            assert.equal(interval, null, 'a proof does not have Monte Carlo uncertainty');
+            continue;
+          }
           assert.equal(interval.samples, cache.iterationsPerBranch);
           assert.ok(interval.low >= 0 && interval.low <= probability + 1e-12);
           assert.ok(interval.high <= 1 && interval.high >= probability - 1e-12);

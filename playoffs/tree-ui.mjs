@@ -1,8 +1,10 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-pie-paths';
-import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
-import { formatPercent } from './format.mjs?v=20261205-pie-paths';
-import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-pie-paths';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-pie-paths';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261205-precomputed-paths';
+import { samplingPolicy } from './precision.mjs?v=20261205-precomputed-paths';
+import { formatPercent } from './format.mjs?v=20261205-precomputed-paths';
+import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-precomputed-paths';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-precomputed-paths';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261205-stable-paths';
+import { clinchedOutcomes } from './clinch.mjs?v=20261205-stable-paths';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -46,13 +48,15 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     active: false, visible: typeof IntersectionObserver !== 'function', fullViewport: false,
     userPaused: false, paused: false, queued: 0, worker: null, fallback: null,
     observer: null, resizeObserver: null, destroyed: false, paintTimer: null,
-    nodes: [], nodeMap: new Map(), leaves: [], estimates: new Map(), statuses: new Map(),
+    nodes: [], nodeMap: new Map(), leaves: [], estimates: new Map(), statuses: new Map(), proofs: new Map(), refining: new Set(),
+    overall: new Map(), selectedProofs: {}, savedBaseline: null,
     conditional: null, layout: null, focused: null, mainScenario: null, goalContext: null, marketKey: '',
-    error: '', detailsOpen: false, layoutMode: 'split' };
+    error: '', detailsOpen: false, layoutMode: 'split', precomputed: null, precomputedMatch: false };
   container.classList.add('path-tree');
   const picks = () => state.model.selectionPicks || state.model.basePicks;
   const ownSelections = () => state.model.games.filter(game => picks()[game.id]);
   const contextKey = () => `${state.model.key}:${JSON.stringify(Object.entries(picks()).sort())}:${state.marketKey}`;
+  const resultKey = node => `${node.key}:markets:${state.marketKey}`;
   const compatible = node => state.conditional.forNode(node).compatible;
   const chance = node => {
     const value = state.conditional.forNode(node);
@@ -64,22 +68,84 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     state.nodeMap = new Map(state.nodes.map(node => [node.id, node]));
     state.leaves = state.nodes.filter(node => !node.nextGame);
     state.conditional = createPathProbabilities(state.model);
+    state.selectedProofs = clinchedOutcomes(state.model.data, picks())[state.model.team] || {};
     if (state.focused && !state.nodeMap.has(state.focused)) state.focused = null;
+    for (const node of state.leaves) if (!state.proofs.has(node.key)) {
+      state.proofs.set(node.key, clinchedOutcomes(state.model.data, node.picks)[state.model.team] || {});
+    }
+    while (state.proofs.size > 512) state.proofs.delete(state.proofs.keys().next().value);
   }
   function leafResult(node) {
-    const sampled = state.estimates.get(node.key), main = state.mainScenario;
-    if (!main?.result?.iterations || main.result.iterations <= (sampled?.iterations || 0)) return sampled;
-    const matches = main.modelKey === state.model.key && main.marketKey === state.marketKey
-      && state.model.data.games.filter(game => game.status !== 'final').every(game => (main.picks[game.id] || null) === (node.picks[game.id] || null));
-    return matches && main.result?.iterations && main.result.iterations > (sampled?.iterations || 0) ? main.result : sampled;
+    return state.estimates.get(resultKey(node));
+  }
+  function goalEstimate(node) {
+    return state.proofs.get(node.key)?.[state.metric] || leafResult(node)?.estimates?.[state.metric];
+  }
+  function ready(node) {
+    const proof = state.proofs.get(node.key)?.[state.metric];
+    return proof?.exact === true || (leafResult(node)?.iterations || 0) >= TREE_INITIAL_SAMPLES;
+  }
+  function seedPrecomputed() {
+    state.precomputedMatch = false;
+    state.savedBaseline = null;
+    if (!state.precomputed) return;
+    const results = projectPrecomputedPaths(state.model.data, state.precomputed, {
+      team: state.model.team, picks: picks(), seed: state.model.seed,
+    });
+    if (!results) return;
+    state.precomputedMatch = true;
+    state.savedBaseline = results.baselineResult || null;
+    for (const node of state.leaves) {
+      const result = results.get(node.key), previous = leafResult(node);
+      if (result?.iterations >= TREE_INITIAL_SAMPLES && (!previous || result.iterations > previous.iterations)) {
+        remember(resultKey(node), result);
+        state.statuses.set(node.key, { state: 'complete' });
+      }
+    }
+    if (GOALS[results.preferredGoal]) {
+      state.metric = results.preferredGoal;
+      state.goalContext = contextKey();
+    }
   }
   function goalLabel(node) {
-    const result = leafResult(node), estimate = result?.estimates?.[state.metric];
+    const result = leafResult(node), estimate = goalEstimate(node);
     return Number.isFinite(estimate?.probability)
-      ? formatPercent(estimate.probability, { samples: estimate.source === 'market' ? 0 : result.iterations, interval: estimate.interval }) : '…';
+      ? formatPercent(estimate.probability, { samples: estimate.source === 'market' ? 0 : result?.iterations || 0,
+        interval: estimate.interval, exact: estimate.exact === true }) : '…';
+  }
+  function matchingLeaf(selections = picks()) {
+    if (state.model.games.some(game => ![game.home, game.away].includes(selections[game.id]))) return null;
+    const id = state.model.games.map(game => selections[game.id] === state.model.team ? 'W' : 'L').join('') || 'root';
+    const node = state.nodeMap.get(id);
+    return node && !node.nextGame && state.model.data.games.filter(game => game.status !== 'final')
+      .every(game => (selections[game.id] || null) === (node.picks[game.id] || null)) ? node : null;
+  }
+  function overallEstimate() {
+    const proof = state.selectedProofs[state.metric];
+    if (proof?.exact) return { estimate: proof, samples: 0 };
+    const complete = matchingLeaf();
+    if (complete && goalEstimate(complete)) return { estimate: goalEstimate(complete), samples: leafResult(complete)?.iterations || 0 };
+    const result = !Object.keys(picks()).length && state.precomputedMatch && state.savedBaseline
+      ? state.savedBaseline : state.overall.get(contextKey());
+    return { estimate: result?.estimates?.[state.metric], samples: result?.iterations || 0 };
+  }
+  function overallLabel() {
+    const { estimate, samples } = overallEstimate();
+    return Number.isFinite(estimate?.probability) ? formatPercent(estimate.probability, {
+      samples: estimate.source === 'market' ? 0 : samples, interval: estimate.interval, exact: estimate.exact === true,
+    }) : '…';
+  }
+  function paintOverall() {
+    const label = container.querySelector('[data-overall-label]'), value = container.querySelector('[data-overall-value]');
+    if (label) label.textContent = `Overall ${GOALS[state.metric]}`;
+    if (value && value.textContent !== overallLabel()) value.textContent = overallLabel();
+    const summary = container.querySelector('.path-overall'), proof = overallEstimate().estimate;
+    if (summary) summary.setAttribute('aria-label', `${GOALS[state.metric]} ${overallLabel()} given your picks.${proof?.exact ? proof.probability === 1 ? ' Mathematically clinched.' : ' Mathematically eliminated.' : ''}`);
   }
   function combinationLabel(node) {
-    return `${node.id === 'root' ? 'Final results' : node.id.split('').join(' ')}. ${chance(node)} chance given your picks. ${GOALS[state.metric]} ${goalLabel(node)} if this combination occurs.${compatible(node) ? '' : ' This combination conflicts with your picks; its goal estimate describes the alternative results.'}`;
+    const proof = goalEstimate(node);
+    const certainty = proof?.exact ? proof.probability === 1 ? ' Mathematically clinched.' : ' Mathematically eliminated.' : '';
+    return `${node.id === 'root' ? 'Final results' : node.id.split('').join(' ')}. ${chance(node)} chance given your picks. ${GOALS[state.metric]} ${goalLabel(node)} if this combination occurs.${certainty}${compatible(node) ? '' : ' This combination conflicts with your picks; its goal estimate describes the alternative results.'}`;
   }
   function branchIsFocused(id) { return state.focused && (id === 'root' || state.focused.startsWith(id)); }
 
@@ -185,12 +251,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     return node ? `${node.id === 'root' ? 'Final' : node.id.split('').join(' · ')}${result?.iterations ? ` · ${count(result.iterations)} seasons` : ''}` : state.model.games.length > 8 ? 'First 8 games shown · complete outcomes pending' : 'Tap a game to pick · an endpoint to trace';
   }
   function details() {
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>Matching saved path forecasts load immediately. A new calculation appears only after a complete run; Refine selected keeps the completed value visible until its replacement is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
     const scroll = resetScroll ? 0 : container.querySelector('[data-combination-scroll]')?.scrollTop || 0;
-    container.innerHTML = `<div class="path-tree-tools"><div class="path-layout-switch" role="group" aria-label="Tree layout"><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="split" aria-pressed="${state.layoutMode === 'split'}">Two sides</button><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="sideways" aria-pressed="${state.layoutMode === 'sideways'}">Left → right</button></div><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-game-strip" style="--path-game-count:${Math.min(6, Math.max(1, state.model.games.length))}" aria-label="Tap a game to cycle open, win, loss">${state.model.games.map(gameRow).join('') || '<span class="path-no-games">Regular season complete</span>'}</div><div class="path-overview" data-tree-overview data-combination-scroll></div><div class="path-tree-footer"><span data-tree-focus>${escape(focusSummary())}</span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
+    container.innerHTML = `<div class="path-tree-tools"><div class="path-layout-switch" role="group" aria-label="Tree layout"><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="split" aria-pressed="${state.layoutMode === 'split'}">Two sides</button><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="sideways" aria-pressed="${state.layoutMode === 'sideways'}">Left → right</button></div><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-game-strip" style="--path-game-count:${Math.min(6, Math.max(1, state.model.games.length))}" aria-label="Tap a game to cycle open, win, loss">${state.model.games.map(gameRow).join('') || '<span class="path-no-games">Regular season complete</span>'}</div><div class="path-overview" data-tree-overview data-combination-scroll></div><div class="path-tree-footer"><span class="path-overall" aria-label="${GOALS[state.metric]} ${overallLabel()} given your picks"><span class="path-overall-label" data-overall-label>Overall ${GOALS[state.metric]}</span><strong class="path-overall-value" data-overall-value>${overallLabel()}</strong></span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
     resize();
     const area = container.querySelector('[data-combination-scroll]');
     if (area) area.scrollTop = scroll;
@@ -204,20 +270,26 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     container.querySelectorAll('[data-combination]').forEach(element => {
       const node = state.nodeMap.get(element.dataset.combination);
       if (!node) return;
-      const goal = element.querySelector('[data-combination-goal]'); if (goal) goal.textContent = goalLabel(node);
+      const goal = element.querySelector('[data-combination-goal]'), next = goalLabel(node);
+      if (goal && goal.textContent !== next) goal.textContent = next;
       const label = element.querySelector('[data-combination-goal-label]'); if (label) label.textContent = GOALS[state.metric];
       element.setAttribute('aria-label', combinationLabel(node));
     });
     container.querySelectorAll('[data-path-goal]').forEach(element => { element.textContent = GOALS[state.metric]; });
     container.querySelectorAll('[data-tree-focus]').forEach(element => { element.textContent = focusSummary(); });
+    paintOverall();
   }
   function paintStatus() {
-    const ready = state.leaves.filter(node => leafResult(node)?.iterations >= TREE_INITIAL_SAMPLES).length;
-    const text = state.paused ? 'Paused' : ready < state.leaves.length ? `${ready}/${state.leaves.length} ready` : 'Updated';
+    const complete = state.leaves.filter(ready).length;
+    const saved = state.precomputedMatch && state.leaves.every(node => goalEstimate(node)?.exact || leafResult(node)?.precomputed);
+    const overallPending = !Number.isFinite(overallEstimate().estimate?.probability);
+    const text = state.refining.size ? 'Updating odds…' : complete === state.leaves.length && overallPending ? 'Updating overall…'
+      : complete === state.leaves.length ? saved ? 'Saved forecasts' : 'Ready'
+      : state.paused ? 'Paused' : 'Updating odds…';
     container.querySelectorAll('[data-tree-status]').forEach(element => { element.textContent = text; });
     const node = state.nodeMap.get(state.focused), status = node && state.statuses.get(node.key);
     const refine = container.querySelector('[data-tree-action="refine"]');
-    if (refine) refine.disabled = !node || Boolean(node.nextGame) || ['queued', 'running'].includes(status?.state);
+    if (refine) refine.disabled = !node || Boolean(node.nextGame) || goalEstimate(node)?.exact === true || ['queued', 'running'].includes(status?.state);
     const pause = container.querySelector('[data-tree-action="pause"]');
     if (pause) { pause.disabled = !state.queued && !state.paused; pause.textContent = state.paused ? 'Resume' : 'Pause'; }
   }
@@ -243,10 +315,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     if (!state.active || !state.model) return;
     const ordered = [...state.leaves].sort((a, b) => Number(b.id === state.focused) - Number(a.id === state.focused)
       || Number(compatible(b)) - Number(compatible(a)) || b.cumulativeProbability - a.cumulativeProbability);
-    send({ type: 'visible', nodeIds: ordered.map(node => node.id) });
-    send({ type: 'prioritize', nodeIds: ordered.map(node => node.id) });
-    ordered.forEach(node => { if (!state.estimates.has(node.key)) state.statuses.set(node.key, { state: 'queued' }); });
-    send({ type: 'request', nodes: ordered.map(node => ({ path: node.path })) });
+    const pending = ordered.filter(node => !ready(node) || state.refining.has(resultKey(node)));
+    if (pending.length && !state.worker && !state.fallback) { ensureRunner(); configure(); }
+    send({ type: 'visible', nodeIds: pending.map(node => node.id) });
+    send({ type: 'prioritize', nodeIds: pending.map(node => node.id) });
+    pending.forEach(node => { if (!state.statuses.has(node.key)) state.statuses.set(node.key, { state: 'queued' }); });
+    if (pending.length) send({ type: 'request', nodes: pending.map(node => ({ path: node.path })) });
     paintStatus();
   }
   function receive(message) {
@@ -254,7 +328,15 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     if (message.type === 'node') {
       const key = `${state.model.key}:${message.nodeId}`;
       if (message.result?.nodeKey !== key) return;
-      remember(key, message.result); state.statuses.set(key, { state: message.state, error: null }); queuePaint();
+      const storedKey = resultKey({ key });
+      // A partial run is working state, not a new forecast to flash on screen.
+      // Keep the completed value until an explicit refinement finishes.
+      if (message.state === 'complete' && message.result.iterations >= TREE_INITIAL_SAMPLES
+          && (!state.estimates.has(storedKey) || state.refining.has(storedKey))) {
+        remember(storedKey, message.result);
+        state.refining.delete(storedKey);
+      }
+      state.statuses.set(key, { state: message.state, error: null }); queuePaint();
     } else if (message.type === 'state') {
       state.paused = message.paused; state.queued = message.queued; queuePaint();
     } else if (message.type === 'error') {
@@ -270,14 +352,14 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-pie-paths', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261205-precomputed-paths', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
   }
   function activate() {
     if (state.destroyed || !state.model || state.active) return;
-    state.active = true; ensureRunner(); configure(); requestLeaves();
+    state.active = true; requestLeaves();
   }
   function onClick(event) {
     const button = event.target.closest('[data-tree-action]');
@@ -306,6 +388,8 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     else if (action === 'retry') { state.error = ''; state.generation++; ensureRunner(); configure(); render(); requestLeaves(); }
     else if (action === 'refine') {
       const node = state.nodeMap.get(state.focused); if (!node || node.nextGame) return;
+      if (!state.worker && !state.fallback) { ensureRunner(); configure(); }
+      state.refining.add(resultKey(node));
       state.statuses.set(node.key, { state: 'queued' });
       send({ type: 'request', nodes: [{ path: node.path, refine: true }] });
       if (state.paused) { state.userPaused = false; send({ type: 'resume' }); }
@@ -331,7 +415,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       if (open) { state.visible = true; if (!state.active) activate(); else if (!state.userPaused) send({ type: 'resume' }); }
       resize();
     },
-    update({ data, picks: selections = {}, team = 'BUF', metric = 'playoff', precisionMode = 'auto' }) {
+    updatePrecomputed(payload) {
+      state.precomputed = payload;
+      if (!state.model || state.destroyed) return;
+      seedPrecomputed(); paintCombinations(); requestLeaves(); paintStatus();
+    },
+    update({ data, picks: selections = {}, team = 'BUF', metric = 'playoff', precisionMode = 'auto', precomputed }) {
       if (state.destroyed) return;
       try {
         const model = createTreeModel(data, { picks: selections, team, overview: true });
@@ -340,14 +429,18 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         const selectionChanged = JSON.stringify(model.selectionPicks) !== JSON.stringify(previous?.selectionPicks);
         const changedMetadata = data.futures !== previous?.data?.futures;
         const nextMode = samplingPolicy(precisionMode).mode, changedMode = nextMode !== state.precisionMode;
+        if (precomputed !== undefined) state.precomputed = precomputed;
         state.model = model; state.marketKey = nextMarketKey; state.metricHint = metric; state.precisionMode = nextMode; state.error = '';
         if (previous?.team !== team || changed) { state.focused = null; state.goalContext = null; }
-        buildOverview(); render({ resetScroll: selectionChanged });
-        if (changed || changedMode) {
-          state.generation++; state.queued = 0; state.statuses.clear();
-          if (state.active) { ensureRunner(); configure(); requestLeaves(); }
+        const newContext = changed || changedFutures || changedMode;
+        if (newContext) { state.generation++; state.queued = 0; state.statuses.clear(); state.refining.clear(); }
+        buildOverview(); seedPrecomputed();
+        if (changed || selectionChanged || newContext || !previous) render({ resetScroll: selectionChanged });
+        else paintCombinations();
+        if (newContext) {
+          if (state.active) { if (state.worker || state.fallback) configure(); requestLeaves(); }
         } else if (state.active) {
-          if (changedFutures || changedMetadata) send({ type: 'futures', futures: data.futures });
+          if (changedMetadata) send({ type: 'futures', futures: data.futures });
           requestLeaves();
         }
         if (!state.active && state.visible) activate();
@@ -359,8 +452,28 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       const estimates = row.estimates || Object.fromEntries(Object.keys(GOALS).map(goal => [goal, estimateFor(row, goal, iterations)]));
       state.mainScenario = { picks: { ...selections }, modelKey: state.model.key, marketKey: state.marketKey,
         running, result: { iterations, estimates, metrics: row } };
+      const sameSelections = state.model.data.games.filter(game => game.status !== 'final')
+        .every(game => (selections[game.id] || null) === (picks()[game.id] || null));
+      if (sameSelections) {
+        const key = contextKey(), previous = state.overall.get(key), published = { ...(previous?.estimates || {}) };
+        for (const [goal, estimate] of Object.entries(estimates)) {
+          if (GOALS[goal] && Number.isFinite(estimate?.probability) && !published[goal]
+              && (estimate.exact === true || estimate.source === 'market' || iterations >= TREE_INITIAL_SAMPLES)) published[goal] = estimate;
+        }
+        if (Object.keys(published).length) {
+          state.overall.set(key, { iterations: Math.max(previous?.iterations || 0, iterations), estimates: published });
+          while (state.overall.size > 32) state.overall.delete(state.overall.keys().next().value);
+        }
+      }
+      if (iterations >= TREE_INITIAL_SAMPLES) {
+        const complete = matchingLeaf(selections);
+        if (complete && !leafResult(complete)) {
+          remember(resultKey(complete), { ...state.mainScenario.result, nodeId: complete.id, nodeKey: complete.key });
+          state.statuses.set(complete.key, { state: 'complete' });
+        }
+      }
       const key = contextKey();
-      if (state.goalContext !== key && (iterations >= TREE_INITIAL_SAMPLES || !state.goalContext)) {
+      if (sameSelections && state.goalContext !== key && (iterations >= TREE_INITIAL_SAMPLES || !state.goalContext)) {
         const goal = relevantPathGoal(projected, { teamId: state.model.team, row, picks: selections,
           automaticGoal: iterations >= TREE_INITIAL_SAMPLES ? state.metricHint : null });
         if (iterations >= TREE_INITIAL_SAMPLES) state.goalContext = key;
@@ -374,7 +487,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     destroy() {
       state.destroyed = true; state.observer?.disconnect(); state.resizeObserver?.disconnect();
       clearTimeout(state.paintTimer); state.worker?.terminate(); state.fallback?.destroy();
-      container.removeEventListener('click', onClick); state.estimates.clear(); state.statuses.clear();
+      container.removeEventListener('click', onClick); state.estimates.clear(); state.statuses.clear(); state.proofs.clear(); state.refining.clear(); state.overall.clear();
     },
   };
 }
