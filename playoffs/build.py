@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the static NFL playoff-simulator snapshot (Python standard library only).
 
-The browser never needs credentials or a cross-origin data request. Required-feed errors
-leave the last published snapshot intact; unavailable/stale ratings have an explicitly
+The browser never needs credentials. Live public market and score updates are an
+additional feed. Required-feed errors leave the last published snapshot intact; stale ratings have an explicitly
 labelled, independently fitted market fallback. See METHODOLOGY.md for assumptions.
 """
 from __future__ import annotations
@@ -28,8 +28,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
+from kalshi import fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games, KalshiError, SOURCE_URL as KALSHI_URL  # noqa: E402
 
 UTC = dt.timezone.utc
 ET = ZoneInfo("America/New_York")
@@ -273,9 +275,21 @@ def confirmed_games(rows: list[dict], scoreboard: dict, season: int, now: dt.dat
         games.append({
             "id": row["game_id"], "week": row["week"], "kickoff": iso(start), "kickoffTbd": bool(time_tbd),
             "home": row["home"], "away": row["away"],
+            "espnEventId": str(item["event"]["id"]) if item and item["event"].get("id") else None,
             "neutral": str(row.get("location", "Home")).lower() != "home",
             "homeScore": home_score, "awayScore": away_score, "status": status,
         })
+        if status == "in_progress":
+            progress = item["event"].get("status", item["competition"].get("status", {}))
+            games[-1]["live"] = {
+                "eventId": games[-1]["espnEventId"],
+                "homeScore": number(item["teams"]["home"].get("score")),
+                "awayScore": number(item["teams"]["away"].get("score")),
+                "period": progress.get("period"), "clock": progress.get("displayClock"),
+                "statusDetail": progress.get("type", {}).get("shortDetail"),
+                "fetchedAt": iso(now), "probabilityAsOf": None,
+                "available": False, "stale": False,
+            }
     return sorted(games, key=lambda g: (g["week"], g["kickoff"], g["id"]))
 
 
@@ -390,7 +404,8 @@ def odds_overrides(events: list[dict], games: list[dict], now: dt.datetime) -> d
 def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict, *,
                    now: dt.datetime, season: int | None = None, metadata: dict | None = None,
                    odds_events: list[dict] | None = None, ratings_error: str | None = None,
-                   odds_error: str | None = None) -> dict:
+                   odds_error: str | None = None, kalshi_payload: dict | None = None,
+                   kalshi_error: str | None = None) -> dict:
     season, metadata = season or current_season(now), metadata or {}
     rows, all_rows = parse_schedule(schedule_csv, season)
     warnings: list[str] = []
@@ -446,8 +461,41 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
         })
         if game["status"] != "final":
             source_counts[source] += 1
-    if any(g["status"] == "in_progress" for g in games):
-        warnings.append("Games in progress remain uncertain and use pregame probabilities until a confirmed final is available.")
+    kalshi_quotes = {}
+    if kalshi_payload is not None:
+        try:
+            if kalshi_payload.get("season") != season:
+                raise KalshiError("Kalshi feed is for another season")
+            kalshi_quotes = quotes_for_games(kalshi_payload, games, now=now,
+                default_tie_probability=history["tieProbability"], warnings=warnings)
+        except KalshiError as error:
+            kalshi_error = str(error)
+    if kalshi_error:
+        warnings.append("Kalshi snapshot unavailable; the page will retry the public market feed. Other market odds and ratings supply the saved fallback.")
+    for game in games:
+        quote = kalshi_quotes.get(game["id"])
+        if not quote:
+            continue
+        pregame = {field: game[field] for field in ("homeWinProbability", "tieProbability",
+                    "probabilitySource", "probabilityAsOf", "probabilityDetail")}
+        raw_home = max(0.0, quote["marketHomeProbability"] - quote["tieProbability"] / 2)
+        single = len(quote["marketTickers"]) == 1
+        browser_quote = dict(quote, gameId=game["id"], rawHome=raw_home,
+            spread=quote["bidAskSpread"], singleContract=single)
+        game.update({"homeWinProbability": quote["homeWinProbability"],
+            "tieProbability": quote["tieProbability"],
+            "probabilitySource": "kalshi-live" if game["status"] == "in_progress" else "kalshi",
+            "probabilityAsOf": quote["quoteAsOf"], "probabilityDetail": quote["probabilityDetail"]})
+        game["live"] = dict(game.get("live", {}), source="kalshi", available=True, stale=False,
+            pregame=pregame, fetchedAt=kalshi_payload["capturedAt"],
+            quoteAsOf=quote["quoteAsOf"], probabilityAsOf=quote["quoteAsOf"],
+            homeWinProbability=raw_home, tieProbability=quote["tieProbability"],
+            marketHomeProbability=quote["marketHomeProbability"], spread=quote["bidAskSpread"],
+            singleContract=single, marketUrl=quote["marketUrl"], url=quote["marketUrl"],
+            kalshiEventTicker=quote["eventTicker"], kalshiQuote=browser_quote)
+    source_counts = Counter(g["probabilitySource"] for g in games if g["status"] != "final")
+    if any(g["status"] == "in_progress" and g["probabilitySource"] != "kalshi-live" for g in games):
+        warnings.append("Games in progress use the snapshot's pregame odds until the page retrieves Kalshi quotes or ESPN win probabilities. A final result is fixed only after completion is confirmed.")
     sources = []
     for key, name, url in (("schedule", "nflverse schedule, results and market lines", SCHEDULE_URL),
                            ("scoreboard", "ESPN completion-status verification", ESPN_URL),
@@ -461,6 +509,12 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
                                    "Per-quote timestamps are not supplied; fetchedAt is retrieval time" if key == "schedule" else
                                    "Only completed=true events are locked as final" if key == "scoreboard" else
                                    "Unavailable or stale; our market fit supplies team ratings")})
+    if kalshi_payload is not None or kalshi_error:
+        sources.insert(0, {"name": "Kalshi NFL game markets", "url": KALSHI_URL,
+            "fetchedAt": kalshi_payload.get("capturedAt") if kalshi_payload else None,
+            "asOf": min((q["quoteAsOf"] for q in kalshi_quotes.values()), default=None),
+            "status": "fallback" if kalshi_error else "fresh", "gamesPriced": len(kalshi_quotes),
+            "detail": "Priority for every quoted remaining game. Bid/ask midpoints; prices include half a payout for ties. Observation time is not order-change time."})
     if odds_events is not None or odds_error:
         sources.append({"name": "The Odds API (optional)", "url": "https://the-odds-api.com/",
                         "fetchedAt": metadata.get("odds", {}).get("fetchedAt", None if odds_error else iso(now)),
@@ -493,7 +547,7 @@ def validate_snapshot(payload: dict, previous: dict | None = None):
     if len(payload["teams"]) != 32 or len(payload["games"]) != 272:
         raise BuildError("Snapshot is missing teams or games")
     for game in payload["games"]:
-        if not 0 < game["homeWinProbability"] < 1 or not 0 <= game["tieProbability"] < 0.1:
+        if not 0 <= game["homeWinProbability"] <= 1 or not 0 <= game["tieProbability"] <= 1:
             raise BuildError("Snapshot contains invalid game probabilities")
         if game["status"] != "final" and (game["homeScore"] is not None or game["awayScore"] is not None):
             raise BuildError("Unfinished games must not carry final scores")
@@ -551,9 +605,10 @@ def main(argv=None) -> int:
     years = range(season, max(season, now.astimezone(ET).year) + 1)
     scoreboard_urls = [ESPN_URL + f"?dates={year}&seasontype=2&limit=1000" for year in years]
     try:
-        with ThreadPoolExecutor(max_workers=5) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             schedule_job = pool.submit(fetch, SCHEDULE_URL)
             ratings_job = pool.submit(fetch, RATINGS_URL)
+            kalshi_job = pool.submit(fetch_kalshi_snapshot, season)
             status_jobs = [pool.submit(fetch, url) for url in scoreboard_urls]
             key = os.environ.get("ODDS_API_KEY")
             odds_job = pool.submit(fetch, ODDS_URL + "?" + urllib.parse.urlencode({
@@ -578,10 +633,16 @@ def main(argv=None) -> int:
                         raise BuildError("Unexpected odds feed response")
                 except Exception as exc:
                     odds_error = safe_error(exc)
+            kalshi_payload, kalshi_error = None, None
+            try:
+                kalshi_payload = kalshi_job.result()
+            except Exception as exc:
+                kalshi_error = safe_error(exc)
             payload = build_snapshot(schedule, ratings, scoreboard, now=dt.datetime.now(UTC), season=season,
                                      metadata={"schedule": schedule_meta, "ratings": ratings_meta, "odds": odds_meta,
                                                "scoreboard": {"fetchedAt": min(scoreboard_times), "url": scoreboard_urls[-1]}},
-                                     odds_events=odds_events, ratings_error=ratings_error, odds_error=odds_error)
+                                     odds_events=odds_events, ratings_error=ratings_error, odds_error=odds_error,
+                                     kalshi_payload=kalshi_payload, kalshi_error=kalshi_error)
             write_snapshot(payload, args.output)
         completed = sum(g["status"] == "final" for g in payload["games"])
         print(f"Built {season} playoff snapshot: {completed} final, {272 - completed} remaining; "

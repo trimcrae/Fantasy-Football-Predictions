@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Refresh public Kalshi quotes on an isolated data branch for the Pages client.
+
+The publisher never changes master or trades. It uses the checkout's ordinary
+GitHub Actions git credentials solely to append data commits to live-odds.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+from kalshi import fetch_snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_REF = "refs/heads/live-odds"
+UTC = dt.timezone.utc
+README = """# Public football market feed
+
+This branch holds the public Kalshi game quotes used by Playoff Lab on GitHub
+Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
+
+`kalshi.json` records when an anonymous public API response was observed. A
+retrieval time is not the time when a resting order was originally placed.
+The browser checks freshness and labels the fallback when updates are delayed.
+
+No account information, credentials, positions, or orders are stored here.
+"""
+
+
+def run_git(*arguments: str, input_text: str | None = None, environment: dict | None = None) -> str:
+    try:
+        completed = subprocess.run(["git", *arguments], cwd=ROOT, input=input_text,
+                                   capture_output=True, text=True, env=environment, timeout=30)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"Git {arguments[0]} exceeded its 30-second limit") from error
+    if completed.returncode:
+        # The remote is the checkout's origin. Do not echo environment/auth headers.
+        detail = completed.stderr.strip().splitlines()[-1:] or ["Git operation failed"]
+        raise RuntimeError(detail[0][:350])
+    return completed.stdout.strip()
+
+
+def observation_time(payload: dict) -> dt.datetime:
+    captured = dt.datetime.fromisoformat(payload["capturedAt"].replace("Z", "+00:00"))
+    source = payload.get("source", {})
+    fetched = dt.datetime.fromisoformat(source.get("fetchedAt", payload["capturedAt"]).replace("Z", "+00:00"))
+    if captured.tzinfo is None or fetched.tzinfo is None:
+        raise ValueError("Public quote observation times require a timezone")
+    age = float(source.get("cacheAgeSeconds", 0))
+    if not 0 <= age < 86400:
+        raise ValueError("Invalid quote transport cache age")
+    return min(captured, fetched) - dt.timedelta(seconds=age)
+
+
+def active_window(data: dict, now: dt.datetime) -> bool:
+    """Keep checking during kickoff/game windows, including flexed weekdays."""
+    for game in data.get("games", []):
+        if game.get("status") == "final":
+            continue
+        try:
+            kickoff = dt.datetime.fromisoformat(game["kickoff"].replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        seconds = (kickoff - now).total_seconds()
+        # Start before kickoff to absorb GitHub's sometimes delayed scheduling.
+        if -6 * 3600 <= seconds <= 6 * 3600:
+            return True
+    return False
+
+
+def publish(payload: dict) -> str:
+    """Append a data-only commit, using a lease-free fast-forward push."""
+    content = json.dumps(payload, separators=(",", ":"), allow_nan=False) + "\n"
+    blob = run_git("hash-object", "-w", "--stdin", input_text=content)
+    readme = run_git("hash-object", "-w", "--stdin", input_text=README)
+    tree = run_git("mktree", input_text=f"100644 blob {readme}\tREADME.md\n100644 blob {blob}\tkalshi.json\n")
+    for attempt in range(3):
+        remote = run_git("ls-remote", "--heads", "origin", DATA_REF)
+        parent = remote.split()[0] if remote else None
+        if parent:
+            run_git("fetch", "--no-tags", "--depth=1", "origin", DATA_REF)
+            parent = run_git("rev-parse", "FETCH_HEAD")
+            existing_files = set(run_git("ls-tree", "--name-only", parent).splitlines())
+            if not existing_files <= {"README.md", "kalshi.json"}:
+                raise RuntimeError("live-odds contains unrelated files; refusing to replace that branch's tree")
+            if "kalshi.json" in existing_files:
+                previous = json.loads(run_git("show", f"{parent}:kalshi.json"))
+                if previous.get("season") == payload.get("season") and observation_time(previous) >= observation_time(payload):
+                    return parent  # A concurrent writer already published equally fresh or newer books.
+        author = dict(os.environ, GIT_AUTHOR_NAME="github-actions[bot]",
+                      GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com",
+                      GIT_COMMITTER_NAME="github-actions[bot]",
+                      GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com")
+        arguments = ["commit-tree", tree]
+        if parent:
+            arguments += ["-p", parent]
+        commit = run_git(*arguments, input_text=f"Refresh public Kalshi quotes {payload['capturedAt']}\n", environment=author)
+        try:
+            run_git("push", "origin", f"{commit}:{DATA_REF}")
+            return commit
+        except RuntimeError:
+            if attempt == 2:
+                raise
+            time.sleep(2)
+    raise RuntimeError("Could not append the public market snapshot")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot", type=Path, default=ROOT / "playoffs/data/latest.json")
+    parser.add_argument("--seconds", type=int, default=19800,
+                        help="Maximum polling duration during game windows; 5.5 hours by default")
+    parser.add_argument("--interval", type=int, default=30)
+    parser.add_argument("--dry-run", action="store_true", help="Fetch and validate once without writing a git branch")
+    arguments = parser.parse_args(argv)
+    if not 0 <= arguments.seconds <= 19800 or not 20 <= arguments.interval <= 60:
+        parser.error("Use a duration of 0–19,800 seconds and an interval of 20–60 seconds")
+    schedule = json.loads(arguments.snapshot.read_text())
+    if not isinstance(schedule.get("season"), int) or len(schedule.get("games", [])) != 272:
+        parser.error("A complete published season snapshot is required")
+    if all(game.get("status") == "final" for game in schedule["games"]):
+        print("No remaining regular-season games; no market publication is required.")
+        return 0
+    deadline = time.monotonic() + arguments.seconds
+    successful, failures = 0, 0
+    while True:
+        started = time.monotonic()
+        try:
+            # A fully validated empty open-market response is meaningful: it
+            # allows the client to distinguish unavailable books from an outage.
+            payload = fetch_snapshot(schedule["season"], allow_empty=True)
+            if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
+                raise ValueError("Kalshi exporter returned a mismatched schema or season")
+            if not isinstance(payload.get("markets"), list) or not payload.get("capturedAt"):
+                raise ValueError("Kalshi exporter returned an incomplete payload")
+            if arguments.dry_run:
+                print(f"Validated {len(payload['markets'])} public market quotes at {payload['capturedAt']}; no branch changes.")
+                return 0
+            commit = publish(payload)
+            successful += 1
+            print(f"Observed {len(payload['markets'])} public market quotes at {payload['capturedAt']}; feed commit {commit[:8]}.", flush=True)
+        except Exception as error:
+            failures += 1
+            print(f"::warning::Market refresh failed ({type(error).__name__}): {str(error)[:350]}. Previous public data is retained.", flush=True)
+        if arguments.dry_run or not active_window(schedule, dt.datetime.now(UTC)):
+            break
+        delay = max(0, arguments.interval - (time.monotonic() - started))
+        if time.monotonic() + delay + 15 > deadline:
+            break
+        time.sleep(delay)
+    print(f"Market publisher finished: {successful} snapshots, {failures} failed attempts.")
+    return 0 if successful else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -8,6 +8,7 @@ import json
 import math
 import tempfile
 import unittest
+from unittest.mock import patch
 import urllib.error
 from pathlib import Path
 
@@ -168,6 +169,33 @@ class SnapshotTests(unittest.TestCase):
         self.assertAlmostEqual(neutral["homeMargin"], ratings[neutral["home"]] - ratings[neutral["away"]], places=5)
         self.assertAlmostEqual(home["homeMargin"] - ratings[home["home"]] + ratings[home["away"]], payload["model"]["homeFieldPoints"], places=5)
 
+    def test_kalshi_priority_covers_future_weeks_and_retains_the_saved_fallback(self):
+        original = self.payload["games"][-1]
+        quote = {"homeWinProbability": .73, "tieProbability": .005,
+            "marketHomeProbability": .73 * .995 + .0025, "quoteAsOf": build.iso(NOW),
+            "marketUrl": "https://kalshi.com/markets/kxnflgame", "eventTicker": "fixture-event",
+            "marketTickers": ["fixture-home", "fixture-away"], "bidAskSpread": .02,
+            "probabilityDetail": "Validated public Kalshi book midpoint"}
+        feed = {"schemaVersion": 1, "season": 2026, "capturedAt": build.iso(NOW), "markets": []}
+        with patch.object(build, "quotes_for_games", return_value={original["id"]: quote}):
+            payload = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW, kalshi_payload=feed)
+        game = next(g for g in payload["games"] if g["id"] == original["id"])
+        self.assertEqual(game["week"], 18)
+        self.assertEqual(game["probabilitySource"], "kalshi")
+        self.assertEqual(game["homeWinProbability"], .73)
+        self.assertEqual(game["live"]["pregame"]["homeWinProbability"], original["homeWinProbability"])
+        self.assertEqual(game["live"]["pregame"]["probabilitySource"], "moneyline")
+        self.assertEqual(game["live"]["kalshiQuote"]["quoteAsOf"], build.iso(NOW))
+        self.assertAlmostEqual(game["live"]["homeWinProbability"] + game["tieProbability"] / 2,
+                               game["live"]["marketHomeProbability"])
+        self.assertEqual(payload["model"]["remainingSourceCounts"]["kalshi"], 1)
+
+    def test_invalid_kalshi_feed_keeps_other_market_inputs_and_reports_fallback(self):
+        payload = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload={"schemaVersion": 1, "season": 2025, "markets": []})
+        self.assertEqual(payload["games"][-1]["homeWinProbability"], self.payload["games"][-1]["homeWinProbability"])
+        self.assertTrue(any("Kalshi snapshot unavailable" in warning for warning in payload["warnings"]))
+
     def test_live_scores_are_not_final(self):
         scoreboard = copy.deepcopy(self.scoreboard)
         event = next(e for e in scoreboard["events"] if e["week"]["number"] == 13)
@@ -178,6 +206,10 @@ class SnapshotTests(unittest.TestCase):
         payload = build.build_snapshot(self.csv, ratings_html(), scoreboard, now=NOW)
         game = next(g for g in payload["games"] if g["id"] == event["id"])
         self.assertEqual(game["status"], "in_progress")
+        self.assertEqual(game["espnEventId"], event["id"])
+        self.assertEqual(game["live"]["homeScore"], 28)
+        self.assertEqual(game["live"]["awayScore"], 17)
+        self.assertFalse(game["live"]["available"])
         self.assertIsNone(game["homeScore"])
         self.assertIsNone(game["awayScore"])
         self.assertTrue(any("pregame" in warning for warning in payload["warnings"]))

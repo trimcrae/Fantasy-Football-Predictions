@@ -472,7 +472,7 @@ function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex) {
  * Use modest batches in a Web Worker so a new scenario can cancel stale work.
  * Conditional game impacts come from the same simulations, never inverted odds.
  */
-export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20261205 } = {}) {
+export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20261205, trackImpacts = true } = {}) {
   const prepared = prepare(data);
   const focus = prepared.indexes.get(focusTeam);
   const numericSeed = (Number(seed) || 0) >>> 0;
@@ -486,7 +486,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
     conference: new Uint32Array(n), champion: new Uint32Array(n),
     seeds: new Uint32Array(n * 7), wins: new Float64Array(n),
   };
-  const impactGames = prepared.future.filter(game => !forced.has(game.index));
+  const impactGames = trackImpacts ? prepared.future.filter(game => !forced.has(game.index)) : [];
   const impacts = impactGames.map(game => ({
     gameId: game.id, samples: [0, 0, 0], successes: [0, 0, 0],
     divisionSuccesses: [0, 0, 0], byeSuccesses: [0, 0, 0], championSuccesses: [0, 0, 0],

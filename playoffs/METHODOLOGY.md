@@ -9,14 +9,19 @@ Baldwin's fitted ratings, or Inpredictable's published playoff probabilities.
 
 | Input | Source | Use |
 | --- | --- | --- |
+| Preferred prices for all quoted remaining games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
 | Completion status and final scores | [ESPN public scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000) | Require `status.type.completed === true` before a score is locked |
+| In-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
 | Current points-based team strength | [Inpredictable NFL betting-market rankings](https://stats.inpredictable.com/rankings/nfl.php) | Price future games without posted market odds |
 | Optional recent sportsbook moneylines | [The Odds API](https://the-odds-api.com/) | Replace same-event probabilities when `ODDS_API_KEY` is configured |
 | Existing model calibration | [eliminator/calibration.json](../eliminator/calibration.json) | Home field, spread-to-win scale, and rest effects |
 
-The builder uses Python's standard library. It publishes one JSON snapshot, so the browser
-does not expose an API key or depend on third-party cross-origin requests.
+The builder uses Python's standard library. The pregame model is a published JSON
+snapshot with no browser credentials. Kalshi prices are also refreshed through a public
+data branch. ESPN's cross-origin scoreboard and summary responses provide game state and
+fallback live probabilities. These updates are additional feeds rather than a requirement
+for loading the saved baseline.
 
 ### Freshness and validation
 
@@ -51,18 +56,135 @@ continues to age during an upstream outage.
 not be displayed as a confirmed kickoff in that case. Week 18 games outside the current
 scoreboard calendar are conservatively marked TBD.
 
+### Live updates in an open page
+
+Kalshi quotes take priority for every supported game, including later weeks. The page
+also checks the ESPN scoreboard and, for in-progress games, the game summary's
+`winprobability` array. The latest valid row provides `homeWinPercentage`,
+`tiePercentage` and `playId`; the probability fields are fractions, despite their names.
+Matching plays in `drives.previous[].plays` or `drives.current.plays` provide the play's
+clock and wall-clock timestamp. The scoreboard/header supplies the current score,
+period and completion status. Opponents, season and event identity are checked before
+an update can affect a game. ESPN event IDs are also retained in the published snapshot.
+
+While visible, the page requests active-game updates about every 30 seconds and uses a
+slower idle interval. It pauses polling when hidden and checks again when visible.
+Requests are bounded and do not overlap indefinitely. The timestamp for retrieving the
+feed is distinct from the timestamp of the probability's underlying play. A successful
+HTTP response does not by itself prove that the upstream play data advanced.
+
+For an ESPN row with home probability `h` and tie probability `t`, the engine receives:
+
+```text
+homeWinProbability = h / (1 - t)
+tieProbability = t
+P(home) = h; P(away) = 1 - h - t; P(tie) = t
+```
+
+This preserves ESPN's probability mass with the engine's conditional-on-no-tie
+convention when a usable fresh Kalshi quote is unavailable. ESPN's live model is not a
+live sportsbook quote or an update to Inpredictable team strength. User-picked results
+still override sampled outcomes in the scenario. Kalshi's different tie-payout
+conversion is described below.
+
+ESPN's reported tie probabilities are a limitation: in the inspected 2025 Green Bay–Dallas
+tie ([event 401772921](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772921)),
+the final probability row reported home 0.5 and tie 0, although the confirmed final score
+was 40–40. A reported zero tie probability must not be interpreted as a calibrated claim
+that a tie is impossible. The live model preserves the supplied mass rather than adding
+an unrelated pregame tie rate. **Confirmed completion and scores always determine the
+actual result**, including a tie; a probability of zero or one never marks a game final.
+
+Changed game probabilities or confirmed results invalidate simulation accumulators and
+cached scenario estimates. Clock-only or retrieval-time updates do not trigger needless
+recalculation. Main picks survive live updates until a confirmed final supersedes them.
+If the feed is unavailable, the last valid estimate remains visible with delayed/stale
+status; a live game with no usable play probability explicitly retains a pregame estimate.
+The market snapshot's assembly date remains separate from the live update date. This is
+periodic best-effort polling, and source delays or public endpoint changes can limit it.
+
+During development, the public scoreboard and summary endpoints returned
+`Access-Control-Allow-Origin: *`, allowing the static Pages site to request them without
+a proxy or a browser API key. Their short cache lifetime is suitable for polling; the
+separate ESPN core probability endpoint had a much longer cache and is not used for live
+updates. No live NFL game was in progress at the time of the initial transport check;
+in-progress, stale-feed and final-result transitions are covered with explicit fixtures.
+
 ## Market probabilities
 
 The builder uses the following priority for each game:
 
-1. A matching optional Odds API event, with complete two-sided moneylines dated within
+1. A matching Kalshi full-game winner contract with a valid bid and ask. This preference
+   applies to every remaining week, not just games being played today.
+2. A matching optional Odds API event, with complete two-sided moneylines dated within
    six hours of retrieval. Each bookmaker is normalized independently; the normalized
    probabilities are averaged across books. Opponents and kickoff must match, and the
    event must not have started. Old, one-sided, mismatched, or three-way markets are skipped.
-2. Two-sided moneylines in the nflverse snapshot, normalized to remove the bookmaker margin.
-3. The posted nflverse home margin, converted to a win probability.
-4. Inpredictable team ratings plus venue and rest; if that feed is unavailable or stale,
+3. Two-sided moneylines in the nflverse snapshot, normalized to remove the bookmaker margin.
+4. The posted nflverse home margin, converted to a win probability.
+5. Inpredictable team ratings plus venue and rest; if that feed is unavailable or stale,
    our explicitly labelled fit to nflverse market spreads supplies the ratings instead.
+
+### Kalshi prices, ties and publication
+
+The `KXNFLGAME` series supplies full-game winner contracts. Matching checks the Eastern
+calendar date, away/home team abbreviations, contract type and rule wording. Team aliases
+such as Rams `LA`/`LAR` and Jaguars `JAX`/`JAC` are normalized. Ambiguous events, unrelated
+strikes, closed contracts, missing or crossed quotes and empty books are rejected. Valid
+wide bid/ask spreads remain usable and are disclosed. A separate hypothetical tie strike
+would change the settlement structure and requires a different adapter; it is not silently
+interpreted as a supported two-team event.
+
+Each valid team's expected-payout estimate is the midpoint of its YES bid and ask. If
+both team contracts are quoted, their midpoints are normalized to sum to one. If only
+one supported team contract has a usable quote, its complement supplies the opponent's
+expected payout and that inference is identified. Old last-trade prices are not substituted
+for missing current books.
+
+Kalshi's [NFL game contract terms](https://assets.kalshi.com/contract_terms/FOOTBALLGAMEWIN.pdf)
+and the inspected markets' own rules specify a $0.50 payout to each team contract when
+the game ends tied. A price `q` therefore estimates `P(win) + 0.5 * P(tie)`, rather than
+identifying an outright win probability by itself. The two quoted team prices cannot
+identify tie probability separately. With the model's stated tie estimate `t`, conversion is:
+
+```text
+t = min(assumed_tie_probability, 2*q, 2*(1-q))
+P(home win) = q - t/2
+P(away win) = 1 - q - t/2
+homeWinProbability = (q - t/2) / (1-t)
+```
+
+The cap keeps all outcome probabilities feasible near price boundaries. The assumed tie
+mass comes from ESPN's live field when available, otherwise from the existing game/model
+tie estimate. This is an explicit modeling assumption, especially given ESPN's zero-tie
+limitation. Kalshi contract prices still contain bid/ask and market uncertainty; calling
+them preferred inputs is not a claim of guaranteed forecasting accuracy.
+
+The [official market schema](https://docs.kalshi.com/api-reference/market/get-market)
+distinguishes `updated_time`, a non-trading metadata update, from quotes. Neither that
+field nor a last-trade timestamp is used as the age of a resting order. The exported
+`capturedAt` / `source.fetchedAt` identify when public books were observed. A reported
+upstream cache age is subtracted conservatively. The page says **checked/observed**, not
+that all quotes changed then.
+
+In the inspected production endpoints, anonymous server requests succeeded while requests
+carrying the Pages site's Origin returned 403. The application therefore uses a legitimate
+server-side publisher through GitHub Actions; it neither exposes credentials nor spoofs
+another site's Origin. The **live-odds** branch contains only public `kalshi.json` and its
+README. Its commits do not rebuild Pages or alter the application branch. The publisher
+appends commits without force-pushing, and refuses a pre-existing branch containing
+unrelated files.
+
+During regular-season months, a run is requested every five minutes. In schedule-based
+game windows, one standard runner stays active for up to 5.5 hours and observes/publishes
+books roughly every 30 seconds; outside those windows it publishes once. GitHub scheduling,
+REST caching and CDN propagation can add delay. The browser polls the public raw file with
+a time-bucket URL and checks the actual observation timestamp. Freshness limits are two
+minutes for games in progress and 15 minutes for scheduled games. A missing or aged feed
+retains a scheduled game's last known Kalshi estimate with a stale label; a fresh publication
+confirming that its market is no longer usable can restore the saved pregame fallback.
+Live games prefer fresh ESPN probabilities when Kalshi is unavailable. Actual final scores
+remain authoritative regardless of market settlement or quoted probability.
 
 The probability source and a readable description are included on every game. A total
 from the same schedule is retained as `totalPoints`; when absent, this field is the mean
@@ -205,11 +327,100 @@ postseason matchups use the same snapshot team strengths; no nonexistent postsea
 moneyline is labelled a market quote.
 
 Simulation draws are seeded and aligned across scenario changes. That makes comparisons
-stable and reproducible for the same data and settings. The game-impact panel estimates
-the followed team's chance of its selected goal (playoffs, division, top seed, or title)
-among simulations where either side wins. It is
-an estimate conditional on that outcome, not a separate prediction of the game's winner.
-Rare branches have fewer observations and consequently more sampling noise.
+stable and reproducible for the same data and settings. Regular-season games are sampled
+independently at their snapshot probabilities. This assumption makes directly fixing
+selected results and simulating every other game a valid conditional calculation within
+this model. A path of unlikely upsets still receives the entire requested sample count.
+No simulated seasons are discarded just because they failed to match that path.
+
+### Adaptive precision and continued sampling
+
+The main scenario starts with 20,000 simulated seasons. The worker yields between batches
+and keeps the accumulator, so pausing and resuming does not repeat completed work. Auto
+selects a relevant objective from the followed team's current scenario; users can select
+playoffs, division, No. 1 seed, or championship themselves. Automatic sampling targets
+the selected objective, not a guarantee that every displayed team or objective has the
+same precision.
+
+| Mode | Nominal 95% interval radius target | Automatic maximum | Rare-outcome target |
+| --- | --- | --- | --- |
+| Auto | 0.2 percentage points | 500,000 seasons | 100 observations of the less common outcome |
+| High | 0.1 percentage points | 1,000,000 seasons | 400 observations of the less common outcome |
+
+Intervals use the Wilson score method. Their maximum distance from the estimate,
+including asymmetry near zero or one, is compared with the radius target. A probability
+below 1% or above 99% also seeks the rare-outcome count. When there are zero minority
+observations, Auto instead seeks a bound within 0.01 percentage points of the boundary;
+High seeks 0.002 percentage points. Those finite stopping rules avoid trying forever to
+prove that an event is impossible. The automatic maximum can be reached before every
+target is met, which the interface reports. Run more increases the requested cumulative
+sample count and can go beyond the automatic maximum.
+
+Zero and all-success estimates are displayed using the interval's probability bound,
+with enough digits to keep rare outcomes visible. A reported bound is still a statistical
+estimate, not an exact elimination or clinching proof. The baseline is retained across
+scenario changes, and baseline snapshots at matching sample counts support comparisons.
+Difference intervals use each side's actual count and conservative joint marginal bounds,
+without assuming that the aligned simulations are independent of each other.
+
+These are **nominal sampling intervals**, not formal anytime-valid confidence sequences.
+Adaptive stopping and examining many teams or branches can change their repeated-use
+coverage. They quantify simulation noise under the fixed model; they do not quantify
+uncertainty in ratings, future injuries, data quality or other model assumptions.
+
+### Weekly and team leverage
+
+For a game and objective, leverage is:
+
+```text
+P(objective | team wins, other selected results)
+  - P(objective | team loses, other selected results)
+```
+
+The chart labels both endpoints and expresses their difference in percentage points.
+Every endpoint is computed by forcing its result and running a separate full conditional
+sample. Both branches use aligned random draws for the other games. The win/loss chart
+does not treat a tie as a loss; ties remain part of the simulation of other unselected
+games. In each forecast refresh, all remaining games receive 20,000 samples per winner
+branch. The saved charts include each participating team's playoff, division, No. 1 seed
+and championship estimates, interval bounds and sample counts.
+
+The compact cache is keyed to the simulation inputs, effective selected outcomes,
+random seed and model version. Team ratings and division assignments, ordered game
+probabilities and final scores, venue and model parameters all affect the key. Display
+metadata such as a fresh retrieval timestamp or the running game clock does not. The
+browser uses it only for the matching unmodified forecast. Changing any selected results
+or material live probabilities requests fresh conditional branches for the
+displayed games. Refinement continues those accumulators. Weekly and team views can be
+exported as SVG or PNG.
+
+The separate rooting guide first groups the main scenario's samples by each other game's
+winner. Those quick cohorts can be small for a very unlikely winner, so their actual
+counts and intervals matter. Refine replaces them with full directly forced branches;
+it does not keep filtering an inadequate cohort.
+
+### Branching team paths
+
+The tree follows the selected team's unfinished, unlocked games in schedule order. It
+starts from the main scenario's selected results, which remain fixed. The root's path
+probability is 100% **conditional on those starting assumptions**. Each new branch uses
+the game's unconditional win/loss/tie probability above, including its tie mass. With
+fixed independent game probabilities, a node's cumulative path probability is the product
+of its branch probabilities. It describes how likely that sequence is under the model;
+the playoff or seed probabilities inside the node describe what follows if it happens.
+
+Every node gets its own complete conditional sample, even for a path with a tiny
+probability. The bottom of each node reports the No. 1 seed probability and the most
+likely overall seed outcome across seeds 1–7 and missing the playoffs. This is the mode
+of the seed distribution, not an average seed. A path can be applied back to the main
+scenario for a full league comparison.
+
+The phone interface opens one part of the tree at a time, retaining visible ancestors
+and computing new children on demand. This avoids materializing every possible sequence
+of an early season's 17 remaining games. A bounded cache retains recent node accumulators;
+if a node is evicted and later reopened, its sample count accurately starts again. If tie
+branches are hidden, the interface identifies their omitted probability rather than
+renormalizing wins and losses to sum to 100%.
 
 For `N` independent simulated seasons, a displayed probability `p` has Monte Carlo
 standard error approximately `sqrt(p * (1 - p) / N)`. At 20,000 seasons, the worst-case
@@ -221,6 +432,7 @@ data, injuries, and model assumptions can be larger.
 
 ```bash
 python playoffs/build.py
+node playoffs/build-leverage.mjs --samples 20000
 python -m unittest discover -s playoffs/tests -p 'test_*.py' -v
 node --test playoffs/tests/*.test.mjs
 ```

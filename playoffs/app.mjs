@@ -1,11 +1,19 @@
+import { formatProbability, probabilityInterval, differenceInterval, samplingPolicy } from './precision.mjs';
+import { createLeverageExplorer } from './leverage-ui.mjs';
+import { createTreeExplorer } from './tree-ui.mjs';
+import { createLiveFeed } from './live.mjs';
 const ITERATIONS = 20000;
 const SEED = 20261205;
+const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
+const liveProvider = game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) ? 'Kalshi' : game.probabilitySource === 'espn-live' ? 'ESPN' : 'Pregame';
+const liveQuoteTime = game => game.live?.quoteAsOf || game.live?.probabilityAsOf || null;
 const $ = id => document.getElementById(id);
 const state = {
   data: null, teams: new Map(), games: new Map(), records: new Map(),
   team: 'BUF', week: null, conference: 'AFC', filter: 'all', sort: 'playoff',
   rootingMetric: 'playoff', rootingManual: false, picks: Object.create(null), baseline: null, baselineFocus: null, result: null,
-  worker: null, runId: 0, running: false, toastTimer: null,
+  worker: null, runId: 0, running: false, paused: false, plan: null, precisionMode: 'auto', toastTimer: null,
+  liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
 };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const validNumber = value => typeof value === 'number' && Number.isFinite(value);
@@ -16,8 +24,9 @@ const probability = p => Math.min(1, Math.max(0, Number(p) || 0));
 const hasPicks = () => Object.keys(state.picks).length > 0;
 const getRow = (result, team = state.team) => result?.teams?.find(row => row.id === team);
 
-function percent(p, { sign = true } = {}) {
+function percent(p, { sign = true, samples = 0 } = {}) {
   if (!validNumber(p)) return '—';
+  if (samples > 0) return formatProbability(p, samples, { suffix: sign });
   const n = probability(p) * 100;
   const value = n < 0.05 ? '<0.1' : n >= 99.95 ? '>99.9' : n.toFixed(1);
   return `${value}${sign ? '%' : ''}`;
@@ -25,8 +34,9 @@ function percent(p, { sign = true } = {}) {
 function delta(p, baseline, { compact = false } = {}) {
   if (!validNumber(p) || !validNumber(baseline)) return '';
   const pp = (p - baseline) * 100;
-  if (Math.abs(pp) < 0.05) return compact ? '' : 'No change from baseline';
-  return `${pp > 0 ? '+' : '−'}${Math.abs(pp).toFixed(1)} pp${compact ? '' : ' vs. baseline'}`;
+  if (Math.abs(pp) < 0.00005) return compact ? '' : 'No change from baseline';
+  const digits = Math.abs(pp) < .01 ? 4 : Math.abs(pp) < .1 ? 3 : 1;
+  return `${pp > 0 ? '+' : '−'}${Math.abs(pp).toFixed(digits)} pp${compact ? '' : ' vs. baseline'}`;
 }
 function deltaClass(p, baseline) {
   if (!validNumber(p) || !validNumber(baseline) || Math.abs(p - baseline) < .0005) return '';
@@ -161,6 +171,7 @@ function saveSelections() {
 function renderIdentity() {
   const team = state.teams.get(state.team);
   $('team-select').value = state.team;
+  $('team-select').title = team.name;
   $('selected-logo').src = teamLogo(state.team);
   $('selected-logo').style.visibility = 'visible';
   const color = typeof team.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(team.color) ? team.color : '#245a78';
@@ -195,26 +206,37 @@ function renderWeekTabs() {
 }
 function sourcePresentation(game) {
   const source = game.probabilitySource || 'rating';
+  if (isLiveProbability(game) || source === 'kalshi') {
+    const provider = liveProvider(game), timestamp = liveQuoteTime(game);
+    return { label: game.live?.stale ? `${provider} stale` : provider === 'Kalshi' ? source === 'kalshi' ? 'Kalshi odds' : 'Kalshi live' : 'ESPN fallback', rating: false,
+      title: `${provider === 'Kalshi' ? 'Kalshi game-winner market estimate' : 'ESPN in-game win probability, used when a usable Kalshi market is unavailable'}${timestamp ? ` observed ${dateLabel(timestamp, { long: true })}` : ''}${validNumber(game.live?.spread) ? `; bid–ask quote spread ${(game.live.spread * 100).toFixed(1)} pp` : ''}${game.live?.singleContract ? '; one quoted outcome, with the opposing side inferred' : ''}${game.live?.stale ? '; last-known estimate, not a fresh live quote' : ''}` };
+  }
+  if (game.status === 'in_progress') return { label: source === 'rating' ? 'Pregame model' : 'Pregame odds', rating: source === 'rating',
+    title: 'No fresh live win probability is available. This estimate still uses the pregame snapshot.' };
   if (source === 'moneyline') return { label: 'Moneyline', rating: false, title: 'Two-sided moneyline, with bookmaker margin removed' };
   if (source === 'odds-api') return { label: 'Book odds', rating: false, title: 'Moneyline consensus at the published snapshot time' };
   if (source === 'spread') return { label: 'Spread', rating: false, title: 'Posted point spread converted to win probability' };
   return { label: 'Ratings', rating: true, title: 'Team-strength estimate; no posted market price for this game' };
 }
 function gameCard(game) {
-  const final = game.status === 'final', pick = state.picks[game.id];
+  const final = game.status === 'final', pick = state.picks[game.id], inProgress = game.status === 'in_progress';
   const source = sourcePresentation(game);
   const kickoff = game.kickoffTbd ? 'Time TBD' : kickoffLabel(game.kickoff);
   const when = state.filter === 'team' ? `W${game.week} · ${kickoff}` : kickoff;
   const homeP = probability(game.homeWinProbability), awayP = 1 - homeP;
-  const note = final ? 'Final result' : pick ? `${pick === 'tie' ? 'Tie' : teamName(pick)} locked` : game.status === 'in_progress' ? 'In progress · pregame odds' : game.neutral ? 'Neutral site' : `${game.away} at ${game.home}`;
+  const observed = liveQuoteTime(game);
+  const note = final ? 'Final result' : pick ? `${pick === 'tie' ? 'Tie' : teamName(pick)} locked` : inProgress ? `${source.label}${observed ? ` · ${dateLabel(observed)}` : ''}` : game.neutral ? 'Neutral site' : `${game.away} at ${game.home}`;
   const teamButton = (id, isHome) => {
     const score = isHome ? game.homeScore : game.awayScore;
     const otherScore = isHome ? game.awayScore : game.homeScore;
+    const liveScore = isHome ? game.live?.homeScore : game.live?.awayScore;
     const isChosen = pick === id;
     const title = final ? `${fullName(id)}: ${score}` : `${fullName(id)} win, ${percent(isHome ? homeP : awayP)} chance excluding ties. ${isChosen ? 'Click to clear this pick.' : 'Click to lock this result.'}`;
-    return `<button type="button" class="team-pick${isChosen ? ' chosen' : ''}${final && score > otherScore ? ' won' : ''}" data-game="${escapeHtml(game.id)}" data-pick="${escapeHtml(id)}" aria-label="${escapeHtml(title)}" aria-pressed="${isChosen}" ${final ? 'disabled' : ''}><img src="${teamLogo(id)}" alt="" loading="lazy" width="29" height="25"><span class="team-code">${escapeHtml(id)}${isHome && !game.neutral ? ' <span aria-label="home" title="Home team">⌂</span>' : ''}</span><span class="team-percentage">${escapeHtml(final ? score : percent(isHome ? homeP : awayP))}</span></button>`;
+    return `<button type="button" class="team-pick${isChosen ? ' chosen' : ''}${final && score > otherScore ? ' won' : ''}" data-game="${escapeHtml(game.id)}" data-pick="${escapeHtml(id)}" aria-label="${escapeHtml(title)}" aria-pressed="${isChosen}" ${final ? 'disabled' : ''}><img src="${teamLogo(id)}" alt="" loading="lazy" width="29" height="25"><span class="team-code">${escapeHtml(id)}${isHome && !game.neutral ? ' <span aria-label="home" title="Home team">H</span>' : ''}</span>${inProgress && validNumber(liveScore) ? `<span class="live-score" aria-label="Current score ${liveScore}">${liveScore}</span>` : ''}<span class="team-percentage">${escapeHtml(final ? score : percent(isHome ? homeP : awayP))}</span></button>`;
   };
-  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta"><time datetime="${escapeHtml(game.kickoff)}" title="${escapeHtml(dateLabel(game.kickoff, { long: true }))}">${escapeHtml(when)}</time>${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(game.probabilityDetail || source.title)}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div></article>`;
+  const clock = game.live?.statusDetail || [game.live?.period ? `Q${game.live.period}` : '', game.live?.clock || ''].filter(Boolean).join(' · ') || 'In progress';
+  const liveHeader = inProgress ? `<span class="game-live-header"><strong>${isLiveProbability(game) && !game.live?.stale ? 'LIVE' : 'IN PROGRESS'}</strong><span>${escapeHtml(clock)}</span></span>` : `<time datetime="${escapeHtml(game.kickoff)}" title="${escapeHtml(dateLabel(game.kickoff, { long: true }))}">${escapeHtml(when)}</time>`;
+  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}${inProgress ? ' in-progress' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta">${liveHeader}${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(inProgress ? source.title : game.probabilityDetail || source.title)}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div>${(inProgress || game.probabilitySource === 'kalshi') && observed ? `<p class="game-quote-time">${escapeHtml(liveProvider(game))} as of ${escapeHtml(dateLabel(observed))}${validNumber(game.live?.spread) ? `<br>Bid–ask spread ${(game.live.spread * 100).toFixed(1)} pp` : ''}${game.live?.singleContract ? '<br>One quoted outcome' : ''}</p>` : ''}</article>`;
 }
 function renderGames() {
   renderWeekTabs();
@@ -226,23 +248,34 @@ function renderGames() {
   $('games-count').textContent = `${open} ${open === 1 ? 'game' : 'games'} to decide`;
   $('game-board').innerHTML = games.length ? games.map(gameCard).join('') : '<div class="empty-state"><strong>No games left to pick.</strong>Every regular-season result for this view is already final.</div>';
 }
+function rangePercent(value) {
+  const p = probability(value) * 100;
+  return p === 0 || p === 100 ? String(p) : String(Number(p.toPrecision(p < 1 || p > 99 ? 4 : 3)));
+}
+function intervalText(value, samples) {
+  const interval = probabilityInterval(value, samples);
+  return interval ? `${rangePercent(interval.low)}–${rangePercent(interval.high)}%` : '—';
+}
 function renderSummary() {
   const row = getRow(state.result), baseline = getRow(state.baseline);
   const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl']];
   $('summary-cards').innerHTML = labels.map(([key, label]) => {
-    const value = row?.[key];
+    const value = row?.[key], samples = state.result?.iterations || 0;
     const difference = hasPicks() ? delta(value, baseline?.[key]) : 'Unpicked baseline';
-    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!row ? ' pending-value' : ''}">${escapeHtml(percent(value, { sign: false }))}${row ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseline?.[key]) : ''}">${row ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div></div>`;
+    const differenceBounds = row && baseline ? differenceInterval(value, samples, baseline[key], state.baseline.iterations) : null;
+    const comparisonTitle = differenceBounds && hasPicks() ? `Conservative nominal 95% interval for this change: ${(differenceBounds.low * 100).toFixed(3)} to ${(differenceBounds.high * 100).toFixed(3)} pp. Scenario ${samples.toLocaleString()} samples; baseline ${state.baseline.iterations.toLocaleString()}.` : '';
+    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!row ? ' pending-value' : ''}${row && formatProbability(value, samples, { suffix: false }).length > 7 ? ' long-probability' : ''}">${escapeHtml(percent(value, { sign: false, samples }))}${row ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseline?.[key]) : ''}" title="${escapeHtml(comparisonTitle)}">${row ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${row ? `95% range ${escapeHtml(intervalText(value, samples))}` : 'Sampling uncertainty pending'}</div></div>`;
   }).join('');
   $('expected-wins').textContent = row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
 }
+
 function renderStandings() {
   const resultMap = new Map((state.result?.teams || []).map(row => [row.id, row]));
   const baselineMap = new Map((state.baseline?.teams || []).map(row => [row.id, row]));
   const teams = state.data.teams.filter(team => team.conference === state.conference).sort((a, b) => (resultMap.get(b.id)?.[state.sort] ?? b.rating) - (resultMap.get(a.id)?.[state.sort] ?? a.rating) || a.id.localeCompare(b.id));
   $('standings-body').innerHTML = teams.map(team => {
     const row = resultMap.get(team.id), base = baselineMap.get(team.id);
-    const cells = ['playoff', 'division', 'bye', 'champion'].map(key => `<td><span class="table-chance">${escapeHtml(percent(row?.[key]))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : ''}</td>`).join('');
+    const cells = ['playoff', 'division', 'bye', 'champion'].map(key => `<td><span class="table-chance">${escapeHtml(percent(row?.[key], { samples: state.result?.iterations || 0 }))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(row?.[key], base?.[key])}">${escapeHtml(delta(row?.[key], base?.[key], { compact: true }) || '—')}</span>` : ''}</td>`).join('');
     return `<tr class="${team.id === state.team ? 'selected' : ''}"><td><button type="button" class="table-team" data-team="${escapeHtml(team.id)}" aria-label="Explore ${escapeHtml(team.name)}"><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy"><span>${escapeHtml(team.id)}<span class="division-label">${escapeHtml(team.division)}</span></span></button></td><td class="table-record">${recordLabel(state.records.get(team.id))}</td>${cells}</tr>`;
   }).join('');
   document.querySelectorAll('[data-sort]').forEach(button => {
@@ -259,17 +292,11 @@ function renderSeeds() {
     return;
   }
   const values = [...(row.seeds || Array(7).fill(0)).slice(0, 7), 1 - probability(row.playoff)];
-  const labels = values.map((p, i) => `${i < 7 ? `Seed ${i + 1}` : 'Miss playoffs'}: ${percent(p)}`);
+  const labels = values.map((p, i) => `${i < 7 ? `Seed ${i + 1}` : 'Miss playoffs'}: ${percent(p, { samples: state.result.iterations })}`);
   $('seed-chart').setAttribute('aria-label', `${fullName(state.team)}. ${labels.join('. ')}`);
-  $('seed-chart').innerHTML = values.map((p, i) => `<div class="seed-column" title="${escapeHtml(labels[i])}"><span class="seed-value">${escapeHtml(percent(p))}</span><div class="seed-bar-track"><div class="seed-bar" style="height:${Math.max(p > 0 ? 1.5 : 0, probability(p) * 100)}%"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
+  $('seed-chart').innerHTML = values.map((p, i) => `<div class="seed-column" title="${escapeHtml(labels[i])}"><span class="seed-value">${escapeHtml(percent(p, { samples: state.result.iterations }))}</span><div class="seed-bar-track"><div class="seed-bar" style="height:${Math.max(p > 0 ? 1.5 : 0, probability(p) * 100)}%"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
 }
 function renderRooting() {
-  const selected = getRow(state.baseline) || getRow(state.result);
-  if (!state.rootingManual && selected) {
-    state.rootingMetric = selected.playoff < .995 ? 'playoff'
-      : selected.division < .995 ? 'division'
-      : selected.bye < .995 ? 'bye' : 'champion';
-  }
   const goal = {
     playoff: { suffix: 'Playoff', label: 'making the playoffs' },
     division: { suffix: 'Division', label: 'winning the division' },
@@ -277,24 +304,29 @@ function renderRooting() {
     champion: { suffix: 'Champion', label: 'winning the Super Bowl' },
   }[state.rootingMetric];
   $('rooting-metric').value = state.rootingMetric;
+  $('precision-goal').value = state.rootingMetric;
   $('rooting-description').textContent = `Other open games that most affect the ${teamName(state.team)}’ chance of ${goal.label}.`;
   if (!state.result) {
     $('rooting-guide').innerHTML = '<div class="empty-state">Finding the games that move the needle…</div>';
     return;
   }
-  const impacts = (state.result.impacts || []).map(impact => ({
-    ...impact, game: state.games.get(impact.gameId),
-    homeChance: impact[`home${goal.suffix}`], awayChance: impact[`away${goal.suffix}`],
-  })).filter(impact => impact.game && impact.game.status !== 'final'
+  const impacts = (state.result.impacts || []).map(impact => {
+    const refined = state.refined.get(impact.gameId);
+    const home = refined ? getRow(refined.homeResult) : null, away = refined ? getRow(refined.awayResult) : null;
+    return { ...impact, game: state.games.get(impact.gameId), direct: !!refined,
+      homeChance: home ? home[state.rootingMetric] : impact[`home${goal.suffix}`],
+      awayChance: away ? away[state.rootingMetric] : impact[`away${goal.suffix}`],
+      homeSamples: refined ? refined.iterationsPerBranch : impact.homeSamples,
+      awaySamples: refined ? refined.iterationsPerBranch : impact.awaySamples };
+  }).filter(impact => impact.game && impact.game.status !== 'final'
     && !state.picks[impact.gameId] && ![impact.game.home, impact.game.away].includes(state.team)
     && validNumber(impact.homeChance) && validNumber(impact.awayChance)
     && impact.homeSamples >= 100 && impact.awaySamples >= 100
   ).map(impact => ({
     ...impact, swing: Math.abs(impact.homeChance - impact.awayChance),
-    samplingError: 1.96 * Math.sqrt(impact.homeChance * (1 - impact.homeChance) / impact.homeSamples
-      + impact.awayChance * (1 - impact.awayChance) / impact.awaySamples),
+    difference: differenceInterval(impact.homeChance, impact.homeSamples, impact.awayChance, impact.awaySamples),
   })).sort((a, b) => b.swing - a.swing)
-    .filter(impact => impact.swing >= Math.max(.003, impact.samplingError)).slice(0, 4);
+    .filter(impact => impact.swing >= .003 && impact.difference && (impact.difference.low > 0 || impact.difference.high < 0)).slice(0, 4);
   if (!impacts.length) {
     $('rooting-guide').innerHTML = '<div class="empty-state"><strong>No clear outside swing yet.</strong>Other open results have little effect on this goal, or their estimated effect is too small to separate from sampling noise. Try a different goal above.</div>';
     return;
@@ -305,17 +337,19 @@ function renderRooting() {
     const other = homeHelps ? impact.game.away : impact.game.home;
     const withWin = homeHelps ? impact.homeChance : impact.awayChance;
     const withLoss = homeHelps ? impact.awayChance : impact.homeChance;
-    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. Approximate 95% sampling error on the difference: ±${(impact.samplingError * 100).toFixed(1)} pp.`;
-    return `<div class="rooting-item" title="${escapeHtml(samples)}"><img src="${teamLogo(winner)}" alt="" width="30" height="30" loading="lazy"><div class="rooting-item-main"><div class="rooting-team">Root for ${escapeHtml(teamName(winner))}</div><div class="rooting-matchup">${escapeHtml(impact.game.away)} at ${escapeHtml(impact.game.home)} · Week ${impact.game.week}</div><div class="rooting-detail">${escapeHtml(percent(withWin))} with a ${escapeHtml(winner)} win · ${escapeHtml(percent(withLoss))} with ${escapeHtml(other)}</div></div><div class="rooting-swing">${(impact.swing * 100).toFixed(1)}<small>pp swing</small></div></div>`;
+    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. Conservative nominal 95% difference interval: ${(impact.difference.low * 100).toFixed(2)} to ${(impact.difference.high * 100).toFixed(2)} pp.`;
+    return `<div class="rooting-item" title="${escapeHtml(samples)}"><img src="${teamLogo(winner)}" alt="" width="30" height="30" loading="lazy"><div class="rooting-item-main"><div class="rooting-team">Root for ${escapeHtml(teamName(winner))}</div><div class="rooting-matchup">${escapeHtml(impact.game.away)} at ${escapeHtml(impact.game.home)} · Week ${impact.game.week}</div><div class="rooting-detail">${escapeHtml(percent(withWin, { samples: homeHelps ? impact.homeSamples : impact.awaySamples }))} with a ${escapeHtml(winner)} win · ${escapeHtml(percent(withLoss, { samples: homeHelps ? impact.awaySamples : impact.homeSamples }))} with ${escapeHtml(other)}</div><div class="rooting-refinement"><span>${impact.direct ? `${impact.homeSamples.toLocaleString()} direct samples per winner` : `${Math.min(impact.homeSamples, impact.awaySamples).toLocaleString()}+ samples per winner`}</span><button type="button" data-refine-game="${escapeHtml(impact.gameId)}" ${state.refining.has(impact.gameId) ? 'disabled' : ''}>${state.refining.has(impact.gameId) ? 'Refining…' : impact.direct ? 'Refine more' : 'Refine'}</button></div></div><div class="rooting-swing">${(impact.swing * 100).toFixed(1)}<small>pp swing</small></div></div>`;
   }).join('');
 }
 function renderDiagnostics() {
   const result = state.result;
   if (!result) return;
-  const uncertainty = 1.96 * .5 / Math.sqrt(result.iterations) * 100;
+  const interval = probabilityInterval(getRow(result)?.[state.rootingMetric], result.iterations);
   const fallback = validNumber(result.deepTiebreakRate) ? `${(result.deepTiebreakRate * 100).toFixed(2)}%` : 'an unreported share';
-  $('simulation-details').textContent = `${result.iterations.toLocaleString()} simulated seasons for this scenario. With that sample, a 50% estimate has about ±${uncertainty.toFixed(1)} percentage points of Monte Carlo sampling error at 95% confidence; model uncertainty is additional. A deeper-tiebreak approximation was needed in ${fallback} of simulations.`;
+  const policy = samplingPolicy(state.precisionMode);
+  $('simulation-details').textContent = `${result.iterations.toLocaleString()} valid simulated seasons for this scenario, with every selected outcome forced in every season. Auto first returns 20,000 seasons, then adapts to its goal’s precision and rare-event counts. ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% Wilson radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. Pause and Run more preserve accumulated samples. The selected goal’s current interval is ${interval ? intervalText(interval.estimate, result.iterations) : 'pending'}. Baseline comparisons use ${state.baseline?.iterations.toLocaleString() || 'pending'} baseline samples and conservative difference intervals. Intervals describe Monte Carlo noise only and are not formal anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
+
 function renderResults() {
   renderSummary(); renderStandings(); renderSeeds(); renderRooting(); renderDiagnostics();
 }
@@ -323,118 +357,173 @@ function renderSources() {
   const data = state.data;
   $('season-label').textContent = `${data.season} NFL PLAYOFF SIMULATOR`;
   $('snapshot-label').textContent = `Snapshot ${dateLabel(data.generatedAt || data.asOf)}`;
-  const warnings = Array.isArray(data.warnings) ? data.warnings.map(w => typeof w === 'string' ? w : w.message || String(w)) : [];
+  let warnings = Array.isArray(data.warnings) ? data.warnings.map(w => typeof w === 'string' ? w : w.message || String(w)) : [];
+  const inProgress = data.games.filter(g => g.status === 'in_progress');
+  warnings = warnings.filter(w => !data.games.some(g => g.status === 'final' && w.startsWith(`${g.id}: more than eight hours`)));
+  if (inProgress.length && inProgress.every(g => isLiveProbability(g) && !g.live?.stale)) warnings = warnings.filter(w => !w.startsWith('Games in progress use the snapshot'));
+  else if (inProgress.some(g => isLiveProbability(g))) warnings = warnings.map(w => w.startsWith('Games in progress use the snapshot') ? 'Some in-progress probabilities are stale or still use pregame estimates. Each game identifies its source.' : w);
+  if (!inProgress.length) warnings = warnings.filter(w => !w.startsWith('Games in progress use the snapshot'));
   const timestamp = new Date(data.asOf || data.generatedAt).getTime();
   if (Number.isFinite(timestamp) && Date.now() - timestamp > 36 * 3600000) warnings.unshift(`This snapshot is more than 36 hours old (${dateLabel(data.asOf || data.generatedAt, { long: true })}). Games and prices may have changed.`);
   $('notice').textContent = [...new Set(warnings)].join(' ');
   $('notice').hidden = warnings.length === 0;
-  const sources = Array.isArray(data.sources) ? data.sources : [];
+  const sources = Array.isArray(data.sources) ? [...data.sources] : [];
+  for (const provider of ['Kalshi', 'ESPN']) {
+    const selected = data.games.filter(g => g.status !== 'final' && liveProvider(g) === provider);
+    if (!selected.length) continue;
+    const timestamps = selected.map(liveQuoteTime).filter(Boolean).sort();
+    sources.push({ name: provider === 'Kalshi' ? 'Kalshi game-winner markets' : 'ESPN live win probability fallback',
+      url: provider === 'Kalshi' ? selected.find(g => g.live?.marketUrl)?.live.marketUrl || 'https://kalshi.com/sports/football' : 'https://www.espn.com/nfl/scoreboard',
+      asOf: timestamps[0] || null, fetchedAt: state.liveStatus?.checkedAt || null,
+      status: selected.some(g => g.live?.stale) ? 'stale / last-known quote' : 'available',
+      detail: `${provider === 'Kalshi' ? 'Usable matching Kalshi game-winner quotes take priority.' : 'ESPN probabilities fill gaps when no usable matching Kalshi quote is available.'} Each game labels its source and quote time; the timestamp here is the oldest selected quote from this provider.` });
+  }
   $('source-list').innerHTML = sources.map(source => {
     let url = '#methodology';
     try { const candidate = new URL(source.url); if (candidate.protocol === 'https:' || candidate.protocol === 'http:') url = candidate.href; } catch { /* Keep invalid source URLs inert. */ }
     const label = source.asOf ? `As of ${dateLabel(source.asOf, { long: true })}` : `Fetched ${dateLabel(source.fetchedAt || data.generatedAt, { long: true })}`;
     const status = source.status && !['ok', 'current', 'fresh', 'available'].includes(source.status) ? ` · ${source.status}` : '';
-    return `<div class="source-row"><div class="source-main"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name || 'Data source')} ↗</a>${source.detail ? `<span class="source-detail">${escapeHtml(source.detail)}</span>` : ''}</div><span>${escapeHtml(label + status)}</span></div>`;
+    return `<div class="source-row"><div class="source-main"><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.name || 'Data source')}</a>${source.detail ? `<span class="source-detail">${escapeHtml(source.detail)}</span>` : ''}</div><span>${escapeHtml(label + status)}</span></div>`;
   }).join('');
   $('ratings-body').innerHTML = [...data.teams].sort((a, b) => b.rating - a.rating || a.id.localeCompare(b.id)).map((team, index) => { const rating = validNumber(team.sourceRating) ? team.sourceRating : team.rating; return `<tr><td>${index + 1}</td><td><img src="${teamLogo(team.id)}" alt="" width="22" height="22" loading="lazy">${escapeHtml(team.name)}</td><td>${rating > 0 ? '+' : ''}${rating.toFixed(1)}</td></tr>`; }).join('');
   const model = data.model || {};
   const open = data.games.filter(g => g.status !== 'final');
-  const priced = open.filter(g => ['moneyline', 'spread', 'odds-api'].includes(g.probabilitySource)).length;
+  const priced = open.filter(g => ['moneyline', 'spread', 'odds-api', 'kalshi', 'kalshi-live'].includes(g.probabilitySource)).length;
   $('model-description').textContent = `${priced} of ${open.length} remaining games have posted market prices in this snapshot. Rating source: ${model.ratingSource || 'Inpredictable / betting markets'}. Home field: ${Number(model.homeFieldPoints || 0).toFixed(2)} points; spread-to-win scale: ${Number(model.spreadSigma || 0).toFixed(2)} points. The baseline tie probability is ${(Number(model.tieProbability || 0) * 100).toFixed(2)}%; selected ties are always honored.`;
 }
 
 function setRunning(running) {
   state.running = running;
   $('status-dot').classList.toggle('running', running);
+  $('pause-simulation').textContent = running ? 'Pause' : state.paused ? 'Resume' : 'Complete';
+  $('pause-simulation').disabled = !running && !state.paused;
+  $('more-simulations').disabled = !state.result;
 }
-function receiveProgress(message, runId, runFocus, runHasPicks, twoPhases) {
-  if (runId !== state.runId) return;
-  if (!message.result || !Array.isArray(message.result.teams)) throw new Error('The simulator returned an invalid result.');
-  if (message.stage === 'baseline') {
-    state.baseline = message.result;
-    if (message.completed === message.total) state.baselineFocus = runFocus;
-  } else {
-    state.result = message.result;
-    if (!runHasPicks) {
-      state.baseline = message.result;
-      if (message.completed === message.total) state.baselineFocus = runFocus;
-    }
+function goalLabel() {
+  return { playoff: 'playoffs', division: 'division title', bye: 'No. 1 seed', champion: 'Super Bowl title' }[state.rootingMetric];
+}
+function renderSampling() {
+  $('precision-mode').value = state.precisionMode;
+  $('precision-goal').value = state.rootingMetric;
+  const samples = state.result?.iterations || 0, plan = state.plan;
+  if (!samples) {
+    $('simulation-status').textContent = state.paused ? 'Paused · resume to calculate the current inputs' : 'Calculating a first estimate…';
+    $('sampling-detail').textContent = 'Every simulated season honors all of your locked picks.';
+    $('progress-bar').style.width = '0%'; return;
   }
-  const stageName = message.stage === 'baseline' ? 'Computing unpicked baseline' : 'Simulating your scenario';
-  $('simulation-status').textContent = `${stageName} · ${message.completed.toLocaleString()} / ${message.total.toLocaleString()} seasons`;
-  const fraction = message.completed / message.total;
-  const progress = twoPhases ? (message.stage === 'baseline' ? fraction / 2 : .5 + fraction / 2) : fraction;
-  $('progress-bar').style.width = `${progress * 100}%`;
-  renderResults();
+  const status = state.running ? `refining ${goalLabel()}` : state.paused ? 'paused; samples saved'
+    : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
+  $('simulation-status').textContent = `${samples.toLocaleString()} valid ${hasPicks() ? 'conditional ' : ''}seasons · ${status}`;
+  const row = getRow(state.result), baseline = getRow(state.baseline);
+  const interval = intervalText(row?.[state.rootingMetric], samples);
+  let detail = `${goalLabel()}: nominal 95% range ${interval}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season; no matching-results filter is used.` : 'Every season counts toward the estimate.'}`;
+  if (hasPicks() && baseline) {
+    const bounds = differenceInterval(row[state.rootingMetric], samples, baseline[state.rootingMetric], state.baseline.iterations);
+    detail += ` Baseline ${state.baseline.iterations.toLocaleString()} samples${state.baseline.iterations === samples ? ' (matched count)' : ''}; change interval ${bounds ? `${(bounds.low * 100).toFixed(2)} to ${(bounds.high * 100).toFixed(2)} pp` : 'pending'}.`;
+  }
+  $('sampling-detail').textContent = detail;
+  const target = Math.max(samples, plan?.target || ITERATIONS);
+  $('progress-bar').style.width = `${state.running ? Math.min(99, samples / target * 100) : 100}%`;
 }
-function finishSimulation(runId) {
-  if (runId !== state.runId) return;
-  setRunning(false);
-  $('progress-bar').style.width = '100%';
-  $('simulation-status').textContent = `${(state.result?.iterations || ITERATIONS).toLocaleString()} simulated seasons · ${hasPicks() ? 'your picks applied' : 'market-based baseline'}`;
+function updateExplorers() {
+  if (!state.data) return;
+  const context = { data: state.data, picks: { ...state.picks }, team: state.team,
+    metric: state.rootingMetric, precisionMode: state.precisionMode };
+  state.leverageExplorer?.update(context);
+  state.treeExplorer?.update(context);
 }
-async function runOnMainThread(payload, runId, twoPhases) {
-  // Module workers can be blocked by embedded browsers. Chunked main-thread work is slower
-  // but keeps the page usable without inventing a substitute result.
-  const { createSimulator } = await import('./engine.mjs');
-  const runPhase = async (stage, picks) => {
-    const simulator = createSimulator(payload.data, { picks, focusTeam: payload.focusTeam, seed: payload.seed });
-    for (let completed = 0; completed < payload.iterations;) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-      if (runId !== state.runId) return false;
-      const count = Math.min(200, payload.iterations - completed);
-      const result = simulator.run(count);
-      completed += count;
-      // Redraw at the same cadence as the worker, while yielding more often.
-      if (completed % 1000 === 0 || completed === payload.iterations) receiveProgress({ stage, result, completed, total: payload.iterations }, runId, payload.focusTeam, Object.keys(payload.picks).length > 0, twoPhases);
+function applyPathPicks(picks) {
+  state.picks = validPicks(picks);
+  saveSelections(); renderIdentity(); renderGames(); startSimulation();
+  $('simulator').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showToast('Outcome path applied to your main scenario.');
+}
+function setupExplorers() {
+  if (!state.leverageExplorer) state.leverageExplorer = createLeverageExplorer($('leverage-explorer'), {
+    onRequest: message => ensureWorker()?.postMessage(message),
+    onCancel: requestId => state.worker?.postMessage({ type: 'leverageCancel', requestId }),
+    onSelectTeam: selectTeam,
+  });
+  if (!state.treeExplorer) state.treeExplorer = createTreeExplorer($('tree-explorer'), { onApplyPicks: applyPathPicks });
+}
+function handleWorkerMessage(message) {
+  if (message.type.startsWith('leverage') || message.requestId) {
+    state.leverageExplorer?.receive(message);
+    const gameId = state.branchRequests.get(message.requestId);
+    if (gameId) {
+      if (message.type === 'leverageProgress' && message.result) {
+        const previous = state.refined.get(gameId);
+        if (!previous || message.result.iterationsPerBranch >= previous.iterationsPerBranch) state.refined.set(gameId, message.result);
+        renderRooting();
+      } else if (message.type === 'leverageComplete' || message.type === 'error') {
+        state.refining.delete(gameId); state.branchRequests.delete(message.requestId); renderRooting();
+        if (message.type === 'error') showToast(`Could not refine this game: ${message.message}`);
+      }
     }
-    return true;
-  };
-  if (twoPhases && !await runPhase('baseline', {})) return;
-  if (!await runPhase('scenario', payload.picks)) return;
-  finishSimulation(runId);
+    if (message.type !== 'error' || message.requestId) return;
+  }
+  if (message.type === 'ready') return;
+  if (message.runId !== state.runId) return;
+  if (message.type === 'error') { showError(`Calculation failed: ${message.message}`); return; }
+  if (!['progress', 'complete', 'paused'].includes(message.type)) return;
+  if (!message.result || !Array.isArray(message.result.teams)) { showError('The simulator returned an invalid result.'); return; }
+  state.result = message.result;
+  if (message.baseline) state.baseline = message.baseline;
+  state.plan = message.plan; state.paused = message.type === 'paused';
+  const previousGoal = state.rootingMetric;
+  if (!state.rootingManual && message.metric) state.rootingMetric = message.metric;
+  setRunning(message.type === 'progress');
+  renderResults(); renderSampling();
+  // A policy-selected goal is a genuine context change; avoid updating explorers on each batch.
+  if (state.rootingMetric !== previousGoal) updateExplorers();
+}
+function ensureWorker() {
+  if (state.worker) return state.worker;
+  try {
+    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => handleWorkerMessage(data);
+    worker.onerror = event => {
+      event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;
+      showError('Background calculations could not start. Reload the page, or open this page directly in Safari or another current browser. Your picks are saved.');
+    };
+    worker.postMessage({ type: 'init', data: state.data, seed: SEED });
+    state.worker = worker; return worker;
+  } catch (error) { showError(`Background calculation is unavailable: ${error.message || error}`); return null; }
 }
 function startSimulation() {
   if (!state.data) return;
-  state.worker?.terminate(); state.worker = null;
-  const runId = ++state.runId;
-  const runFocus = state.team, runHasPicks = hasPicks();
-  const baselineNeeded = !state.baseline || state.baseline.iterations < ITERATIONS;
-  const twoPhases = baselineNeeded && runHasPicks;
+  ++state.runId;
+  state.result = null; state.plan = null; state.paused = false;
+  state.refined.clear(); state.refining.clear(); state.branchRequests.clear();
   $('error-panel').hidden = true;
-  if (!runHasPicks && state.baseline?.iterations === ITERATIONS && state.baselineFocus === state.team) {
-    state.result = state.baseline; renderResults(); finishSimulation(runId); return;
-  }
-  state.result = null;
-  renderResults();
-  setRunning(true);
-  $('simulation-status').textContent = twoPhases ? 'Computing the unpicked baseline…' : 'Simulating your scenario…';
-  $('progress-bar').style.width = '0%';
-  const payload = { data: state.data, picks: { ...state.picks }, focusTeam: runFocus, iterations: ITERATIONS, seed: SEED, baselineNeeded };
-  let fallbackStarted = false;
-  const fallback = async () => {
-    if (fallbackStarted || runId !== state.runId) return;
-    fallbackStarted = true;
-    state.worker?.terminate(); state.worker = null;
-    $('simulation-status').textContent = 'Calculating in browser compatibility mode…';
-    try { await runOnMainThread(payload, runId, twoPhases); }
-    catch (error) { if (runId === state.runId) showError(`Calculation failed: ${error.message || error}`); }
-  };
-  try {
-    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
-    state.worker = worker;
-    worker.onmessage = ({ data: message }) => {
-      if (runId !== state.runId) return;
-      try {
-        if (message.type === 'progress') receiveProgress(message, runId, runFocus, runHasPicks, twoPhases);
-        else if (message.type === 'complete') { finishSimulation(runId); worker.terminate(); state.worker = null; }
-        else if (message.type === 'error') { worker.terminate(); state.worker = null; showError(`Calculation failed: ${message.message}`); }
-      } catch (error) { worker.terminate(); state.worker = null; showError(error.message || String(error)); }
-    };
-    worker.onerror = event => { event.preventDefault(); fallback(); };
-    worker.postMessage(payload);
-  } catch { fallback(); }
+  renderResults(); setRunning(true); renderSampling();
+  const worker = ensureWorker();
+  if (!worker) return;
+  worker.postMessage({ type: 'scenario', runId: state.runId, picks: { ...state.picks },
+    focusTeam: state.team, mode: state.precisionMode, metric: state.rootingManual ? state.rootingMetric : null });
+  updateExplorers();
 }
+function configureSampling({ more = false, resume = false } = {}) {
+  const worker = ensureWorker(); if (!worker) return;
+  state.paused = false; setRunning(true); renderSampling();
+  worker.postMessage({ type: more ? 'more' : resume ? 'resume' : 'configure', runId: state.runId,
+    mode: state.precisionMode, metric: state.rootingManual ? state.rootingMetric : null });
+  if (!more && !resume) updateExplorers();
+}
+function selectGoal(metric) {
+  if (!['playoff', 'division', 'bye', 'champion'].includes(metric)) return;
+  state.rootingMetric = metric; state.rootingManual = true;
+  renderRooting(); configureSampling();
+}
+function refineGame(gameId) {
+  const game = state.games.get(gameId);
+  if (!game || game.status === 'final' || state.picks[gameId] || state.refining.has(gameId)) return;
+  const target = (state.refined.get(gameId)?.iterationsPerBranch || 0) + 20000;
+  const requestId = `root-${state.runId}-${++state.branchSerial}`;
+  state.refining.set(gameId, target); state.branchRequests.set(requestId, gameId); renderRooting();
+  ensureWorker()?.postMessage({ type: 'leverage', requestId, games: [gameId], picks: { ...state.picks }, iterations: target });
+}
+
 function pickGame(id, pick) {
   const game = state.games.get(id);
   if (!game || game.status === 'final' || ![game.home, game.away, 'tie'].includes(pick)) return;
@@ -474,7 +563,37 @@ async function shareScenario() {
     $('share-url').focus(); $('share-url').select();
   }
 }
+function renderLiveStatus(status) {
+  state.liveStatus = status;
+  $('live-feed-status').textContent = status.message || ({ live: 'Live game updates connected', idle: 'No live games right now', refreshing: 'Checking live games…', stale: 'Some live probabilities are stale', offline: 'Live feed unavailable', paused: 'Live updates paused while the page is hidden' }[status.state] || 'Live updates');
+  $('live-feed-dot').className = `feed-dot ${status.state || 'idle'}`;
+  $('live-feed-checked').textContent = status.checkedAt ? `Last checked ${dateLabel(status.checkedAt)} · live games refresh about every 30 seconds` : 'Live games refresh about every 30 seconds; other times, every five minutes.';
+  $('refresh-live').disabled = status.state === 'refreshing';
+}
+function applyLiveUpdate(update) {
+  if (!update?.data || !state.data) return;
+  try { validateData(update.data); } catch (error) { renderLiveStatus({ state: 'offline', message: `A live update was rejected: ${error.message}` }); return; }
+  const wasPaused = state.paused;
+  state.data = update.data;
+  state.teams = new Map(state.data.teams.map(team => [team.id, team]));
+  state.games = new Map(state.data.games.map(game => [game.id, game]));
+  if (update.modelChanged) {
+    state.picks = validPicks(state.picks); calculateRecords(); saveSelections();
+    state.worker?.terminate(); state.worker = null; state.baseline = null; state.result = null; state.plan = null;
+    renderSources(); renderIdentity(); renderGames(); startSimulation();
+    if (wasPaused) { state.worker?.postMessage({ type: 'pause', runId: state.runId }); state.paused = true; setRunning(false); renderSampling(); }
+    if (update.finalizedGameIds?.length) showToast(`${update.finalizedGameIds.length} ${update.finalizedGameIds.length === 1 ? 'final score' : 'final scores'} confirmed. Standings and scenarios updated.`);
+  } else if (update.displayChanged) {
+    renderGames(); renderSources(); updateExplorers();
+  }
+}
+function setupLiveFeed() {
+  if (state.liveFeed) return;
+  state.liveFeed = createLiveFeed({ getData: () => state.data, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus });
+  state.liveFeed.start();
+}
 function installEvents() {
+  $('refresh-live').addEventListener('click', () => state.liveFeed?.refresh());
   $('team-select').addEventListener('change', event => selectTeam(event.target.value));
   $('game-board').addEventListener('click', event => { const button = event.target.closest('[data-game][data-pick]'); if (button) pickGame(button.dataset.game, button.dataset.pick); });
   $('week-tabs').addEventListener('click', event => { const button = event.target.closest('[data-week]'); if (!button) return; state.week = Number(button.dataset.week); saveSelections(); renderGames(); });
@@ -488,7 +607,15 @@ function installEvents() {
   $('standings-body').addEventListener('click', event => { const button = event.target.closest('[data-team]'); if (button) selectTeam(button.dataset.team); });
   document.querySelectorAll('[data-conference]').forEach(button => button.addEventListener('click', () => { state.conference = button.dataset.conference; renderIdentity(); renderStandings(); }));
   document.querySelectorAll('[data-sort]').forEach(button => button.addEventListener('click', () => { state.sort = button.dataset.sort; renderStandings(); }));
-  $('rooting-metric').addEventListener('change', event => { state.rootingMetric = event.target.value; state.rootingManual = true; renderRooting(); });
+  $('rooting-metric').addEventListener('change', event => selectGoal(event.target.value));
+  $('precision-goal').addEventListener('change', event => selectGoal(event.target.value));
+  $('precision-mode').addEventListener('change', event => { state.precisionMode = event.target.value === 'high' ? 'high' : 'auto'; configureSampling(); });
+  $('pause-simulation').addEventListener('click', () => {
+    if (state.running) { state.worker?.postMessage({ type: 'pause', runId: state.runId }); state.paused = true; setRunning(false); renderSampling(); }
+    else configureSampling({ resume: true });
+  });
+  $('more-simulations').addEventListener('click', () => configureSampling({ more: true }));
+  $('rooting-guide').addEventListener('click', event => { const button = event.target.closest('[data-refine-game]'); if (button) refineGame(button.dataset.refineGame); });
   $('retry-button').addEventListener('click', () => state.data ? startSimulation() : init());
   window.addEventListener('hashchange', () => {
     if (!state.data || !decodeHash()) return;
@@ -517,7 +644,9 @@ async function init() {
     renderSources(); renderIdentity(); renderGames(); renderResults();
     $('loading-panel').hidden = true;
     $('simulator').hidden = false;
+    setupExplorers();
     startSimulation();
+    setupLiveFeed();
   } catch (error) { showError(error.message || String(error), { fatal: true }); }
 }
 installEvents();
