@@ -8,7 +8,7 @@ Choose a team, pick the results of remaining games, and compare the resulting pl
 
 - **Scenarios:** lock any combination of future wins, losses or ties; see standings, seed probabilities and the results worth rooting for.
 - **Leverage:** compare each team's chances if it wins versus loses, grouped by playoffs, division and No. 1 seed. Browse a week or a team's remaining schedule, and download the chart as SVG or PNG.
-- **Paths:** see a compact win/loss overview of the team's remaining weeks immediately. Tap a branch or the large week controls to choose outcomes. Estimates fill in progressively, with the selected path first. Its compact footer shows the game-odds path likelihood, selected objective, No. 1 seed odds, and most likely final seed, including missing the playoffs.
+- **Paths:** open a full-screen, top-down tree at readable card size. Drag or pinch to explore every branch, tap a node to inspect its path, and use Picks to change individual games. Percentages inside the tree show the cumulative chance of reaching each path. Only the final cards show No. 1 seed odds and the most likely final seed, including missing the playoffs; those estimates fill in progressively. Back returns to the main page with picks intact.
 
 Percentages use whole numbers. Small finite tails show **<1%** or **>99%**, and rare paths also show an approximate **1 in N** likelihood. Rounded display values do not change the underlying calculations.
 
@@ -22,11 +22,11 @@ The first estimate uses 20,000 seasons. For a simulated objective, **Auto** cont
 
 Raw simulation counts and the effective information after futures calibration are different quantities. Conditional market estimates report calibrated uncertainty and effective sample size; directly observed prices have a quoted range, not an invented Monte Carlo confidence interval. All sampling intervals measure calculation noise under the fixed model and market assumptions, not real-world forecasting accuracy.
 
-Leverage endpoints and tree nodes also run direct conditional simulations. Each calculated branch receives a complete initial 20,000-sample conditional run even when its path is very unlikely. Refinement adds work to that accumulator. The tree draws the overview before calculating every estimate; its bounded work queue prioritizes the selected path. For phone safety, the overview draws up to eight games (511 nodes); every remaining week stays editable below it, including longer selected paths. The current six-game example displays all 127 nodes.
+Leverage endpoints and tree nodes also run direct conditional simulations. Each calculated branch receives a complete initial 20,000-sample conditional run even when its path is very unlikely. Refinement adds work to that accumulator. The tree draws immediately and prioritizes the selected path and terminal seed estimates; internal path likelihoods do not need simulations. For phone safety, the canvas draws up to eight games (511 nodes); every remaining week stays editable in Picks, including longer selected paths. The current six-game example retains all 127 nodes. The initial view keeps text readable; pan and zoom reach branches beyond the screen, and All provides an optional overview.
 
 Every tree branch starts with the same picks for **other teams' games** held fixed. A node adds only the followed team's outcomes along its own path; later own-team picks do not change an earlier node. The week controls retain those selections as highlights. Applying a path replaces the followed team's selections with that prefix and clears later own-team picks. Changing only those highlights preserves the tree's existing samples.
 
-Week controls also support nonconsecutive choices, such as picking only Week 18. The compact “Selected outcomes” footer then shows the exact main scenario, while the diagram highlights all compatible branches. Its likelihood multiplies only the chosen outcomes; unpicked weeks remain open. Tapping a node switches back to inspecting that node's explicit prefix.
+Week controls also support nonconsecutive choices, such as picking only Week 18. The compact footer then shows the number of picks and their combined likelihood, while the diagram highlights all compatible branches. Its likelihood multiplies only the chosen outcomes; unpicked weeks remain open. Tapping a node switches back to inspecting that node's explicit prefix. Details and game controls open as drawers, leaving most of the phone screen for the tree.
 
 ## Run locally
 

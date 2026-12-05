@@ -1,4 +1,4 @@
-import { probabilityInterval } from './precision.mjs?v=20261205-market-tree';
+import { probabilityInterval } from './precision.mjs?v=20261205-vertical-paths';
 
 const validProbability = value => Number.isFinite(value) && value >= 0 && value <= 1;
 const withSuffix = (value, suffix, unit) => `${value}${suffix ? unit : ''}`;
