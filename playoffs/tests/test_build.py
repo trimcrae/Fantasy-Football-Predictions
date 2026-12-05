@@ -196,6 +196,44 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(payload["games"][-1]["homeWinProbability"], self.payload["games"][-1]["homeWinProbability"])
         self.assertTrue(any("Kalshi snapshot unavailable" in warning for warning in payload["warnings"]))
 
+    def test_futures_baseline_prices_are_embedded_without_normalization(self):
+        future = {"teamId": "BUF", "metric": "champion", "probability": .165,
+            "quoteAsOf": build.iso(NOW), "ticker": "KXSB-27-BUF",
+            "eventTicker": "KXSB-27", "seriesTicker": "KXSB", "yesBid": .16,
+            "yesAsk": .17, "spread": .01, "status": "active", "priceBasis": "bid_ask_midpoint"}
+        futures = {"schemaVersion": 1, "season": 2026, "capturedAt": build.iso(NOW),
+            "quotes": [future], "warnings": []}
+        feed = {"schemaVersion": 1, "season": 2026, "capturedAt": build.iso(NOW),
+            "markets": [], "futures": futures}
+        payload = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW, kalshi_payload=feed)
+        self.assertEqual(payload["futures"]["quotes"][0]["probability"], .165)
+        self.assertEqual(payload["futures"]["quotes"][0]["quoteAsOf"], build.iso(NOW))
+        self.assertTrue(any(source.get("contracts") == 1 for source in payload["sources"]))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            build.write_snapshot(payload, path)
+            outage = copy.deepcopy(self.payload)
+            build.write_snapshot(outage, path)
+            retained = json.loads(path.read_text())
+            self.assertEqual(retained["futures"]["quotes"][0]["probability"], .165)
+            self.assertTrue(retained["futures"]["quotes"][0]["stale"])
+            self.assertEqual(retained["futures"]["capturedAt"], build.iso(NOW))
+            # A partially malformed normalized feed must not erase old anchors.
+            partial = copy.deepcopy(feed)
+            partial["futures"]["quotes"][0].update(yesBid=.18, yesAsk=.19, probability=.185)
+            partial["futures"]["quotes"].append(dict(future, teamId="LA",
+                ticker="KXSB-27-LAR", probability=.8))
+            invalid = build.build_snapshot(self.csv, ratings_html(), self.scoreboard,
+                now=NOW, kalshi_payload=partial)
+            self.assertNotIn("futures", invalid)
+            build.write_snapshot(invalid, path)
+            self.assertEqual(json.loads(path.read_text())["futures"]["quotes"][0]["probability"], .165)
+            # A valid empty publication is distinct from a failed request.
+            empty = copy.deepcopy(self.payload)
+            empty["futures"] = dict(futures, quotes=[])
+            build.write_snapshot(empty, path)
+            self.assertEqual(json.loads(path.read_text())["futures"]["quotes"], [])
+
     def test_live_scores_are_not_final(self):
         scoreboard = copy.deepcopy(self.scoreboard)
         event = next(e for e in scoreboard["events"] if e["week"]["number"] == 13)

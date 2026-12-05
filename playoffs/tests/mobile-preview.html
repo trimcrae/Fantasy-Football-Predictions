@@ -13,7 +13,7 @@
 </head>
 <body>
   <header><label>Test viewport <select id="width"><option>320</option><option>360</option><option selected>390</option><option>430</option></select> px</label><label>Page <select id="page"><option value="../">Playoff simulator</option><option value="../../picks/">Eliminator picks</option><option value="../../picks/s2026-w13.html">Weekly report</option></select></label><a href="../">Open full page</a></header>
-  <iframe title="Mobile simulator preview" src="../"></iframe>
-  <script>document.querySelector('#width').addEventListener('change',event=>{document.querySelector('iframe').style.width=event.target.value+'px'});document.querySelector('#page').addEventListener('change',event=>{document.querySelector('iframe').src=event.target.value;document.querySelector('header a').href=event.target.value});</script>
+  <iframe title="Mobile simulator preview" src="../?v=20261205-market-tree"></iframe>
+  <script>document.querySelector('#width').addEventListener('change',event=>{document.querySelector('iframe').style.width=event.target.value+'px'});document.querySelector('#page').addEventListener('change',event=>{document.querySelector('iframe').src=event.target.value+'?v=20261205-market-tree';document.querySelector('header a').href=event.target.value});</script>
 </body>
 </html>

@@ -68,6 +68,8 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python playoffs/build.py
+      - name: Fit unpriced games to quoted season outcomes
+        run: node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
       - name: Precompute weekly and team leverage charts
         run: node playoffs/build-leverage.mjs --samples 20000
       - name: Validate the refreshed snapshot with the simulation engine

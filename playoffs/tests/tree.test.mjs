@@ -40,6 +40,27 @@ test('tree skips final/locked games, keeps external assumptions, and orders the 
   assert.deepEqual(picks, { locked: 'C', outside: 'D' });
 });
 
+test('overview conditions every own path on the same external assumptions and preserves own picks as controls', () => {
+  const data = season(), picks = { locked: 'C', outside: 'D', second: 'B' };
+  const model = createTreeModel(data, { team: 'A', picks, overview: true });
+  assert.deepEqual(model.games.map(game => game.id), ['locked', 'first', 'second']);
+  assert.deepEqual(model.basePicks, { outside: 'D' });
+  assert.deepEqual(model.ownPicks, { locked: 'C', second: 'B' });
+  assert.deepEqual(model.selectionPicks, picks);
+  assert.deepEqual(model.node().picks, { outside: 'D' });
+  const win = model.children(model.node())[0];
+  assert.equal(win.picks.locked, 'A');
+  assert.equal(win.picks.outside, 'D');
+  assert.equal(win.picks.second, undefined, 'later own picks do not leak into a prefix forecast');
+  assert.deepEqual(picks, { locked: 'C', outside: 'D', second: 'B' });
+  const next = createTreeModel(data, { team: 'A', picks: win.picks, overview: true });
+  assert.equal(next.games.length, 3, 'applying a path does not remove its weeks from the overview');
+  assert.equal(next.key, model.key, 'own control picks do not invalidate external-root raw samples');
+  const all = [model.node()];
+  for (let index = 0; index < all.length; index++) all.push(...model.children(all[index]));
+  assert.equal(all.length, 15); assert.equal(all.filter(node => !node.nextGame).length, 8);
+});
+
 test('branch probabilities use full outcome mass and cumulative likelihood multiplies path only', () => {
   const data = season();
   data.games.find(game => game.id === 'first').homeWinProbability = 0.8;
@@ -316,6 +337,28 @@ test('live reconfiguration preserves an explicit tree pause until the user resum
     runner.handle({ type: 'resume', generation: 2 });
     await waitFor(() => messages.some(message => message.nodeId === 'W' && message.state === 'complete'));
     assert.equal(messages.findLast(message => message.type === 'node').result.iterations, 8);
+  } finally { runner.destroy(); }
+});
+
+test('futures updates reproject cached tree nodes without losing samples or the paused state', async () => {
+  const data = season();
+  data.futures = { schemaVersion: 1, season: 2026,
+    quotes: [{ teamId: 'A', metric: 'bye', probability: .3, quoteAsOf: '2026-12-05T18:00:00Z' }] };
+  const messages = [];
+  const runner = createTreeRunner(message => messages.push(message), { initialSamples: 8, batchSize: 4 });
+  try {
+    runner.handle({ type: 'configure', generation: 1, data, team: 'A', metric: 'bye', overview: true });
+    runner.handle({ type: 'request', generation: 1, nodes: [{ path: [] }] });
+    await waitFor(() => messages.some(message => message.type === 'node' && message.state === 'complete'));
+    const first = messages.findLast(message => message.type === 'node').result;
+    assert.equal(first.iterations, 8); assert.equal(first.probability, .3);
+    assert.equal(first.estimate.source, 'market'); assert.equal(first.interval, null);
+    runner.handle({ type: 'pause', generation: 1 });
+    runner.handle({ type: 'futures', generation: 1, futures: { ...data.futures,
+      quotes: [{ ...data.futures.quotes[0], probability: .45 }] } });
+    const updated = messages.findLast(message => message.type === 'node').result;
+    assert.equal(updated.iterations, 8); assert.equal(updated.probability, .45);
+    assert.equal(runner.state().paused, true); assert.equal(runner.state().queued, 0);
   } finally { runner.destroy(); }
 });
 

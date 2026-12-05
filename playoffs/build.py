@@ -31,7 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
-from kalshi import fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games, KalshiError, SOURCE_URL as KALSHI_URL  # noqa: E402
+from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
+                    validate_futures, KalshiError, SOURCE_URL as KALSHI_URL)  # noqa: E402
 
 UTC = dt.timezone.utc
 ET = ZoneInfo("America/New_York")
@@ -472,6 +473,15 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
             kalshi_error = str(error)
     if kalshi_error:
         warnings.append("Kalshi snapshot unavailable; the page will retry the public market feed. Other market odds and ratings supply the saved fallback.")
+    futures = None
+    if kalshi_payload is not None and "futures" in kalshi_payload:
+        try:
+            futures = validate_futures(kalshi_payload["futures"], season, now=now)
+            if len(futures["quotes"]) != len(kalshi_payload["futures"].get("quotes", [])):
+                raise KalshiError("Some futures observations failed validation; preserving the prior collection")
+        except KalshiError:
+            futures = None
+            warnings.append("Kalshi futures refresh unavailable; last known season markets will be retained with their observation times.")
     for game in games:
         quote = kalshi_quotes.get(game["id"])
         if not quote:
@@ -520,6 +530,13 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
                         "fetchedAt": metadata.get("odds", {}).get("fetchedAt", None if odds_error else iso(now)),
                         "asOf": min((v["asOf"] for v in live.values()), default=None),
                         "status": "fallback" if odds_error else "fresh", "gamesPriced": len(live)})
+    if futures is not None:
+        sources.insert(1, {"name": "Kalshi NFL season markets",
+            "url": "https://kalshi.com/nfl/playoff-bracket",
+            "fetchedAt": futures.get("source", {}).get("fetchedAt", futures["capturedAt"]),
+            "asOf": min((quote["quoteAsOf"] for quote in futures["quotes"]), default=None),
+            "status": "fresh", "contracts": len(futures["quotes"]),
+            "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities."})
     teams = []
     for team in TEAMS:
         group = next(group for group, members in DIVISIONS.items() if team in members.split())
@@ -539,6 +556,8 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
                   "remainingSourceCounts": dict(source_counts)},
         "teams": teams, "games": games, "warnings": warnings,
     }
+    if futures is not None:
+        payload["futures"] = futures
     validate_snapshot(payload)
     return payload
 
@@ -561,6 +580,24 @@ def validate_snapshot(payload: dict, previous: dict | None = None):
 
 def write_snapshot(payload: dict, destination: Path):
     previous = json.loads(destination.read_text()) if destination.exists() else None
+    if ("futures" not in payload and previous and previous.get("season") == payload["season"]
+            and previous.get("futures")):
+        try:
+            retained = validate_futures(previous["futures"], payload["season"],
+                now=dt.datetime.fromisoformat(payload["generatedAt"].replace("Z", "+00:00")),
+                max_age_seconds=float("inf"))
+            retained["stale"] = True
+            retained["quotes"] = [dict(quote, stale=True) for quote in retained["quotes"]]
+            payload["futures"] = retained
+            payload["warnings"].append("Season market refresh unavailable. Last known Kalshi futures are retained; their original observation times are unchanged.")
+            payload["sources"].append({"name": "Kalshi NFL season markets",
+                "url": "https://kalshi.com/nfl/playoff-bracket",
+                "fetchedAt": retained.get("source", {}).get("fetchedAt", retained["capturedAt"]),
+                "asOf": min((quote["quoteAsOf"] for quote in retained["quotes"]), default=None),
+                "status": "stale", "contracts": len(retained["quotes"]),
+                "detail": "Last known futures quotes; the refresh failed. The page retries the public feed."})
+        except KalshiError:
+            pass  # A corrupt/wrong-season old collection must not contaminate a refresh.
     validate_snapshot(payload, previous)
     destination.parent.mkdir(parents=True, exist_ok=True)
     name = None
@@ -579,7 +616,7 @@ def write_snapshot(payload: dict, destination: Path):
 
 
 def fetch(url: str) -> tuple[str, dict]:
-    request = urllib.request.Request(url, headers={"User-Agent": "McRaePlayoffSimulator/1.0 (+https://github.com/trimcrae/Fantasy-Football-Predictions)",
+    request = urllib.request.Request(url, headers={"User-Agent": "PlayoffLab/1.0 (+https://github.com/trimcrae/Fantasy-Football-Predictions)",
                                                    "Accept": "application/json,text/csv,text/html;q=0.9,*/*;q=0.8"})
     with urllib.request.urlopen(request, timeout=40) as response:
         data = response.read().decode("utf-8-sig")

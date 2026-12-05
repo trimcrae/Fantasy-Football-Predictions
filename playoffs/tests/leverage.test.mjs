@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSimulator } from '../engine.mjs';
-import { createLeverageJob, snapshotKey, scenarioKey, leverageKey } from '../leverage.mjs';
+import { createLeverageJob, projectLeverageResult, snapshotKey, scenarioKey, leverageKey } from '../leverage.mjs';
 
 function fixture() {
   return { season: 2026, generatedAt: '2026-12-05T12:00:00Z',
@@ -115,4 +115,26 @@ test('zero-sample and malformed requests do not manufacture estimates', () => {
   assert.equal(job.run(0).rows[0].ifWin, null);
   assert.throws(() => job.run(-1), RangeError);
   assert.throws(() => createLeverageJob(fixture(), { gameId: 'absent' }), /Unknown leverage game/);
+});
+
+test('futures-only updates reproject live and saved raw branches without new simulations', () => {
+  const data = fixture();
+  data.futures = { schemaVersion: 1, season: 2026, quotes: [{ teamId: 'A', metric: 'bye', probability: .2 }] };
+  const job = createLeverageJob(data, { gameId: 'target', seed: 7 });
+  const first = job.run(200);
+  const rawHome = first.raw.homeResult, rawAway = first.raw.awayResult;
+  const updatedData = { ...data, futures: { ...data.futures, quotes: [{ ...data.futures.quotes[0], probability: .6 }] } };
+  job.updateFutures(updatedData.futures);
+  const updated = job.run(0);
+  assert.equal(updated.iterationsPerBranch, 200);
+  assert.deepEqual(updated.raw.homeResult, rawHome); assert.deepEqual(updated.raw.awayResult, rawAway);
+  const before = first.rows.find(row => row.teamId === 'A' && row.goal === 'bye');
+  const after = updated.rows.find(row => row.teamId === 'A' && row.goal === 'bye');
+  assert.ok(after.ifWin > before.ifWin);
+  assert.equal(after.winEstimate.source, 'conditional-market');
+  const cache = { ...first, raw: { homeResult: { ...rawHome, teams: rawHome.teams.filter(team => ['A', 'B'].includes(team.id)) },
+    awayResult: { ...rawAway, teams: rawAway.teams.filter(team => ['A', 'B'].includes(team.id)) } } };
+  const reprojected = projectLeverageResult(updatedData, cache, { baseline: first.raw.baseline });
+  assert.deepEqual(reprojected.rows, updated.rows);
+  assert.equal(snapshotKey(data), snapshotKey(updatedData), 'future prices do not invalidate raw simulation caches');
 });

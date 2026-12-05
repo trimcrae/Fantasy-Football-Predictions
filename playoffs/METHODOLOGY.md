@@ -1,15 +1,19 @@
 # NFL playoff simulator: model and data notes
 
-This is an independent market-based forecast and scenario explorer. Game picks are
-conditions imposed on simulated seasons. They do not change the underlying estimate of
-team strength. The forecast does not claim to reproduce the New York Times' model, Ben
-Baldwin's fitted ratings, or Inpredictable's published playoff probabilities.
+This is an independent market-based forecast and scenario explorer. Direct game prices,
+season futures, and market-based team ratings inform the same forecast. An offline fit
+adjusts unquoted games and postseason strength; a per-team joint outcome calibration
+anchors reported season objectives to available futures. User picks condition simulated
+seasons and do not automatically change team strength. The forecast does not claim to
+reproduce the New York Times' model, Ben Baldwin's private fitting code, or Inpredictable's
+published playoff probabilities.
 
 ## Data used
 
 | Input | Source | Use |
 | --- | --- | --- |
 | Preferred prices for all quoted remaining games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
+| Season outcomes and seeding | [Kalshi public futures markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXSB&status=open&limit=1000) | Super Bowl, conference, division, playoff qualification, exact seeds and seed thresholds |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
 | Completion status and final scores | [ESPN public scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000) | Require `status.type.completed === true` before a score is locked |
 | In-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
@@ -17,8 +21,9 @@ Baldwin's fitted ratings, or Inpredictable's published playoff probabilities.
 | Optional recent sportsbook moneylines | [The Odds API](https://the-odds-api.com/) | Replace same-event probabilities when `ODDS_API_KEY` is configured |
 | Existing model calibration | [eliminator/calibration.json](../eliminator/calibration.json) | Home field, spread-to-win scale, and rest effects |
 
-The builder uses Python's standard library. The pregame model is a published JSON
-snapshot with no browser credentials. Kalshi prices are also refreshed through a public
+The builder uses Python's standard library; the offline rating fit and chart generation
+use Node. The pregame model is a published JSON snapshot with no browser credentials.
+Kalshi prices are also refreshed through a public
 data branch. ESPN's cross-origin scoreboard and summary responses provide game state and
 fallback live probabilities. These updates are additional feeds rather than a requirement
 for loading the saved baseline.
@@ -123,7 +128,9 @@ The builder uses the following priority for each game:
 3. Two-sided moneylines in the nflverse snapshot, normalized to remove the bookmaker margin.
 4. The posted nflverse home margin, converted to a win probability.
 5. Inpredictable team ratings plus venue and rest; if that feed is unavailable or stale,
-   our explicitly labelled fit to nflverse market spreads supplies the ratings instead.
+   our explicitly labelled fit to nflverse market spreads supplies the starting ratings.
+   The later futures calibration can adjust only these unquoted rating-based games and
+   postseason strengths. It never changes a direct moneyline/spread input or a final result.
 
 ### Kalshi prices, ties and publication
 
@@ -183,7 +190,9 @@ a time-bucket URL and checks the actual observation timestamp. Freshness limits 
 minutes for games in progress and 15 minutes for scheduled games. A missing or aged feed
 retains a scheduled game's last known Kalshi estimate with a stale label; a fresh publication
 confirming that its market is no longer usable can restore the saved pregame fallback.
-Live games prefer fresh ESPN probabilities when Kalshi is unavailable. Actual final scores
+Live games prefer fresh ESPN probabilities when Kalshi is unavailable. Futures observations
+have a 15-minute freshness target; retained older futures carry an explicit stale label
+and do not trigger a new offline rating fit. Actual final scores
 remain authoritative regardless of market settlement or quoted probability.
 
 The probability source and a readable description are included on every game. A total
@@ -199,8 +208,8 @@ q(a) = 100 / (100 + a), a > 0
 p_home = q(home_moneyline) / (q(home_moneyline) + q(away_moneyline))
 ```
 
-For example, home -150 / away +130 becomes approximately 57.98%, rather than taking the
-home team's unadjusted 60% as its fair win chance. This is the same multiplicative
+For example, home -150 / away +130 becomes approximately 58%, while the home team's
+unadjusted implied chance is 60%. This is the same multiplicative
 normalization already used by the repository's eliminator.
 
 nflverse's `spread_line` is positive when the home team is favored, which is the opposite
@@ -229,12 +238,14 @@ describes extracting team ratings from point spreads with linear regression, wei
 recent NFL lines by `1 / (weeks_ago + 0.4)`. Its GPF gives a team's points advantage over a
 generic opponent. We use the visible GPF column, ignoring hidden sparkline data.
 
-The current 32-team mean is subtracted for simulation and consistency with the existing
-eliminator; the page's ratings table shows the original published GPF. This cannot change
-a rating difference or any game probability. The source's
+The current 32-team mean is subtracted for the initial simulation ratings and consistency
+with the existing eliminator. This centering alone cannot change a rating difference or
+any game probability. The source's
 mean need not be exactly zero, for example after quarterback adjustments. Both values are
-preserved: `teams[].sourceRating` is the published GPF;
-`teams[].rating = sourceRating - model.ratingCenteringOffset`. The December 5, 2026
+preserved: `teams[].sourceRating` is the published GPF and, after the futures fitting pass,
+`teams[].baseRating = sourceRating - model.ratingCenteringOffset`.
+The simulation uses `teams[].rating = baseRating + fitted_offset`; an unaccepted fit has
+zero offsets. The December 5, 2026
 snapshot's offset was -1.1 points: Buffalo's published +5.8 becomes +6.9 relative to the
 current league mean. This is recentering, not an extra Buffalo adjustment.
 
@@ -257,6 +268,199 @@ The source is called `market-fit`, never Inpredictable, and the reason for fallb
 included in the warnings. This is our fallback using their broad modeling idea, not a
 reimplementation of all of their adjustments.
 
+## Season futures and joint market calibration
+
+### Contract coverage and price convention
+
+The importer validates the team's identity, season, conference/division where applicable,
+binary payout, trading window, rule wording, and book. Calendar labels differ from the
+regular-season year: an event ending in `-27` describes the **2026 season**, whose title
+game occurs in 2027. Long administrative close dates are not used to infer the season.
+
+| Series | Event/strike convention | Objective |
+| --- | --- | --- |
+| `KXSB` | `KXSB-27-BUF` | Buffalo wins the Super Bowl |
+| `KXNFLPLAYOFF` | `KXNFLPLAYOFF-27-BUF` | Buffalo qualifies for the playoffs |
+| `KXNFLAFCCHAMP`, `KXNFLNFCCHAMP` | Conference event, team strike | Wins the conference championship |
+| `KXNFLAFCEAST` and the other seven division series | Division event, team strike | Wins the division |
+| `KXNFLSEED` | `KXNFLSEED-27AFC2-BUF` | Buffalo is exactly the AFC No. 2 seed |
+| `KXNFLSEEDOU` | `KXNFLSEEDOU-27-BUF2` | Buffalo is the No. 2 seed or better |
+
+The December 5 development feed contained 352 valid futures: 32 each for championship,
+conference, division and playoffs; 192 exact seed contracts; and 32 seed thresholds.
+Exact No. 1 seed contracts were not listed in the inspected open or unfiltered exact-seed
+series. The schema supports them if listed later. Available seed/CDF markets still
+constrain the derived bye probability; an absent quote is not invented or mislabelled.
+
+Futures use binary one-dollar Yes payouts, so their prices do not receive the individual
+game's half-tie-payout conversion. The forecast uses the current YES bid/ask midpoint and
+retains both ends of the range. Kalshi's own
+[Super Bowl odds explanation](https://kalshi.com/nfl/super-bowl-odds) describes midpoint
+prices for tight books and sometimes last trades for wide books. This implementation
+consistently uses the available book: the market response's last price lacks a reliable
+trade timestamp, and stale trades must not be presented as a current quote. A wide book
+is labelled rather than silently replaced by its last trade.
+
+Near-boundary one-sided books can still supply useful bounds. A 99-cent bid with no ask
+below the one-dollar payout gives a range from 99 cents to one dollar; a zero bid with a
+one-cent ask gives a range from zero to one cent. Their midpoint is explicitly labelled
+`one_sided_boundary_midpoint`. A completely empty zero/one-dollar book is rejected, as
+are crossed prices or missing non-boundary quotes. The raw last price is retained only
+as reference data. Each normalized quote carries its own page observation time minus
+that page's HTTP cache age; non-trading metadata never refreshes it.
+
+**Direct baseline prices are not normalized across teams.** For example, the inspected
+Buffalo championship book was 16/17 cents, giving a midpoint that displays as 17%.
+At that observation the 32 championship midpoints summed to 105%. Renormalizing them
+would change the price a user sees for Buffalo. The quote remains the quote; consistency
+for conditional forecasts is handled separately below. A direct baseline quote has no
+Monte Carlo sampling interval. Its book range, source, age and stale status are relevant
+uncertainties, and they are not simulated successes and failures.
+
+### Fitting team strength and unpriced games
+
+[`calibrate.mjs`](calibrate.mjs) runs after `build.py` and before chart precomputation.
+It fits centered team-rating offsets to the futures using **raw** season simulations.
+The raw simulator does not apply the outcome-prior adjustment described in the next
+section, so the fitter cannot mistakenly optimize an already overwritten probability.
+
+All confirmed final game objects and direct game quotes remain fixed. The fitter adjusts
+only unquoted games labelled `rating` (or a previous `market-calibrated-rating` result)
+and the team ratings used for hypothetical postseason matchups. Defensive checks also
+lock retained moneyline/spread fields and direct pregame/live quotes. In the development
+snapshot this meant 180 fixed finals, 28 fixed quoted games, and 64 inferred games.
+
+Original inputs are preserved in `baseRating`, `baseMargin`, `baseHomeWinProbability`
+and source metadata. Each run starts from those originals, not the previous fitted
+values. For an unquoted game:
+
+```text
+new_home_margin = base_home_margin + offset_home - offset_away
+new_home_win_probability = normal_cdf(new_home_margin / spread_sigma)
+```
+
+The base margin already includes venue and rest. Tie probability stays unchanged, and
+the probability remains conditional on no tie. Original published GPF is retained
+separately in `sourceRating`. Accepted inferred games identify their source as
+`market-calibrated-rating`.
+
+The inverse problem is underdetermined: several strength vectors can imply similar
+season outcomes, and prices can conflict or describe expectations absent from a fixed
+rating model. Offsets therefore sum to zero, are bounded within five points, and receive
+a ridge penalty toward zero. The loss is:
+
+```text
+quote_loss = book_weight * distance(model_probability, [yes_bid, yes_ask])^2
+book_weight = 1 / (1 + (bid_ask_spread / 0.04)^2)
+market_loss = mean_family(mean_team(mean_quote(quote_loss)))
+total_loss = market_loss + 0.00015 * mean_team(offset^2)
+```
+
+The quote distance is zero inside the bid/ask range. Wide books have less influence,
+without an arbitrary exclusion threshold. Exact seed, cumulative seed and bye constraints
+share one seeding family, so many overlapping seed contracts cannot overwhelm a team's
+single playoff or title market. Missing families contribute no fabricated targets.
+
+Optimization uses **simultaneous perturbation stochastic approximation (SPSA)**, following
+[Spall's primary implementation paper](https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF)
+and the [Johns Hopkins APL overview](https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_An_Overview.PDF).
+Each update needs two raw model evaluations, independent of the number of teams.
+Both perturbations use the same seeded random draws; training evaluations reuse that
+reference draw set. The ridge gradient is calculated directly. Centering and bounds are
+reapplied after every update, and a late-iteration average is considered alongside the
+best evaluated candidate.
+
+| Default setting | Value |
+| --- | --- |
+| SPSA updates | 60 |
+| Seasons per training evaluation | 4,000 |
+| Independent check, per candidate | 30,000 |
+| Maximum absolute offset | 5 points |
+| Maximum coordinate step | 0.4 points |
+| Initial perturbation / gain | 0.7 points / 500 |
+| Gain / perturbation decay exponents | 0.602 / 0.101 |
+| Ridge coefficient on mean squared offsets | 0.00015 |
+| Required regularized loss reduction | More than 3% and more than 0.00001, in both checks |
+
+The independent check compares the original and candidate models with a second seed,
+again using aligned draws for that pair. It checks that an apparent improvement survives
+**Monte Carlo noise**, not that the forecast has been validated on future or historical
+games. A failed materiality check, unavailable fresh futures, or explicitly stale retained
+collection leaves the original ratings in place. A malformed input or file error cannot
+partially replace the snapshot. `model.futuresCalibration` records settings, seeds,
+per-family and total losses, offsets, quote counts, locked/inferred games, evaluation work,
+and acceptance/fallback warnings. Repeated model evaluations reuse random draws; their
+total work count is not the number of independent observations behind a forecast interval.
+
+The bounded fit improves a shared model; it does not promise an exact match to every
+market. Some individual families can worsen while the regularized combined loss improves.
+The next stage handles direct outcome prices and conditional distributions explicitly.
+
+### A coherent per-team seed/title prior
+
+For each team, the raw simulator counts a small joint outcome space: missing the playoffs,
+or seeds 1–7 crossed with three postseason stages (no conference title, conference title
+without a Super Bowl win, Super Bowl champion). There are **22 valid cells stored in
+24 slots**. The two slots for a non-playoff team winning a conference or Super Bowl are
+structurally impossible and remain zero.
+
+A half-count is added to each valid cell before fitting. This regularization prevents
+zero finite-sample counts from erasing outcomes that the sample simply did not observe;
+it is not a claim that every outcome is possible under every forced scenario. Let `b_j`
+be this smoothed unpicked model distribution. The calibrated prior `q_j` minimizes
+`KL(q || b)` subject to the available market event probabilities.
+
+The solver first attempts all quoted midpoints exactly. If they conflict, it attempts
+constraints within the bid/ask ranges. A range fit is labelled and records its deviations
+from the midpoints; direct baseline quote readouts remain unchanged. If the ranges are
+also infeasible or the solver cannot find a stable coherent fit, the affected team's
+conditional estimates explicitly use the raw simulation model with a warning. The page
+does not silently clip mutually inconsistent objectives into plausible-looking numbers.
+
+Within the fitted distribution, seeds sum to playoff probability, division probability
+is the sum of seeds 1–4, the bye is seed 1, and a Super Bowl winner is also a conference
+champion and playoff qualifier. The seed-distribution view and modal seed use this
+coherent distribution. Separately displayed raw market prices may not satisfy all these
+identities. **Calibration is per team, not a full joint distribution for all 32 teams**:
+it does not guarantee that independently calibrated teams total exactly 14 playoff berths,
+eight divisions, two byes/conference titles, or one championship. The underlying raw NFL
+simulation does enforce those league totals.
+
+For a forced scenario, let `s_j` be its smoothed raw conditional distribution. The
+scenario's model likelihood ratios transport the market prior:
+
+```text
+conditional_j = (q_j * s_j / b_j) / sum_k(q_k * s_k / b_k)
+```
+
+Thus the market supplies the starting outcome distribution, while the simulated schedule,
+standings and postseason supply how the user's picks change it. Every scenario is still
+simulated directly with its selected outcomes fixed; no rare-path rejection sampling is
+introduced. This is a stated conditional modeling assumption, not a uniquely identified
+conditional probability obtainable from marginal market prices alone.
+
+### Uncertainty after market calibration
+
+Raw counts are retained, but calibrated probabilities are not binomial estimates with
+success count `probability * N`. The implementation uses a smoothed multinomial/Dirichlet
+delta approximation, differentiating both the scenario frequencies and the fitted
+baseline prior. A constraint projection accounts for marginals fixed by the market fit.
+Because paired baseline/scenario covariance is not stored, component standard deviations
+are added as a conservative Cauchy bound before constructing a bounded logit interval.
+
+Effective sample information is reported separately from the raw count. It is limited by
+the weighted-sample effective size, variance-equivalent information and raw `N`; strong
+calibration weights can reduce it even though every forced branch retains its full raw
+sample. An unsupported conditional sample receives a full-range uncertainty warning.
+Difference intervals use the supplied calibrated uncertainties, with conservative
+marginal bounds, rather than pretending that two weighted estimates are independent
+binomial samples.
+
+These are approximate Monte Carlo intervals conditional on fixed prices, constraints and
+model assumptions. They exclude book uncertainty, future changes in strength and model
+misspecification, and are not anytime-valid confidence sequences. More samples reduce
+calculation noise; they cannot turn a quoted price into a more precise market observation.
+
 ## What we took from Ben Baldwin's work
 
 Ben Baldwin's [Twitter/X account](https://x.com/benbbaldwin) and current
@@ -275,12 +479,12 @@ ratings and home advantage. These primary resources substantiate the approach be
 screenshot or reposted social chart. We did not inspect or reproduce his private fitting
 code, and do not claim that GPF/game-moneyline projections are his Kalshi-calibrated model.
 
-Our implementation starts from the sources already available in this repository:
-direct prices for quoted games and Inpredictable for the remainder. Fitting all team
-strengths jointly to playoff/division/title futures would be a separate model extension.
-Futures are coupled by the schedule and seeding rules; substituting a sportsbook's
-individual playoff percentages for a coherent game simulation would not supply valid
-conditional scenario probabilities.
+Our implementation starts from direct prices for quoted games and Inpredictable for the
+remainder, then fits bounded strength offsets to the available futures and constructs
+the per-team joint market prior described above. Futures are coupled by the schedule and
+seeding rules; their marginal prices alone do not identify conditional scenario odds.
+The raw season engine supplies those scenario likelihood ratios. This is our documented
+fit and approximation, not a reproduction of Baldwin's private implementation.
 
 The [nflseedR market-ratings example](https://nflseedr.com/articles/nflsim2.html) is another
 primary reference for the general workflow: provide market-informed strengths, retain
@@ -300,7 +504,7 @@ rating for subsequent games.
 Two-way football moneylines usually treat a tie as a push. Accordingly,
 `homeWinProbability` is conditional on the game not ending tied. A separate constant
 regular-season tie probability is estimated from completed 2017–2025 games in the
-downloaded historical schedule (8 ties / 2,383 games in the initial snapshot, about 0.336%).
+downloaded historical schedule (8 ties / 2,383 games in the initial snapshot, less than 1%).
 The sample starts with the shorter-overtime era and excludes the season being projected:
 
 ```text
@@ -323,19 +527,23 @@ deep tie, so the site does not call sampled 0% or 100% an official elimination o
 
 The playoff bracket is simulated from each season's seeds, with the top seed's bye,
 re-seeding, home-field advantage before the Super Bowl, and a neutral Super Bowl. Future
-postseason matchups use the same snapshot team strengths; no nonexistent postseason
-moneyline is labelled a market quote.
+postseason matchups use the snapshot team strengths, including accepted futures-fitted
+offsets; no nonexistent postseason moneyline is labelled a direct market quote.
 
 Simulation draws are seeded and aligned across scenario changes. That makes comparisons
 stable and reproducible for the same data and settings. Regular-season games are sampled
 independently at their snapshot probabilities. This assumption makes directly fixing
 selected results and simulating every other game a valid conditional calculation within
 this model. A path of unlikely upsets still receives the entire requested sample count.
-No simulated seasons are discarded just because they failed to match that path.
+No simulated seasons are discarded just because they failed to match that path. Those
+raw samples are then transported through the per-team market prior where a usable fit
+exists; that additional step is the conditional approximation described above.
 
 ### Adaptive precision and continued sampling
 
-The main scenario starts with 20,000 simulated seasons. The worker yields between batches
+The main scenario starts with 20,000 simulated seasons. If the unpicked selected objective
+has a direct market quote, automatic sampling stops at that initial count: the displayed
+price has no Monte Carlo confidence interval to refine. The worker yields between batches
 and keeps the accumulator, so pausing and resuming does not repeat completed work. Auto
 selects a relevant objective from the followed team's current scenario; users can select
 playoffs, division, No. 1 seed, or championship themselves. Automatic sampling targets
@@ -344,21 +552,26 @@ same precision.
 
 | Mode | Nominal 95% interval radius target | Automatic maximum | Rare-outcome target |
 | --- | --- | --- | --- |
-| Auto | 0.2 percentage points | 500,000 seasons | 100 observations of the less common outcome |
-| High | 0.1 percentage points | 1,000,000 seasons | 400 observations of the less common outcome |
+| Auto | 1/5 percentage point | 500,000 seasons | 100 observations of the less common outcome |
+| High | 1/10 percentage point | 1,000,000 seasons | 400 observations of the less common outcome |
 
-Intervals use the Wilson score method. Their maximum distance from the estimate,
+Uncalibrated model intervals use the Wilson score method. Their maximum distance from the estimate,
 including asymmetry near zero or one, is compared with the radius target. A probability
 below 1% or above 99% also seeks the rare-outcome count. When there are zero minority
-observations, Auto instead seeks a bound within 0.01 percentage points of the boundary;
-High seeks 0.002 percentage points. Those finite stopping rules avoid trying forever to
+observations, Auto instead seeks a bound within 1/100 of a percentage point of the boundary;
+High seeks 1/500. Those finite stopping rules avoid trying forever to
 prove that an event is impossible. The automatic maximum can be reached before every
 target is met, which the interface reports. Run more increases the requested cumulative
 sample count and can go beyond the automatic maximum.
 
-Zero and all-success estimates are displayed using the interval's probability bound,
-with enough digits to keep rare outcomes visible. A reported bound is still a statistical
-estimate, not an exact elimination or clinching proof. The baseline is retained across
+Market-calibrated estimates use their supplied delta-method interval and effective
+information, not the raw Wilson or minority-count rule. Automatic refinement compares
+that interval with the selected mode's target and respects the same maximum count.
+
+Displayed percentages and interval endpoints are whole numbers. Small finite tails use
+`<1%` / `>99%`; rare path likelihoods additionally use an approximate `1 in N` expression.
+Full numeric precision is retained internally. These display choices are not exact
+elimination or clinching proofs. The baseline is retained across
 scenario changes, and baseline snapshots at matching sample counts support comparisons.
 Difference intervals use each side's actual count and conservative joint marginal bounds,
 without assuming that the aligned simulations are independent of each other.
@@ -382,14 +595,19 @@ Every endpoint is computed by forcing its result and running a separate full con
 sample. Both branches use aligned random draws for the other games. The win/loss chart
 does not treat a tie as a loss; ties remain part of the simulation of other unselected
 games. In each forecast refresh, all remaining games receive 20,000 samples per winner
-branch. The saved charts include each participating team's playoff, division, No. 1 seed
-and championship estimates, interval bounds and sample counts.
+branch. The saved raw counts support each participating team's playoff, division, No. 1
+seed and championship estimates, with intervals and sample information calculated using
+the current market prior when the chart is displayed.
 
-The compact cache is keyed to the simulation inputs, effective selected outcomes,
+Version 2 of the compact cache stores raw joint counts for the branch outcomes and a
+raw unpicked reference. It is keyed to the simulation inputs, effective selected outcomes,
 random seed and model version. Team ratings and division assignments, ordered game
 probabilities and final scores, venue and model parameters all affect the key. Display
-metadata such as a fresh retrieval timestamp or the running game clock does not. The
-browser uses it only for the matching unmodified forecast. Changing any selected results
+metadata such as a fresh retrieval timestamp or the running game clock does not. A
+futures-only quote update reprojects those existing counts through the new market prior;
+it does not require rerunning the raw seasons. Accepted rating changes from a new offline
+fit do change the raw simulation key. The browser uses the saved cache only for the
+matching unmodified scenario. Changing any selected results
 or material live probabilities requests fresh conditional branches for the
 displayed games. Refinement continues those accumulators. Weekly and team views can be
 exported as SVG or PNG.
@@ -401,43 +619,78 @@ it does not keep filtering an inadequate cohort.
 
 ### Branching team paths
 
-The tree follows the selected team's unfinished, unlocked games in schedule order. It
-starts from the main scenario's selected results, which remain fixed. The root's path
-probability is 100% **conditional on those starting assumptions**. Each new branch uses
-the game's unconditional win/loss/tie probability above, including its tie mass. With
-fixed independent game probabilities, a node's cumulative path probability is the product
-of its branch probabilities. It describes how likely that sequence is under the model;
-the playoff or seed probabilities inside the node describe what follows if it happens.
+The phone interface shows a compact win/loss overview for the followed team's remaining
+weeks immediately, without making the user open one large card at a time. Estimates
+arrive progressively, prioritizing the selected path and the root. Week/opponent W/L
+controls have at least 44-pixel tap targets. Selecting an outcome updates the main picks
+while keeping the remaining weeks in view. All overview nodes share one starting
+scenario: only main picks for **other teams' games** are fixed at the root. Each node adds
+the followed team's explicit prefix of results. Its previously selected later outcomes
+do not leak into the root or earlier branches. Confirmed final results remain immutable.
 
-Every node gets its own complete conditional sample, even for a path with a tiny
-probability. The bottom of each node reports the No. 1 seed probability and the most
-likely overall seed outcome across seeds 1–7 and missing the playoffs. This is the mode
-of the seed distribution, not an average seed. A path can be applied back to the main
-scenario for a full league comparison.
+The followed team's main selections are retained separately for control states and
+highlights. Applying a path replaces those selections with that prefix, clearing later
+own-team picks. Changing only the followed team's selection highlights leaves the raw
+tree key and accumulated branch samples unchanged; other-game picks and material game
+inputs still change the conditional calculation.
 
-The phone interface opens one part of the tree at a time, retaining visible ancestors
-and computing new children on demand. This avoids materializing every possible sequence
-of an early season's 17 remaining games. A bounded cache retains recent node accumulators;
-if a node is evicted and later reopened, its sample count accurately starts again. If tie
-branches are hidden, the interface identifies their omitted probability rather than
-renormalizing wins and losses to sum to 100%.
+The selected node has one compact footer with the selected objective, No. 1 seed odds,
+most likely overall seed outcome, sample information, and game-odds path likelihood.
+The modal seed compares seeds 1–7 and missing the playoffs using the coherent fitted
+seed distribution where available, otherwise the model distribution. It is not an
+expected/average seed. Team colors carry through the controls and chart.
 
-For `N` independent simulated seasons, a displayed probability `p` has Monte Carlo
-standard error approximately `sqrt(p * (1 - p) / N)`. At 20,000 seasons, the worst-case
-standard error is about 0.35 percentage points (roughly ±0.69 percentage points for a
-95% sampling interval). This quantifies simulation noise only; uncertainty in ratings,
-data, injuries, and model assumptions can be larger.
+Week controls can select nonconsecutive outcomes. In that mode, the footer uses the
+main simulator's projected row and actual sample count for exactly those picks, while
+the overview highlights every compatible branch. The selection likelihood multiplies
+only chosen own-team outcomes; unpicked weeks remain open. Tapping an SVG node switches
+the footer back to the node's explicit prefix forecast. No intervening outcomes are
+silently filled in.
+
+Each explicit W/L branch uses the game's unconditional win/loss mass, including the
+separate tie mass. Its cumulative **game-odds path likelihood** is the product of those
+branch probabilities, starting from 100% at the empty path conditional on the other-game
+picks. This is a calculation under the fixed independent game-input model. It is distinct from the futures-calibrated
+probability of the playoff objective if that path occurs, and it is not a claim that
+all marginal futures prices identify a global probability for that sequence. The same
+other-game assumptions apply to both opposing branches and every deeper prefix.
+
+The binary overview omits ties. Its win/loss branch probabilities therefore need not add
+to 100%; they are not renormalized to conceal the omitted mass. Ties remain available in
+the main game controls and are still sampled for unforced games.
+
+Each calculated node gets its own full initial 20,000-sample conditional run, even for a
+very unlikely path. Rendering is capped at eight games (511 nodes), with an explicit
+notice for longer schedules; controls still include every remaining week and a longer
+selected path remains inspectable. The six-game development example draws all 127 nodes.
+The work queue and accumulator cache are bounded; drawing the overview does not launch
+a simulation for every one of an early season's exponentially many sequences. A selected
+path can be prioritized and refined. If a cached accumulator
+is evicted and later reopened, its count accurately starts again. Live price updates
+preserve the explored path when compatible; confirmed finals are reconciled explicitly.
+
+For an unweighted model estimate from `N` independent simulated seasons, standard error
+is approximately `sqrt(p * (1 - p) / N)`. The worst-case standard error at 20,000 seasons
+is roughly one-third of a percentage point. Market-calibrated estimates use the separate
+delta-method uncertainty described above, not this binomial formula applied to a
+reweighted probability. Model, data and market uncertainty can be larger than either.
 
 ## Reproduce and validate
 
 ```bash
 python playoffs/build.py
+node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
 node playoffs/build-leverage.mjs --samples 20000
 python -m unittest discover -s playoffs/tests -p 'test_*.py' -v
 node --test playoffs/tests/*.test.mjs
 ```
 
-`--season` and `--output` allow explicit season/output selection. `ODDS_API_KEY` is optional
+The builder's `--season` and `--output` allow explicit season/output selection. The fitter
+accepts `--snapshot` and optional `--output`, `--steps`, `--samples`,
+`--validation-samples`, `--seed`, `--validation-seed`, and `--max-offset`. The workflow
+orders the fit before chart generation so the cache reflects the published ratings and
+unquoted-game probabilities. The standalone `python playoffs/kalshi.py --season 2026`
+exports both game and futures books. `ODDS_API_KEY` is optional
 and must remain a GitHub Actions secret or local environment variable. Request errors are
 redacted to avoid logging query strings containing that key. Default operation requires
 no paid data subscription or browser account.

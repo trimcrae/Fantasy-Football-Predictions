@@ -484,14 +484,16 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
   const counts = {
     playoff: new Uint32Array(n), division: new Uint32Array(n), bye: new Uint32Array(n),
     conference: new Uint32Array(n), champion: new Uint32Array(n),
-    seeds: new Uint32Array(n * 7), wins: new Float64Array(n),
+    seeds: new Uint32Array(n * 7), joint: new Uint32Array(n * 24), wins: new Float64Array(n),
   };
   const impactGames = trackImpacts ? prepared.future.filter(game => !forced.has(game.index)) : [];
   const impacts = impactGames.map(game => ({
     gameId: game.id, samples: [0, 0, 0], successes: [0, 0, 0],
     divisionSuccesses: [0, 0, 0], byeSuccesses: [0, 0, 0], championSuccesses: [0, 0, 0],
+    joint: new Uint32Array(3 * 24),
   }));
   const futureResults = new Int8Array(prepared.games.length);
+  const seasonSeeds = new Uint8Array(n), postseasonStages = new Uint8Array(n);
   const current = records(prepared, prepared.base);
   let iterations = 0;
   let deepTiebreakCount = 0;
@@ -507,6 +509,10 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
         bye: counts.bye[id] / denominator, conference: counts.conference[id] / denominator,
         champion: counts.champion[id] / denominator,
         seeds: Array.from(counts.seeds.subarray(id * 7, id * 7 + 7), count => count / denominator),
+        // Index = seed * 3 + stage; seed0 means miss, stage0/1/2 means
+        // no conference title / conference title only / Super Bowl champion.
+        // Slots1 and2 are structurally impossible and always remain zero.
+        jointCounts: Array.from(counts.joint.subarray(id * 24, id * 24 + 24)),
       })),
       impacts: impacts.map(impact => ({
         gameId: impact.gameId,
@@ -523,6 +529,9 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
         awayChampion: impact.samples[1] ? impact.championSuccesses[1] / impact.samples[1] : null,
         tieChampion: impact.samples[2] ? impact.championSuccesses[2] / impact.samples[2] : null,
         homeSamples: impact.samples[0], awaySamples: impact.samples[1], tieSamples: impact.samples[2],
+        homeJointCounts: Array.from(impact.joint.subarray(0, 24)),
+        awayJointCounts: Array.from(impact.joint.subarray(24, 48)),
+        tieJointCounts: Array.from(impact.joint.subarray(48, 72)),
       })),
       deepTiebreakRate: deepTiebreakCount / denominator,
       deepTiebreakCount,
@@ -544,6 +553,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
           applyResult(prepared, state, game, outcome);
         }
         const ranking = rank(prepared, state, numericSeed, iterations);
+        seasonSeeds.fill(0); postseasonStages.fill(0);
         if (ranking.context.deepTiebreak) deepTiebreakCount++;
         for (let id = 0; id < n; id++) counts.wins[id] += state.wins[id];
         let focusMadePlayoffs = false;
@@ -555,7 +565,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
         for (const seeds of ranking.conferences.values()) {
           seeds.forEach((id, index) => {
             counts.playoff[id]++;
-            if (index < 7) counts.seeds[id * 7 + index]++;
+            if (index < 7) { counts.seeds[id * 7 + index]++; seasonSeeds[id] = index + 1; }
             if (ranking.context.divisionRanks[id] === 1) counts.division[id]++;
             if (index === 0) counts.bye[id]++;
             if (id === focus) {
@@ -566,6 +576,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
           const winner = conferencePlayoffs(prepared, seeds, numericSeed, iterations, conferenceIndex++);
           if (winner !== undefined) {
             counts.conference[winner]++;
+            postseasonStages[winner] = 1;
             conferenceWinners.push(winner);
           }
         }
@@ -574,8 +585,10 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
           const winner = randomAt(numericSeed ^ 0x3c6ef372, iterations, 11000)
             < prepared.neutral[home * n + away] ? home : away;
           counts.champion[winner]++;
+          postseasonStages[winner] = 2;
           focusWonChampionship = winner === focus;
         }
+        for (let id = 0; id < n; id++) counts.joint[id * 24 + seasonSeeds[id] * 3 + postseasonStages[id]]++;
         impactGames.forEach((game, index) => {
           const outcome = futureResults[game.index];
           const bucket = outcome === 1 ? 0 : outcome === -1 ? 1 : 2;
@@ -584,6 +597,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
           if (focusWonDivision) impacts[index].divisionSuccesses[bucket]++;
           if (focusWonBye) impacts[index].byeSuccesses[bucket]++;
           if (focusWonChampionship) impacts[index].championSuccesses[bucket]++;
+          if (focus !== undefined) impacts[index].joint[bucket * 24 + seasonSeeds[focus] * 3 + postseasonStages[focus]]++;
         });
       }
       return result();

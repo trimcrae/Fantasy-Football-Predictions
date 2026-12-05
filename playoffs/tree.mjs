@@ -1,6 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs';
-import { scenarioKey } from './leverage.mjs';
-import { probabilityInterval, samplingPlan, samplingPolicy } from './precision.mjs';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261205-market-tree';
+import { scenarioKey } from './leverage.mjs?v=20261205-market-tree';
+import { samplingPolicy } from './precision.mjs?v=20261205-market-tree';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261205-market-tree';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
@@ -48,18 +49,25 @@ export function outcomeProbability(data, game, winner) {
 }
 
 /**
- * A path is a prefix of the selected team's unpicked, unfinished games. Children
- * are constructed only on request: no recursive materialization of 2^17 paths.
+ * A path is a prefix of the selected team's unfinished games. The ordinary
+ * view skips locked games; overview uses one external-picks-only root and keeps
+ * own picks as controls. Children are created on request, with no eager2^17 tree.
  */
-export function createTreeModel(data, { picks = {}, team = 'BUF', seed = 20261205 } = {}) {
+export function createTreeModel(data, { picks = {}, team = 'BUF', seed = 20261205, overview = false } = {}) {
   if (!Array.isArray(data?.teams) || !Array.isArray(data.games)) throw new Error('A tree needs a season snapshot.');
   if (!data.teams.some(candidate => candidate.id === team)) throw new Error(`Unknown tree team ${team}.`);
-  const basePicks = normalizeTreePicks(data, picks);
+  const selectionPicks = normalizeTreePicks(data, picks);
   const allGames = new Map(data.games.map(game => [game.id, game]));
+  const ownPicks = Object.fromEntries(Object.entries(selectionPicks)
+    .filter(([id]) => [allGames.get(id).home, allGames.get(id).away].includes(team)));
+  // The overview compares every own-team path from ONE shared root. Own main
+  // picks are control/selection state, not contradictory root assumptions.
+  const basePicks = overview ? Object.fromEntries(Object.entries(selectionPicks)
+    .filter(([id]) => !Object.hasOwn(ownPicks, id))) : selectionPicks;
   const games = data.games.filter(game => game.status !== 'final'
-    && [game.home, game.away].includes(team) && !Object.hasOwn(basePicks, game.id))
+    && [game.home, game.away].includes(team) && (overview || !Object.hasOwn(basePicks, game.id)))
     .sort((a, b) => (a.week - b.week) || String(a.kickoff || '').localeCompare(String(b.kickoff || '')) || a.id.localeCompare(b.id));
-  const key = `tree-v1:${scenarioKey(data, basePicks, seed)}:${team}`;
+  const key = `tree-v2:${scenarioKey(data, basePicks, seed)}:${team}:${overview ? 'all' : 'open'}`;
 
   function node(path = []) {
     if (!Array.isArray(path) || path.length > games.length) throw new Error('Tree path exceeds the remaining schedule.');
@@ -73,7 +81,7 @@ export function createTreeModel(data, { picks = {}, team = 'BUF', seed = 2026120
       const game = allGames.get(step?.gameId);
       if (!game) throw new Error('Tree path contains an unknown game.');
       if (game.status === 'final') throw new Error(`Final game ${game.id} cannot be branched.`);
-      if (Object.hasOwn(basePicks, game.id)) throw new Error(`Game ${game.id} is already locked by the main scenario.`);
+      if (!overview && Object.hasOwn(basePicks, game.id)) throw new Error(`Game ${game.id} is already locked by the main scenario.`);
       if (game.id !== games[index]?.id) throw new Error('A tree path must follow the remaining games in order.');
       if (![game.home, game.away, 'tie'].includes(step.winner)) throw new Error(`Invalid winner for ${game.id}.`);
       const outcome = step.winner === 'tie' ? 'tie' : step.winner === team ? 'win' : 'loss';
@@ -98,8 +106,8 @@ export function createTreeModel(data, { picks = {}, team = 'BUF', seed = 2026120
     return winners.map(winner => node([...verified.path, { gameId: game.id, winner }]));
   }
 
-  return { key, data, team, seed, basePicks, games, node, children,
-    lockedTeamGames: data.games.filter(game => [game.home, game.away].includes(team) && Object.hasOwn(basePicks, game.id)) };
+  return { key, data, team, seed, overview, basePicks, selectionPicks, ownPicks, games, node, children,
+    lockedTeamGames: data.games.filter(game => [game.home, game.away].includes(team) && Object.hasOwn(selectionPicks, game.id)) };
 }
 
 /** Keep an explored path through odds refreshes, reconciling actual final results. */
@@ -171,20 +179,40 @@ export function createTreeSampler(model, path = []) {
     picks: node.picks, focusTeam: model.team, seed: model.seed, trackImpacts: false,
   });
   let result = simulator.run(0);
+  const reference = createAnchorReference(model.data, { seed: model.seed });
+  let projected = null, lastRaw = null, lastFutures = null, lastBaselineCount = -1;
+  function displayedRow() {
+    const raw = result.teams.find(candidate => candidate.id === model.team);
+    const baseline = model.data.futures?.quotes?.length && result.iterations
+      ? reference.runTo(Math.max(TREE_INITIAL_SAMPLES, result.iterations)) : reference.result();
+    if (lastRaw !== result || lastFutures !== model.data.futures || lastBaselineCount !== baseline.iterations) {
+      projected = projectResult(model.data, { ...result, teams: [raw], impacts: [] },
+        { baseline, picks: node.picks, focusTeam: model.team }).teams[0];
+      lastRaw = result; lastFutures = model.data.futures; lastBaselineCount = baseline.iterations;
+    }
+    return projected;
+  }
   function summary(metric = 'playoff') {
     if (!TREE_GOALS.includes(metric)) throw new Error(`Unknown tree goal ${metric}.`);
-    const row = result.teams.find(candidate => candidate.id === model.team);
+    const row = displayedRow();
     const iterations = result.iterations;
+    const estimate = estimateFor(row, metric, iterations);
+    const seeds = row.coherentSeeds || row.seeds;
     return { nodeId: node.id, nodeKey: node.key, iterations,
-      probability: iterations ? row[metric] : null,
-      interval: iterations ? probabilityInterval(row[metric], iterations) : null,
+      probability: estimate.probability, estimate, estimates: row.estimates
+        || Object.fromEntries(TREE_GOALS.map(goal => [goal, estimateFor(row, goal, iterations)])),
+      interval: estimate.interval, effectiveSamples: estimate.effectiveSamples,
       metric, metrics: { playoff: row.playoff, division: row.division, bye: row.bye, champion: row.champion },
-      seedSummary: iterations ? summarizeSeeds(row.seeds) : null,
+      seedSummary: iterations ? { ...summarizeSeeds(seeds), source: row.coherentEstimates?.seed1?.source || 'model',
+        estimates: row.coherentEstimates || null, warnings: row.calibration?.warnings || [] } : null,
+      calibration: row.calibration || null,
       expectedWins: row.expectedWins, deepTiebreakRate: result.deepTiebreakRate,
       branchProbability: node.branchProbability, cumulativeProbability: node.cumulativeProbability };
   }
   return { key: node.key, node, run(count, metric) { result = simulator.run(count); return summary(metric); },
-    summary, result: () => result, get iterations() { return result.iterations; } };
+    summary, result: () => result, baseline: () => reference.result(),
+    updateFutures(futures) { model.data = { ...model.data, futures }; },
+    get iterations() { return result.iterations; } };
 }
 
 /** Bounded LRU; evicted nodes restart honestly rather than pretending to retain N. */
@@ -204,7 +232,7 @@ export function createTreeCache(limit = 48) {
       while (entries.size > limit) entries.delete(entries.keys().next().value);
       return item;
     },
-    clear() { entries.clear(); }, get size() { return entries.size; },
+    clear() { entries.clear(); }, values() { return entries.values(); }, get size() { return entries.size; },
   };
 }
 
@@ -213,7 +241,7 @@ export function createTreeCache(limit = 48) {
  * for cancellation, and context generations prevent old estimates replacing new ones.
  */
 export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, batchSize = 500,
-  maxQueue = 12, cacheLimit = 48, yieldTask = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
+  maxQueue = 512, cacheLimit = 512, yieldTask = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
   if ([initialSamples, batchSize, maxQueue].some(value => !Number.isSafeInteger(value) || value < 1)) {
     throw new Error('Tree sample sizes and queue limit must be positive integers.');
   }
@@ -234,11 +262,13 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
         try {
           // Active jobs retain their accumulator even if their LRU entry is evicted.
           const sampler = job.sampler || cache.get(job.node.key, () => createTreeSampler(model, job.node.path));
+          sampler.updateFutures(model.data.futures);
           job.sampler = sampler;
           cache.get(job.node.key, () => sampler);
           let target = job.minimum;
           if (job.adaptive && sampler.iterations >= initialSamples) {
-            const plan = samplingPlan(sampler.result(), { team: model.team, metric, mode, minimum: job.minimum });
+            const plan = anchoredSamplingPlan(model.data, sampler.result(), { baseline: sampler.baseline(), picks: job.node.picks,
+              team: model.team, metric, mode, minimum: job.minimum });
             target = Math.min(samplingPolicy(mode).max, plan.target);
           }
           const count = Math.min(batchSize, Math.max(0, target - sampler.iterations));
@@ -246,7 +276,8 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
           let done = sampler.iterations >= target;
           let reason = done ? 'preview' : 'sampling';
           if (job.adaptive) {
-            const plan = samplingPlan(sampler.result(), { team: model.team, metric, mode, minimum: job.minimum });
+            const plan = anchoredSamplingPlan(model.data, sampler.result(), { baseline: sampler.baseline(), picks: job.node.picks,
+              team: model.team, metric, mode, minimum: job.minimum });
             done = plan.done || sampler.iterations >= samplingPolicy(mode).max;
             target = Math.min(samplingPolicy(mode).max, plan.target);
             reason = plan.reason;
@@ -274,7 +305,7 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
       if (message.type === 'configure') {
         generation = message.generation;
         queue.clear();
-        model = createTreeModel(message.data, { picks: message.picks, team: message.team, seed: message.seed });
+        model = createTreeModel(message.data, { picks: message.picks, team: message.team, seed: message.seed, overview: message.overview });
         metric = TREE_GOALS.includes(message.metric) ? message.metric : 'playoff';
         mode = samplingPolicy(message.precisionMode).mode;
         paused = Boolean(message.paused);
@@ -282,7 +313,14 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
         return;
       }
       if (message.generation !== generation || !model) return;
-      if (message.type === 'visible') {
+      if (message.type === 'futures') {
+        model.data = { ...model.data, futures: message.futures };
+        for (const sampler of cache.values()) if (sampler.key.startsWith(`${model.key}:`)) {
+          sampler.updateFutures(message.futures);
+          send({ type: 'node', nodeId: sampler.node.id, result: sampler.summary(metric), target: sampler.iterations,
+            state: queue.has(sampler.node.id) ? 'running' : 'complete', reason: 'prices-updated' });
+        }
+      } else if (message.type === 'visible') {
         const visible = new Set(message.nodeIds || []);
         for (const id of queue.keys()) if (!visible.has(id)) queue.delete(id);
       } else if (message.type === 'pause') paused = true;
@@ -291,6 +329,7 @@ export function createTreeRunner(post, { initialSamples = TREE_INITIAL_SAMPLES, 
         for (const requested of message.nodes || []) {
           const node = model.node(requested.path);
           const existing = queue.get(node.id)?.sampler || cache.get(node.key);
+          existing?.updateFutures(model.data.futures);
           const count = existing?.iterations || 0;
           const policy = samplingPolicy(mode);
           const minimum = requested.refine

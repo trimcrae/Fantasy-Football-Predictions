@@ -21,7 +21,7 @@ DATA_REF = "refs/heads/live-odds"
 UTC = dt.timezone.utc
 README = """# Public football market feed
 
-This branch holds the public Kalshi game quotes used by Playoff Lab on GitHub
+This branch holds the public Kalshi game and season quotes used by Playoff Lab on GitHub
 Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
 
 `kalshi.json` records when an anonymous public API response was observed. A
@@ -139,11 +139,11 @@ def main(argv=None) -> int:
             if not isinstance(payload.get("markets"), list) or not payload.get("capturedAt"):
                 raise ValueError("Kalshi exporter returned an incomplete payload")
             if arguments.dry_run:
-                print(f"Validated {len(payload['markets'])} public market quotes at {payload['capturedAt']}; no branch changes.")
+                print(f"Validated {len(payload['markets'])} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures at {payload['capturedAt']}; no branch changes.")
                 return 0
             commit = publish(payload)
             successful += 1
-            print(f"Observed {len(payload['markets'])} public market quotes at {payload['capturedAt']}; feed commit {commit[:8]}.", flush=True)
+            print(f"Observed {len(payload['markets'])} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures at {payload['capturedAt']}; feed commit {commit[:8]}.", flush=True)
         except Exception as error:
             failures += 1
             print(f"::warning::Market refresh failed ({type(error).__name__}): {str(error)[:350]}. Previous public data is retained.", flush=True)

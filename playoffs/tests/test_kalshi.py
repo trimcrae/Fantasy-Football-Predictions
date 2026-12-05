@@ -48,6 +48,9 @@ def payload(markets=None, captured=None, **changes):
 def page_fetcher(pages):
     calls = []
     def fetch(url, **_kwargs):
+        series = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("series_ticker", [""])[0]
+        if series != "KXNFLGAME":
+            return {"markets": [], "cursor": ""}, {"fetchedAt": kalshi.iso(NOW), "cacheAgeSeconds": 0}
         calls.append(url)
         index = len(calls) - 1
         return pages[index], {"fetchedAt": kalshi.iso(NOW + dt.timedelta(seconds=index)), "cacheAgeSeconds": index}
@@ -267,7 +270,10 @@ class KalshiExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             output = Path(directory) / "kalshi.json"
             self.assertEqual(kalshi.main(["--season", "2026", "--output", str(output)], fetcher=fetcher), 0)
-            self.assertEqual(len(json.loads(output.read_text())["markets"]), 2)
+            result = json.loads(output.read_text())
+            self.assertEqual(len(result["markets"]), 2)
+            self.assertEqual(result["futures"]["season"], 2026)
+            self.assertEqual(result["futures"]["quotes"], [])
 
 
 if __name__ == "__main__":
