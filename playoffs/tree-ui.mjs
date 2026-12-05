@@ -2,7 +2,6 @@ import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAM
 import { samplingPolicy } from './precision.mjs?v=20261205-pie-paths';
 import { formatPercent } from './format.mjs?v=20261205-pie-paths';
 import { futuresKey, estimateFor } from './anchors.mjs?v=20261205-pie-paths';
-import { layoutPieTree } from './pie-tree-layout.mjs?v=20261205-pie-paths';
 import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261205-pie-paths';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
@@ -40,7 +39,7 @@ function sector(start, fraction, color) {
   return `<path d="M17 17 L${x1} ${y1} A15 15 0 ${fraction > .5 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${color}"/>`;
 }
 
-/** One game pie per row; every combination fits the width and keeps its own samples. */
+/** Full-screen branches with game controls above and conditional odds at each end. */
 export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) {
   if (!container) throw new Error('A tree container is required.');
   const state = { model: null, metric: 'playoff', metricHint: null, precisionMode: 'auto', generation: 0,
@@ -49,7 +48,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     observer: null, resizeObserver: null, destroyed: false, paintTimer: null,
     nodes: [], nodeMap: new Map(), leaves: [], estimates: new Map(), statuses: new Map(),
     conditional: null, layout: null, focused: null, mainScenario: null, goalContext: null, marketKey: '',
-    error: '', detailsOpen: false };
+    error: '', detailsOpen: false, layoutMode: 'split' };
   container.classList.add('path-tree');
   const picks = () => state.model.selectionPicks || state.model.basePicks;
   const ownSelections = () => state.model.games.filter(game => picks()[game.id]);
@@ -84,20 +83,64 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   }
   function branchIsFocused(id) { return state.focused && (id === 'root' || state.focused.startsWith(id)); }
 
-  function treeSvg(layout, gutter) {
-    const totalWidth = layout.width + gutter;
-    let svg = `<svg viewBox="0 0 ${totalWidth} ${layout.height}" width="${totalWidth}" height="${layout.height}" class="path-overview-svg" role="img" aria-label="All remaining win and loss branches. Tap a game row to choose its outcome. Gray branches conflict with your picks."><g transform="translate(${gutter} 0)">`;
+  function branchGeometry(width, availableHeight) {
+    const depth = Math.max(0, ...state.nodes.map(node => node.depth));
+    const split = state.layoutMode === 'split' && depth > 0;
+    const rows = 2 ** Math.max(0, depth - (split ? 1 : 0));
+    const heading = 28, bottom = 6;
+    const compact = 2 ** depth <= 64;
+    const minPitch = split ? compact ? 12 : 16 : compact ? 8 : 10;
+    const height = Math.max(availableHeight, heading + rows * minPitch + bottom);
+    const pitch = (height - heading - bottom) / rows;
+    const labels = split ? Math.min(78, Math.max(64, width * .2)) : Math.min(94, Math.max(78, width * .23));
+    const nodes = state.nodes.map(node => {
+      const rank = node.id === 'root' ? 0 : [...node.id].reduce((value, outcome) => value * 2 + Number(outcome === 'L'), 0);
+      const terminal = !node.nextGame;
+      let x, y, side = 'right';
+      if (split) {
+        if (!node.depth) { x = width / 2; y = heading + rows * pitch / 2; }
+        else {
+          side = node.id[0] === 'W' ? 'left' : 'right';
+          const localDepth = node.depth - 1;
+          const localRank = rank - (side === 'right' ? 2 ** localDepth : 0);
+          const start = width / 2 + (side === 'left' ? -16 : 16);
+          const end = side === 'left' ? labels + 12 : width - labels - 12;
+          x = start + (end - start) * localDepth / Math.max(1, depth - 1);
+          y = heading + (localRank + .5) * rows / 2 ** localDepth * pitch;
+        }
+      } else {
+        x = 12 + node.depth / Math.max(1, depth) * (width - labels - 24);
+        y = heading + (rank + .5) * rows / 2 ** node.depth * pitch;
+      }
+      return { node, id: node.id, depth: node.depth, rank, terminal, side, x, y };
+    });
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const edges = nodes.filter(node => node.depth).map(node => ({
+      parentId: node.depth === 1 ? 'root' : node.id.slice(0, -1), childId: node.id, outcome: node.id.at(-1),
+    }));
+    const numberSize = split ? pitch >= 16 ? 12 : 11 : pitch >= 11 ? 11 : 10;
+    return { width, height, depth, split, rows, pitch, numberSize, heading, labels, nodes, byId, edges,
+      endpoints: nodes.filter(node => node.terminal) };
+  }
+  function treeSvg(layout) {
+    let svg = `<svg viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" class="path-overview-svg" role="img" aria-label="${layout.split ? 'A connected two-sided outcome tree. First-game wins flow left and losses flow right.' : 'An outcome tree flowing from left to right.'} Tap a game above to choose its outcome. Gray branches conflict with your picks.">`;
     for (const edge of layout.edges) {
       const node = state.nodeMap.get(edge.childId), active = compatible(node), focused = branchIsFocused(node.id);
       const parent = layout.byId.get(edge.parentId), child = layout.byId.get(edge.childId);
-      const middle = (parent.y + child.y) / 2;
-      svg += `<path data-tree-edge="${node.id}" data-compatible="${active}" d="M${parent.x} ${parent.y} C${parent.x} ${middle} ${child.x} ${middle} ${child.x} ${child.y}" fill="none" stroke="${active ? edge.outcome === 'W' ? COLORS.win : COLORS.loss : COLORS.gray}" stroke-width="${focused ? 2 : active ? 1.25 : .75}" opacity="${active ? state.focused && !focused ? .25 : .8 : .36}"/>`;
+      const middle = (parent.x + child.x) / 2;
+      svg += `<path data-tree-edge="${node.id}" data-compatible="${active}" d="M${parent.x} ${parent.y} C${middle} ${parent.y} ${middle} ${child.y} ${child.x} ${child.y}" fill="none" stroke="${active ? edge.outcome === 'W' ? COLORS.win : COLORS.loss : COLORS.gray}" stroke-width="${focused ? 2 : active ? 1.15 : .75}" opacity="${active ? state.focused && !focused ? .25 : .72 : .32}"/>`;
+    }
+    for (const endpoint of layout.endpoints) {
+      const x = endpoint.side === 'left' ? layout.labels + 5 : layout.width - layout.labels - 5;
+      svg += `<path d="M${endpoint.x} ${endpoint.y}H${x}" fill="none" stroke="${branchIsFocused(endpoint.id) ? COLORS.ink : '#dbe3e9'}" stroke-width=".7"/>`;
     }
     for (const descriptor of layout.nodes) {
       const active = compatible(descriptor.node), focused = branchIsFocused(descriptor.id);
-      svg += `<circle data-tree-point="${descriptor.id}" data-compatible="${active}" cx="${descriptor.x}" cy="${descriptor.y}" r="${descriptor.terminal ? .9 : focused ? 2.4 : 1.7}" fill="${active ? COLORS.ink : COLORS.gray}" opacity="${active ? state.focused && !focused ? .3 : 1 : .4}"/>`;
+      svg += `<circle data-tree-point="${descriptor.id}" data-compatible="${active}" cx="${descriptor.x}" cy="${descriptor.y}" r="${descriptor.id === 'root' ? 6 : descriptor.terminal ? 1 : focused ? 2 : 1.35}" fill="${active ? COLORS.ink : COLORS.gray}" opacity="${active ? state.focused && !focused ? .3 : 1 : .4}"/>`;
     }
-    return svg + '</g></svg>';
+    const root = layout.byId.get('root');
+    if (root) svg += `<circle cx="${root.x}" cy="${root.y}" r="2.2" fill="#fff"/><text x="${root.x}" y="${root.y + 20}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="750" fill="${COLORS.ink}">${escape(state.model.team)}</text>`;
+    return svg + '</svg>';
   }
   function gamePie(game) {
     const pick = picks()[game.id], win = outcomeProbability(state.model.data, game, state.model.team);
@@ -107,42 +150,47 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       : pick === 'tie' ? '' : sector(0, win, COLORS.win) + sector(win, loss, COLORS.loss);
     return `<svg data-game-pie data-pick="${pick ? pick === 'tie' ? 'tie' : pick === state.model.team ? 'win' : 'loss' : 'open'}" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="${COLORS.gray}"/>${content}<circle cx="17" cy="17" r="15.5" fill="none" stroke="#fff" stroke-width="1"/></svg>`;
   }
-  function gameRow(game, index, rowGap) {
+  function gameRow(game) {
     const pick = picks()[game.id], selection = !pick ? 'Open' : pick === 'tie' ? 'Tie' : pick === state.model.team ? 'Win' : 'Loss';
     const next = selection === 'Open' ? 'win' : selection === 'Win' ? 'loss' : 'open';
     const opponent = game.home === state.model.team ? game.away : game.home;
-    return `<button type="button" data-tree-row data-tree-action="cycle-row" data-game="${escape(game.id)}" data-selection="${selection.toLowerCase()}" class="path-game-row is-${selection.toLowerCase()}" style="top:${index * rowGap}px;height:${rowGap}px" aria-label="Week ${game.week}, ${state.model.team} ${game.home === state.model.team ? 'versus' : 'at'} ${opponent}: ${selection}. Tap to choose ${next}." title="Tap to cycle open, win, loss"><span class="path-game-label"><b>W${game.week}</b><span>${game.home === state.model.team ? 'vs' : '@'} ${escape(opponent)}</span></span><span class="path-game-control">${gamePie(game)}<span>${selection}</span></span></button>`;
+    return `<button type="button" data-tree-row data-tree-action="cycle-row" data-game="${escape(game.id)}" data-selection="${selection.toLowerCase()}" class="path-game-row is-${selection.toLowerCase()}" aria-label="Week ${game.week}, ${state.model.team} ${game.home === state.model.team ? 'versus' : 'at'} ${opponent}: ${selection}. Tap to choose ${next}." title="Tap to cycle open, win, loss"><span class="path-game-label"><b>W${game.week}</b><span>${game.home === state.model.team ? 'vs' : '@'} ${escape(opponent)}</span></span><span class="path-game-control">${gamePie(game)}<span>${selection}</span></span></button>`;
+  }
+  function endpointButton(descriptor, layout) {
+    const node = descriptor.node, active = compatible(node), selected = node.id === state.focused;
+    const left = descriptor.side === 'left' ? 4 : layout.width - layout.labels - 4;
+    return `<button type="button" data-combination="${node.id}" data-tree-action="combination" data-node="${node.id}" data-compatible="${active}" class="path-endpoint${descriptor.rank % 2 === 0 ? ' is-alternate' : ''}${active ? '' : ' is-incompatible'}${selected ? ' is-focused' : ''}" style="left:${left}px;top:${descriptor.y - layout.pitch / 2}px;width:${layout.labels}px;height:${layout.pitch}px" aria-pressed="${selected}" aria-label="${escape(combinationLabel(node))}" title="${escape(node.id === 'root' ? 'Final results' : node.id.split('').join(' · '))}"><strong data-combination-chance>${chance(node)}</strong><strong data-combination-goal>${goalLabel(node)}</strong><span data-combination-goal-label hidden>${GOALS[state.metric]}</span></button>`;
+  }
+  function resultHead(layout, side) {
+    const left = side === 'left' ? 4 : layout.width - layout.labels - 4;
+    return `<div class="path-result-head" style="left:${left}px;top:0;width:${layout.labels}px;height:${layout.heading}px"><span>Path</span><span data-path-goal>${GOALS[state.metric]}</span></div>`;
   }
   function resize() {
     if (state.destroyed || !state.model) return;
     const plot = container.querySelector('[data-tree-overview]');
     if (!plot || !(plot.clientWidth || container.clientWidth)) return;
-    const width = plot.clientWidth || container.clientWidth, gutter = width < 350 ? 92 : 100;
-    const games = Math.min(8, state.model.games.length);
-    const rowGap = Math.max(44, Math.min(60, Math.floor(((container.clientHeight || 720) - 270) / Math.max(1, games))));
-    state.layout = layoutPieTree(state.nodes, { width: Math.max(40, width - gutter), padding: 5,
-      top: rowGap / 2, rowGap, maxRadius: 2, leafGap: rowGap / 2 + 10, bottom: 5 });
-    plot.style.height = `${state.layout.height}px`;
-    plot.innerHTML = treeSvg(state.layout, gutter) + state.model.games.slice(0, games).map((game, index) => gameRow(game, index, rowGap)).join('');
-  }
-  function combinationCard(node) {
-    const active = compatible(node), selected = node.id === state.focused;
-    const pattern = node.id === 'root' ? '<span>Final</span>' : node.id.split('').map(letter => `<span class="is-${letter === 'W' ? 'win' : 'loss'}">${letter}</span>`).join('');
-    return `<button type="button" data-combination="${node.id}" data-tree-action="combination" data-node="${node.id}" data-compatible="${active}" class="path-combination${active ? '' : ' is-incompatible'}${selected ? ' is-focused' : ''}" aria-pressed="${selected}" aria-label="${escape(combinationLabel(node))}"><span class="path-combination-pattern" aria-hidden="true">${pattern}</span><span class="path-combination-number"><strong data-combination-chance>${chance(node)}</strong><span>Path</span></span><span class="path-combination-number"><strong data-combination-goal>${goalLabel(node)}</strong><span data-combination-goal-label>${GOALS[state.metric]}</span></span></button>`;
+    const width = plot.clientWidth || container.clientWidth;
+    const height = plot.clientHeight || Math.max(320, (container.clientHeight || 720) - 126);
+    const layout = state.layout = branchGeometry(width, height);
+    let heads = resultHead(layout, 'right');
+    if (layout.split) {
+      heads = resultHead(layout, 'left') + heads;
+      const game = state.model.games[0];
+      heads += `<span class="path-wing-label is-win" style="left:${layout.labels + 10}px;top:0;width:${layout.width / 2 - layout.labels - 16}px;height:${layout.heading}px;text-align:right">W${game.week} WIN</span><span class="path-wing-label is-loss" style="left:${layout.width / 2 + 6}px;top:0;width:${layout.width / 2 - layout.labels - 16}px;height:${layout.heading}px;text-align:left">W${game.week} LOSS</span>`;
+    }
+    plot.innerHTML = `<div class="path-branch-canvas" data-layout="${state.layoutMode}" style="height:${layout.height}px;--path-number-size:${layout.numberSize}px">${treeSvg(layout)}${heads}${layout.endpoints.map(node => endpointButton(node, layout)).join('')}</div>`;
   }
   function focusSummary() {
     const node = state.nodeMap.get(state.focused), result = node && leafResult(node);
-    return node ? `${node.id === 'root' ? 'Final' : node.id.split('').join(' · ')}${result?.iterations ? ` · ${count(result.iterations)} seasons` : ''}` : 'Tap a combination to trace its branch';
+    return node ? `${node.id === 'root' ? 'Final' : node.id.split('').join(' · ')}${result?.iterations ? ` · ${count(result.iterations)} seasons` : ''}` : state.model.games.length > 8 ? 'First 8 games shown · complete outcomes pending' : 'Tap a game to pick · an endpoint to trace';
   }
   function details() {
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Each pie shows that game’s win and loss odds. Tap its row to cycle Open → Win → Loss → Open. A picked game becomes a solid green or red circle.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that row to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
     const scroll = resetScroll ? 0 : container.querySelector('[data-combination-scroll]')?.scrollTop || 0;
-    const compatibleCount = state.leaves.filter(compatible).length;
-    const ordered = [...state.leaves].sort((a, b) => Number(compatible(b)) - Number(compatible(a)) || b.id.localeCompare(a.id));
-    container.innerHTML = `<div class="path-tree-tools"><span class="path-cycle-hint">Tap a row: Open → Win → Loss</span><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-overview-legend"><span><i class="is-win"></i>Win</span><span><i class="is-loss"></i>Loss</span><span><i class="is-gray"></i>Ruled out by picks</span></div><div class="path-overview" data-tree-overview></div><div class="path-combinations-heading"><div><strong>Combinations</strong><span>${compatibleCount} open · ${state.leaves.length} total</span></div><span data-path-goal>${GOALS[state.metric]}</span></div><div class="path-combination-scroll" data-combination-scroll><div class="path-combinations">${ordered.map(combinationCard).join('')}</div>${state.leaves.length ? '<p class="path-tie-note">Path chances assume your picks. Unpicked ties remain possible.</p>' : '<p class="path-tie-note">The first eight games are shown. Complete combinations will appear when eight or fewer games remain.</p>'}${state.model.games.length > 8 ? `<div class="path-extra-games">${state.model.games.slice(8).map((game, index) => gameRow(game, index, 52)).join('')}</div>` : ''}</div><div class="path-tree-footer"><span data-tree-focus>${escape(focusSummary())}</span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
+    container.innerHTML = `<div class="path-tree-tools"><div class="path-layout-switch" role="group" aria-label="Tree layout"><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="split" aria-pressed="${state.layoutMode === 'split'}">Two sides</button><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="sideways" aria-pressed="${state.layoutMode === 'sideways'}">Left → right</button></div><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-game-strip" style="--path-game-count:${Math.min(6, Math.max(1, state.model.games.length))}" aria-label="Tap a game to cycle open, win, loss">${state.model.games.map(gameRow).join('') || '<span class="path-no-games">Regular season complete</span>'}</div><div class="path-overview" data-tree-overview data-combination-scroll></div><div class="path-tree-footer"><span data-tree-focus>${escape(focusSummary())}</span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
     resize();
     const area = container.querySelector('[data-combination-scroll]');
     if (area) area.scrollTop = scroll;
@@ -235,7 +283,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     const button = event.target.closest('[data-tree-action]');
     if (!button || !container.contains(button) || button.disabled || !state.model) return;
     const action = button.dataset.treeAction;
-    if (action === 'cycle-row') {
+    if (action === 'layout') {
+      const mode = button.dataset.layout;
+      if (!['split', 'sideways'].includes(mode) || mode === state.layoutMode) return;
+      state.layoutMode = mode; render({ resetScroll: true });
+      container.querySelector(`[data-tree-action="layout"][data-layout="${mode}"]`)?.focus({ preventScroll: true });
+    } else if (action === 'cycle-row') {
       const game = state.model.games.find(candidate => candidate.id === button.dataset.game);
       if (!game) return;
       state.focused = null;

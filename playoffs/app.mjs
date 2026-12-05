@@ -4,7 +4,7 @@ import { projectResult, estimateFor, estimateDifference as calibratedDifference 
 import { applyFuturesQuotes } from './futures.mjs?v=20261205-pie-paths';
 import { applyTeamPalette } from './palette.mjs?v=20261205-pie-paths';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-pie-paths';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-pie-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261205-wide-paths';
 import { createLiveFeed } from './live.mjs?v=20261205-pie-paths';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-pie-paths';
 const ITERATIONS = 20000;

@@ -45,7 +45,7 @@
 .paths-dialog{position:fixed;inset:0;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:var(--white);color:var(--ink);overflow:hidden;overscroll-behavior:none}
 .paths-dialog[open]{display:flex;flex-direction:column}
 .paths-dialog::backdrop{background:var(--paper)}
-.paths-toolbar{display:flex;align-items:center;flex:0 0 auto;gap:12px;min-height:60px;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));border-bottom:3px solid var(--team-secondary);background:var(--team-primary);color:var(--on-primary)}
+.paths-toolbar{display:flex;align-items:center;flex:0 0 auto;gap:8px;min-height:52px;padding:2px max(8px,env(safe-area-inset-right)) 2px max(8px,env(safe-area-inset-left));padding-top:max(2px,env(safe-area-inset-top));border-bottom:3px solid var(--team-secondary);background:var(--team-primary);color:var(--on-primary)}
 .paths-back{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-width:65px;min-height:44px;padding:7px 10px;border:1px solid currentColor;border-radius:7px;background:transparent;color:inherit;font-size:14px;font-weight:650}
 .paths-back>span{font-size:27px;line-height:.7;font-weight:400}
 .paths-team-label{display:flex;align-items:center;gap:9px;min-width:0;flex:1;font-size:13px;font-weight:600}
