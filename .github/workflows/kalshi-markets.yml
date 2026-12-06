@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Publish quotes; poll about every 30 seconds during game windows
-        # Keep one runner during game windows to avoid a scheduling gap between
-        # every update. It stops outside those windows; new runs stay queued.
-        run: python playoffs/publish-markets.py --seconds 19800 --interval 30
+      - name: Publish quotes automatically during and between games
+        # Keep one runner across scheduling gaps: 30 seconds in game windows,
+        # five minutes otherwise, with backoff after an upstream failure.
+        run: python playoffs/publish-markets.py --seconds 19800 --interval 30 --idle-interval 300

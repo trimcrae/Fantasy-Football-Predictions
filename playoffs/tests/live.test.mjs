@@ -201,6 +201,15 @@ function fakeTimers() {
   return { pending, set(fn, delay) { const id = ++serial; pending.set(id, { fn, delay }); return id; },
     clear(id) { pending.delete(id); } };
 }
+function fakeWindow() {
+  const listeners = new Map();
+  return { addEventListener(type, listener) {
+    if (!listeners.has(type)) listeners.set(type, new Set());
+    listeners.get(type).add(listener);
+  }, removeEventListener(type, listener) { listeners.get(type)?.delete(listener); },
+  emit(type) { for (const listener of listeners.get(type) || []) listener(); },
+  count(type) { return listeners.get(type)?.size || 0; } };
+}
 const response = payload => ({ ok: true, status: 200, json: async () => structuredClone(payload) });
 
 test('polls coalesce, only live summaries are fetched, and same-play cache reuse is bounded', async () => {
@@ -402,4 +411,138 @@ test('the browser feed reads the published Kalshi bridge and changes sources wit
   await feed.refresh(); feed.stop();
   assert.equal(current.games[0].status, 'final');
   assert.equal(current.games[0].homeScore, 14);
+});
+
+function futuresFixture(observedAt, quotes = null) {
+  return { schemaVersion: 1, season: 2026, capturedAt: observedAt, warnings: [],
+    quotes: quotes || [{ teamId: 'BUF', metric: 'champion', probability: .165,
+      quoteAsOf: observedAt, marketUrl: 'https://kalshi.com/markets/kxsb',
+      ticker: 'KXSB-27-BUF', eventTicker: 'KXSB-27', seriesTicker: 'KXSB',
+      yesBid: .16, yesAsk: .17, spread: .01, lastPrice: .18,
+      status: 'active', priceBasis: 'bid_ask_midpoint' }] };
+}
+
+test('saved scheduled odds have quiet status and recover on the automatic idle timer', async () => {
+  let clock = NOW - 4 * 3600000;
+  const oldTime = new Date(clock - 3600000).toISOString();
+  let current = applyKalshiQuotes(dataFixture(), kalshiFixture(oldTime), { now: clock - 3600000 });
+  current.futures = futuresFixture(oldTime);
+  const originalProbability = current.games[0].homeWinProbability;
+  let publication = null;
+  const statuses = [], updates = [], timers = fakeTimers();
+  const feed = createLiveFeed({ getData: () => current, now: () => clock, documentRef: null, windowRef: null,
+    setTimeoutImpl: timers.set, clearTimeoutImpl: timers.clear,
+    onStatus: status => statuses.push(status), onUpdate: update => { current = update.data; updates.push(update); },
+    fetchImpl: async url => {
+      if (url.includes('kalshi.json') && !publication) throw new Error('HTTP 429: provider diagnostic');
+      return response(url.includes('kalshi.json') ? publication : { events: [] });
+    } });
+  feed.start(); await feed.refresh();
+  assert.equal(current.games[0].homeWinProbability, originalProbability);
+  assert.equal(current.games[0].live.quoteAsOf, oldTime);
+  assert.equal(current.games[0].live.stale, true);
+  assert.equal(current.futures.stale, true);
+  assert.equal(statuses.at(-1).liveGames, 0);
+  assert.equal(statuses.at(-1).message, 'Using saved odds · refreshing automatically.');
+  assert.doesNotMatch(statuses.at(-1).message, /live|429|provider/);
+  assert.match(statuses.at(-1).diagnostic, /429/);
+  assert.equal(statuses.at(-1).nextPollAt, new Date(clock + IDLE_POLL_MS).toISOString());
+
+  const [timerId, timer] = [...timers.pending.entries()][0];
+  assert.equal(timer.delay, IDLE_POLL_MS);
+  clock += timer.delay;
+  const freshTime = new Date(clock).toISOString();
+  publication = { ...kalshiFixture(freshTime), futures: futuresFixture(freshTime) };
+  timers.pending.delete(timerId); timer.fn(); await feed.refresh();
+  assert.equal(current.games[0].homeWinProbability, originalProbability);
+  assert.equal(current.games[0].live.stale, false);
+  assert.equal(current.futures.stale, false);
+  assert.equal(current.futures.quotes[0].quoteAsOf, freshTime);
+  assert.equal(updates.at(-1).modelChanged, false);
+  assert.equal(updates.at(-1).futuresChanged, false);
+  assert.equal(statuses.at(-1).state, 'idle');
+  assert.match(statuses.at(-1).message, /up to date/);
+  assert.equal(statuses.at(-1).diagnostic, null);
+  assert.deepEqual([...timers.pending.values()].map(item => item.delay), [IDLE_POLL_MS]);
+  feed.stop();
+});
+
+test('futures-only staleness is visible without claiming unavailable Kalshi odds are fresh', async () => {
+  const oldTime = new Date(NOW - 3600000).toISOString();
+  let current = { ...dataFixture(), games: [], futures: futuresFixture(oldTime) };
+  let publication = null;
+  const statuses = [];
+  const feed = createLiveFeed({ getData: () => current, now: () => NOW, documentRef: null, windowRef: null,
+    onUpdate: update => { current = update.data; }, onStatus: status => statuses.push(status),
+    fetchImpl: async url => response(url.includes('kalshi.json') ? publication : { events: [] }) });
+  await feed.refresh();
+  assert.equal(statuses.at(-1).state, 'stale');
+  assert.equal(statuses.at(-1).message, 'Using saved odds · refreshing automatically.');
+  publication = { ...kalshiFixture(new Date(NOW).toISOString()), markets: [],
+    futures: futuresFixture(new Date(NOW).toISOString(), []) };
+  await feed.refresh();
+  assert.equal(current.futures.quotes.length, 0);
+  assert.equal(statuses.at(-1).state, 'idle');
+  assert.doesNotMatch(statuses.at(-1).message, /up to date|fresh odds available/i);
+  feed.stop();
+});
+
+test('a live game without a live probability is not reported as fully connected', async () => {
+  let current = dataFixture(); const statuses = [];
+  const missingProbability = summary(); missingProbability.winprobability = [];
+  const feed = createLiveFeed({ getData: () => current, now: () => NOW, documentRef: null, windowRef: null,
+    kalshiUrl: null, onUpdate: update => { current = update.data; }, onStatus: status => statuses.push(status),
+    fetchImpl: async url => response(url.includes('/summary?') ? missingProbability : scoreboard()) });
+  await feed.refresh();
+  assert.equal(current.games[0].status, 'in_progress');
+  assert.equal(statuses.at(-1).state, 'stale');
+  assert.equal(statuses.at(-1).message, 'Live odds delayed · refreshing automatically.');
+  feed.stop();
+});
+
+test('network reconnection refreshes once, queues one followup in flight, and respects hidden or stopped pages', async () => {
+  const current = { ...dataFixture(), games: [] };
+  const doc = fakeDocument(), win = fakeWindow(), timers = fakeTimers();
+  let requests = 0, block = false; const deferred = [];
+  const feed = createLiveFeed({ getData: () => current, now: () => NOW, documentRef: doc, windowRef: win,
+    kalshiUrl: null, setTimeoutImpl: timers.set, clearTimeoutImpl: timers.clear,
+    fetchImpl: async () => {
+      requests++;
+      if (block) await new Promise(resolve => deferred.push(resolve));
+      return response({ events: [] });
+    } });
+  feed.start(); feed.start(); await feed.refresh();
+  assert.equal(requests, 3); assert.equal(win.count('online'), 1);
+  win.emit('online'); await feed.refresh();
+  assert.equal(requests, 6);
+  doc.change(true); win.emit('online');
+  assert.equal(requests, 6); assert.equal(timers.pending.size, 0);
+  doc.change(false); await feed.refresh();
+  assert.equal(requests, 9);
+  block = true;
+  const pending = feed.refresh();
+  win.emit('online'); win.emit('online');
+  assert.equal(requests, 12);
+  block = false; deferred.forEach(resolve => resolve());
+  await pending; await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests, 15);
+  assert.deepEqual([...timers.pending.values()].map(item => item.delay), [IDLE_POLL_MS]);
+  feed.stop();
+  assert.equal(win.count('online'), 0); assert.equal(doc.listenerCount, 0);
+  win.emit('online'); assert.equal(requests, 15);
+});
+
+test('unexpected refresh errors keep diagnostics separate and advertise the scheduled retry', async () => {
+  const timers = fakeTimers(), statuses = [];
+  const feed = createLiveFeed({ getData: dataFixture, now: () => NOW, documentRef: null, windowRef: null,
+    kalshiUrl: null, setTimeoutImpl: timers.set, clearTimeoutImpl: timers.clear,
+    onStatus: status => statuses.push(status), onUpdate: () => { throw new Error('Internal application stack detail'); },
+    fetchImpl: async url => response(url.includes('/summary?') ? summary() : scoreboard()) });
+  feed.start(); await feed.refresh();
+  assert.equal(statuses.at(-1).state, 'offline');
+  assert.doesNotMatch(statuses.at(-1).message, /Internal|stack/);
+  assert.equal(statuses.at(-1).diagnostic, 'Internal application stack detail');
+  assert.equal(statuses.at(-1).nextPollAt, new Date(NOW + LIVE_POLL_MS).toISOString());
+  assert.deepEqual([...timers.pending.values()].map(item => item.delay), [LIVE_POLL_MS]);
+  feed.stop();
 });

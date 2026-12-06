@@ -413,6 +413,7 @@ export function livePollInterval(data, now = Date.now()) {
 
 export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => {},
   fetchImpl = globalThis.fetch, now = Date.now, documentRef = globalThis.document,
+  windowRef = globalThis.window,
   kalshiUrl = KALSHI_FEED_URL,
   timeoutMs = 10000, summaryConcurrency = 3, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout } = {}) {
   if (typeof getData !== 'function' || typeof fetchImpl !== 'function') throw new Error('Live checks need a data getter and fetch.');
@@ -420,9 +421,10 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
   const controllers = new Set(), summaryCache = new Map();
   const hidden = () => documentRef?.hidden === true;
   const clearTimer = () => { if (timer !== null) clearTimeoutImpl(timer); timer = null; };
-  const status = (state, message, nextPollAt = null) => onStatus({ state, message,
-    checkedAt: iso(now()), nextPollAt,
+  const status = (state, message, nextPollAt = null, diagnostic = null) => onStatus({ state, message,
+    checkedAt: iso(now()), nextPollAt, diagnostic,
     liveGames: getData()?.games?.filter(game => game.status === 'in_progress').length || 0 });
+  const nextCheck = () => active && !hidden() ? iso(now() + livePollInterval(getData(), now())) : null;
   async function fetchJSON(url) {
     const controller = new AbortController(); controllers.add(controller);
     const timeout = setTimeoutImpl(() => controller.abort('Live request timed out.'), timeoutMs);
@@ -451,9 +453,10 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
   async function collect() {
     const token = generation, starting = getData();
     if (!starting?.games || !Number.isInteger(starting.season)) return null;
-    status('refreshing', 'Checking Kalshi quotes and ESPN game states…');
+    status('refreshing', 'Checking odds…');
+    let kalshiError = null;
     const kalshiRequest = kalshiUrl ? fetchJSON(`${kalshiUrl}${kalshiUrl.includes('?') ? '&' : '?'}v=${Math.floor(now() / LIVE_POLL_MS)}`)
-      .catch(() => null) : Promise.resolve(null);
+      .catch(error => { kalshiError = error instanceof Error ? error.message : String(error); return null; }) : Promise.resolve(null);
     const boards = await Promise.allSettled(liveDateWindow(now()).map(async date => {
       const payload = await fetchJSON(`${ESPN_SCOREBOARD_URL}?dates=${date}&seasontype=2&limit=100`);
       return parseScoreboard(payload, { season: starting.season, fetchedAt: iso(now()) });
@@ -509,25 +512,40 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
       .map(game => String(game.espnEventId || game.live?.eventId || '')));
     for (const id of summaryCache.keys()) if (!stillLive.has(id)) summaryCache.delete(id);
     if (merged.displayChanged) onUpdate(merged);
-    const liveCount = merged.data.games.filter(game => game.status === 'in_progress').length;
-    const next = active ? iso(now() + livePollInterval(merged.data, now())) : null;
-    const freshKalshi = merged.data.games.filter(game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale).length;
-    if (failures === boards.length && !summaries.length) status(freshKalshi ? 'stale' : 'offline', freshKalshi
-      ? 'Fresh Kalshi quotes are available; ESPN game-state updates are temporarily unavailable.'
-      : 'Live feed unavailable. Existing results and last known probabilities are retained.', next);
-    else if (merged.staleGameIds.length || failedEventIds.length) status('stale', 'Some live probabilities are unavailable or behind the latest game state. Last known values are retained.', next);
-    else if (liveCount) {
-      const kalshiCount = merged.data.games.filter(game => game.status === 'in_progress' && game.probabilitySource === 'kalshi-live' && !game.live?.stale).length;
-      status('live', `Following ${liveCount} live game${liveCount === 1 ? '' : 's'}: ${kalshiCount} with Kalshi quotes; ESPN probabilities fill available gaps. Checking every 30 seconds.`, next);
-    } else status('idle', 'No games are currently in progress. Kalshi quotes are used where fresh and available; checking for kickoff and final scores.', next);
+    const openGames = merged.data.games.filter(game => game.status !== 'final');
+    const liveGames = openGames.filter(game => game.status === 'in_progress');
+    const staleLive = liveGames.some(game => game.live?.stale || game.live?.available !== true
+      || !['kalshi-live', 'espn-live'].includes(game.probabilitySource));
+    const savedPregame = openGames.some(game => game.status !== 'in_progress' && game.live?.stale);
+    const futureQuotes = merged.data.futures?.quotes || [];
+    const savedFutures = !!merged.data.futures?.stale || futureQuotes.some(quote => quote.stale);
+    const savedOdds = savedPregame || savedFutures;
+    const freshKalshi = openGames.some(game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale)
+      || futureQuotes.some(quote => !quote.stale);
+    const diagnostic = [kalshiError && `Kalshi publication: ${kalshiError}`,
+      ...boards.filter(result => result.status === 'rejected').map(result => `ESPN scoreboard: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`),
+      failedEventIds.length && `ESPN summaries unavailable: ${failedEventIds.join(', ')}.`].filter(Boolean).join(' ') || null;
+    const next = nextCheck();
+    if (failures === boards.length && !summaries.length) {
+      status(freshKalshi || savedOdds ? 'stale' : 'offline', savedOdds
+        ? 'Using saved odds · refreshing automatically.'
+        : freshKalshi ? 'Fresh odds available · game updates delayed.'
+          : 'Updates delayed · refreshing automatically.', next, diagnostic);
+    } else if (staleLive) status('stale', 'Live odds delayed · refreshing automatically.', next, diagnostic);
+    else if (savedOdds) status('stale', 'Using saved odds · refreshing automatically.', next, diagnostic);
+    else if (liveGames.length) status('live', `Following ${liveGames.length} live game${liveGames.length === 1 ? '' : 's'} · updates every 30 seconds.`, next, diagnostic);
+    else status('idle', freshKalshi ? 'Odds are up to date · checking automatically.'
+      : 'No live games · checking odds automatically.', next, diagnostic);
     return merged;
   }
   function refresh() {
     if (inFlight) return inFlight;
     clearTimer();
-    if (hidden()) { status('paused', 'Live checks pause while this page is hidden.'); return Promise.resolve(null); }
+    if (hidden()) { status('paused', 'Updates resume when you return.'); return Promise.resolve(null); }
+    const token = generation;
     inFlight = collect().catch(error => {
-      status('offline', error instanceof Error ? error.message : 'Live feed unavailable.');
+      if (token === generation && !hidden()) status('offline', 'Updates delayed · refreshing automatically.',
+        nextCheck(), error instanceof Error ? error.message : String(error));
       return null;
     }).finally(() => {
       inFlight = null;
@@ -540,20 +558,29 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     if (!active) return;
     if (hidden()) {
       generation++; clearTimer(); controllers.forEach(controller => controller.abort('Page hidden.'));
-      status('paused', 'Live checks pause while this page is hidden.');
+      status('paused', 'Updates resume when you return.');
     } else if (inFlight) rerun = true;
+    else void refresh();
+  }
+  function online() {
+    if (!active || hidden()) return;
+    // A reconnect can arrive while an offline request is still timing out.
+    // Queue one fresh pass after it settles; never overlap requests.
+    if (inFlight) rerun = true;
     else void refresh();
   }
   return {
     start() {
       if (active) return;
       active = true; documentRef?.addEventListener?.('visibilitychange', visibilityChanged);
+      windowRef?.addEventListener?.('online', online);
       if (inFlight) rerun = true; else void refresh();
     },
     stop() {
       active = false; rerun = false; generation++; clearTimer();
       controllers.forEach(controller => controller.abort('Live checks stopped.'));
       documentRef?.removeEventListener?.('visibilitychange', visibilityChanged);
+      windowRef?.removeEventListener?.('online', online);
     },
     refresh,
   };

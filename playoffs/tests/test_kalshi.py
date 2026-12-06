@@ -247,6 +247,24 @@ class KalshiExporterTests(unittest.TestCase):
         with mock.patch.object(kalshi.urllib.request, "urlopen", return_value=response), self.assertRaises(kalshi.KalshiError):
             kalshi.fetch_json(kalshi.SOURCE_URL)
 
+    def test_http_rate_limit_preserves_retry_after_without_retrying_inside_request(self):
+        error = kalshi.urllib.error.HTTPError(kalshi.SOURCE_URL, 429, "Too many requests",
+                                             {"Retry-After": "180"}, None)
+        with mock.patch.object(kalshi.urllib.request, "urlopen", side_effect=error) as opened, \
+                mock.patch.object(kalshi.time, "sleep") as sleeping, self.assertRaises(kalshi.KalshiError) as caught:
+            kalshi.fetch_json(kalshi.SOURCE_URL)
+        self.assertEqual(str(caught.exception), "Kalshi returned HTTP 429")
+        self.assertEqual(caught.exception.retry_after, 180)
+        self.assertEqual(opened.call_count, 1)
+        sleeping.assert_not_called()
+
+    def test_retry_after_accepts_http_dates_and_ignores_invalid_values(self):
+        self.assertEqual(kalshi.retry_after_seconds("Sat, 05 Dec 2026 17:17:58 GMT", now=NOW), 180)
+        self.assertEqual(kalshi.retry_after_seconds("Sat, 05 Dec 2026 17:00:00 GMT", now=NOW), 0)
+        for value in [None, "", "later", "-1", "NaN", "Infinity"]:
+            with self.subTest(value=value):
+                self.assertIsNone(kalshi.retry_after_seconds(value, now=NOW))
+
     def test_network_failure_and_failed_atomic_replace_preserve_previous_file(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "kalshi.json"

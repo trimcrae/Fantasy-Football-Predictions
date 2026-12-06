@@ -73,8 +73,9 @@ clock and wall-clock timestamp. The scoreboard/header supplies the current score
 period and completion status. Opponents, season and event identity are checked before
 an update can affect a game. ESPN event IDs are also retained in the published snapshot.
 
-While visible, the page requests active-game updates about every 30 seconds and uses a
-slower idle interval. It pauses polling when hidden and checks again when visible.
+While visible, the page requests active-game updates about every 30 seconds and checks
+every five minutes otherwise. It pauses polling when hidden and checks again when visible
+or when the browser reports that its network connection has returned.
 Requests are bounded and do not overlap indefinitely. The timestamp for retrieving the
 feed is distinct from the timestamp of the probability's underlying play. A successful
 HTTP response does not by itself prove that the upstream play data advanced.
@@ -183,9 +184,11 @@ README. Its commits do not rebuild Pages or alter the application branch. The pu
 appends commits without force-pushing, and refuses a pre-existing branch containing
 unrelated files.
 
-During regular-season months, a run is requested every five minutes. In schedule-based
-game windows, one standard runner stays active for up to 5.5 hours and observes/publishes
-books roughly every 30 seconds; outside those windows it publishes once. GitHub scheduling,
+During regular-season months, a run is requested every five minutes. One standard runner
+stays active for up to 5.5 hours and observes/publishes books roughly every 30 seconds in
+schedule-based game windows and every five minutes otherwise. A failed request no longer
+ends the idle runner. Failure delays increase exponentially up to 15 minutes, honor a
+longer upstream `Retry-After`, and reset after success. GitHub scheduling,
 REST caching and CDN propagation can add delay. The browser polls the public raw file with
 a time-bucket URL and checks the actual observation timestamp. Freshness limits are two
 minutes for games in progress and 15 minutes for scheduled games. A missing or aged feed
