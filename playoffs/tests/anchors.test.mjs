@@ -127,6 +127,57 @@ test('model estimates recover raw counts from a row displaying exact market quot
   assert.equal(modelEstimateFor(marketRow, 'champion').probability, .14);
 });
 
+test('hosting uses its own bracket counts while other unpicked goals keep their market quotes', () => {
+  const data = dataFixture([{ metric: 'bye', probability: .15 }, { metric: 'conference', probability: .25 },
+    { metric: 'champion', probability: .12 }, { metric: 'hostConference', probability: .99 }]);
+  const raw = resultFixture();
+  Object.assign(raw.teams[0], { hostConference: .57, hostConferenceCount: 5730 });
+  const row = projectResult(data, raw).teams[0];
+  assert.equal(ANCHOR_METRICS.includes('hostConference'), false);
+  assert.equal(row.hostConference, .573, 'exact hosting count wins over a rounded raw field');
+  assert.equal(row.bye, .15); assert.equal(row.conference, .25); assert.equal(row.champion, .12);
+  const estimate = estimateFor(row, 'hostConference', raw.iterations);
+  assert.equal(estimate.source, 'model'); assert.equal(estimate.anchor, null);
+  assert.equal(estimate.interval.successes, 5730); assert.equal(estimate.samples, 10000);
+  assert.equal(modelEstimateFor(row, 'hostConference').probability, .573);
+  assert.equal(estimateFor(raw.teams[0], 'hostConference').probability, .573);
+  const plan = anchoredSamplingPlan(data, raw, { team: 'BUF', metric: 'hostConference' });
+  assert.equal(plan.source, 'model'); assert.notEqual(plan.reason, 'market');
+});
+
+test('conditional hosting remains a separate model estimate with valid joint counts', () => {
+  const data = dataFixture([{ metric: 'conference', probability: .99 }]);
+  const baseline = resultFixture(), raw = resultFixture();
+  Object.assign(baseline.teams[0], { hostConference: .573, hostConferenceCount: 5730 });
+  Object.assign(raw.teams[0], { hostConference: .387, hostConferenceCount: 3870 });
+  const row = projectResult(data, raw, { baseline, picks: { g: 'T1' } }).teams[0];
+  assert.equal(row.hostConference, .387);
+  const estimate = estimateFor(row, 'hostConference', raw.iterations);
+  assert.equal(estimate.source, 'conditional-model'); assert.equal(estimate.interval.successes, 3870);
+  assert.equal(estimate.effectiveSamples, 10000); assert.equal(estimate.anchor, null);
+  assert.equal(row.coherentEstimates.hostConference.probability, .387);
+  delete raw.teams[0].hostConferenceCount;
+  assert.equal(modelEstimateFor(raw.teams[0], 'hostConference').probability, .387,
+    'a valid raw hosting probability remains usable without a separate count');
+});
+
+test('old cached rows have unknown hosting rather than a fabricated zero', () => {
+  const data = dataFixture([{ metric: 'conference', probability: .25 }]);
+  const raw = resultFixture();
+  assert.equal(modelEstimateFor(raw.teams[0], 'hostConference', raw.iterations).probability, null);
+  assert.equal(estimateFor(raw.teams[0], 'hostConference', raw.iterations).probability, null);
+  for (const picks of [{}, { g: 'T1' }]) {
+    const row = projectResult(data, raw, { baseline: raw, picks }).teams[0];
+    assert.equal(row.hostConference, null);
+    const estimate = estimateFor(row, 'hostConference', raw.iterations);
+    assert.equal(estimate.probability, null); assert.equal(estimate.interval, null);
+  }
+  Object.assign(raw.teams[0], { hostConference: 0, hostConferenceCount: 0 });
+  const zero = estimateFor(raw.teams[0], 'hostConference', raw.iterations);
+  assert.equal(zero.probability, 0); assert.ok(zero.interval.high > 0);
+  assert.equal(zero.exact, undefined, 'a sampled zero is not a mathematical certificate');
+});
+
 test('Bills lose-out seed quote cannot turn a 75% division model into a 12% scenario', () => {
   const data = dataFixture([{ metric: 'division', probability: .99, yesBid: .98, yesAsk: 1 },
     { metric: 'playoff', probability: .995, yesBid: .99, yesAsk: 1 },

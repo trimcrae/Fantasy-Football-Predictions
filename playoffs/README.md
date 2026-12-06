@@ -18,6 +18,12 @@ The footer shows the overall chance at the current goal given the selected games
 
 Impact sections lead with the largest win/loss swing in the selected team or week view. The main automatic goal uses the largest eligible computed impact after its first full sample; a manually selected goal remains selected. Chart downloads use the same ordering.
 
+## Conference championship hosting
+
+The main summary includes **Host the AFC/NFC title game**. Each simulated postseason credits the higher seed of the two conference finalists, after the divisional round. The value includes both reaching that game and earning home field, so clinching the No. 1 seed alone does not make it 100%. It updates with selected regular-season outcomes and uses the same market-informed game model as other conditional forecasts.
+
+This is a simulation estimate: the currently supported Kalshi contracts do not price this exact hosting event. Conference-winner, round-qualifier, and any-playoff-game hosting prices describe different events. Eliminated teams and teams mathematically locked into the No. 7 seed have a certified 0% hosting chance.
+
 ## Samples stay useful after stacking upsets
 
 Selected outcomes are imposed **before** simulating the rest of the season. A six-upset scenario gets the same number of valid simulations as an ordinary scenario; it does not filter a dwindling subset from a fixed pool.

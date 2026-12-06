@@ -1,7 +1,7 @@
-import { createSimulator } from './engine.mjs?v=20261205-scenario-audit';
+import { createSimulator } from './engine.mjs?v=20261206-conference-host';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261205-scenario-audit';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261205-scenario-audit';
+import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261206-conference-host';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261206-conference-host';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without

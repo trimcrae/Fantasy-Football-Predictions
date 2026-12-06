@@ -9,15 +9,20 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { createSimulator } from './engine.mjs?v=20261205-scenario-audit';
+import { createSimulator } from './engine.mjs?v=20261206-conference-host';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
-import { clinchedOutcomes } from './clinch.mjs?v=20261205-scenario-audit';
+import { clinchedOutcomes } from './clinch.mjs?v=20261206-conference-host';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;
 export const ANCHOR_METRICS = Object.freeze(['playoff', 'division', 'bye', 'conference', 'champion',
   ...Array.from({ length: 7 }, (_, i) => `seed${i + 1}`),
   ...Array.from({ length: 7 }, (_, i) => `seedLe${i + 1}`), 'out']);
+// Hosting depends on the two conference finalists, which the 24-cell outcome
+// space does not encode. It remains a separate bracket-simulation estimate.
+const MODEL_ONLY_METRICS = Object.freeze(['hostConference']);
+const PROJECTED_METRICS = Object.freeze([...ANCHOR_METRICS, ...MODEL_ONLY_METRICS]);
+const ROW_METRICS = Object.freeze(['playoff', 'division', 'bye', 'conference', 'champion', 'hostConference']);
 const CELLS = Object.freeze([0, ...Array.from({ length: 21 }, (_, i) => i + 3)]);
 const HALF = 0.5, EPSILON = 1e-14;
 const finiteProbability = p => Number.isFinite(p) && p >= 0 && p <= 1;
@@ -218,6 +223,7 @@ function divisionSlots(data, teamId) {
 }
 
 function directQuote(quotes, metric, slots) {
+  if (!ANCHOR_METRICS.includes(metric)) return null;
   const exact = quotes.find(quote => quote.metric === metric);
   if (exact) return { quote: exact, probability: exact.probability };
   const mask = jointMask(metric, slots);
@@ -231,6 +237,7 @@ function directQuote(quotes, metric, slots) {
 
 function rawProbability(row, metric) {
   if (!row) return null;
+  if (metric === 'hostConference') return finiteProbability(row.hostConference) ? row.hostConference : null;
   if (metric === 'out') return finiteProbability(row.playoff) ? 1 - row.playoff : null;
   const seed = /^seed([1-7])$/.exec(metric), cumulative = /^seedLe([1-7])$/.exec(metric);
   if (seed) return row.seeds?.[Number(seed[1]) - 1] ?? null;
@@ -244,8 +251,15 @@ export function modelEstimateFor(row, metric, samples = 0, { divisionSlots: slot
   const validCounts = Array.isArray(counts) && counts.length === JOINT_SIZE
     && counts.every(value => Number.isSafeInteger(value) && value >= 0) && !counts[1] && !counts[2];
   const observations = validCounts ? total(counts) : samples;
-  const probability = observations ? validCounts
-    ? eventMass(counts, jointMask(metric, slots)) / observations : rawProbability(row, metric) : null;
+  let probability = null;
+  if (observations) {
+    if (metric === 'hostConference') {
+      const hosts = row?.hostConferenceCount;
+      probability = Number.isSafeInteger(hosts) && hosts >= 0 && hosts <= observations
+        ? hosts / observations : rawProbability(row, metric);
+    } else probability = validCounts && ANCHOR_METRICS.includes(metric)
+      ? eventMass(counts, jointMask(metric, slots)) / observations : rawProbability(row, metric);
+  }
   return { probability, source: 'model', interval: probabilityInterval(probability, observations),
     rawProbability: probability, samples: observations, baselineSamples: 0,
     effectiveSamples: observations, anchor: null, contributors: [], warnings: [] };
@@ -254,6 +268,7 @@ export function modelEstimateFor(row, metric, samples = 0, { divisionSlots: slot
 /** Read supplied calibrated uncertainty; never invent binomial counts from a quote. */
 export function estimateFor(row, metric, samples = 0) {
   if (row?.estimates?.[metric]) return row.estimates[metric];
+  if (MODEL_ONLY_METRICS.includes(metric)) return modelEstimateFor(row, metric, samples);
   const probability = samples ? rawProbability(row, metric) : null;
   return { probability, source: 'model', interval: probabilityInterval(probability, samples), rawProbability: probability,
     samples, baselineSamples: 0, effectiveSamples: samples, anchor: null, contributors: [], warnings: [] };
@@ -287,7 +302,7 @@ function calibratedBaselineInterval(fit, scenario, mask) {
       effectiveSamples, method: 'calibrated-delta', standardError } };
 }
 
-function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = ANCHOR_METRICS, certainties = {} }) {
+function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = PROJECTED_METRICS, certainties = {} }) {
   const slots = divisionSlots(data, row.id);
   if (conditional) {
     // A futures quote is unconditional, not a quote for these selected results.
@@ -298,7 +313,7 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
     const projected = { ...row, estimates, coherentEstimates: estimates,
       calibration: { status: 'conditional-model', warnings: [], adjustments: [],
         baselineSamples: 0, marketMetrics: [], method: 'fixed-game-probabilities' } };
-    for (const metric of ['playoff', 'division', 'bye', 'conference', 'champion']) {
+    for (const metric of ROW_METRICS) {
       if (estimates[metric]) projected[metric] = estimates[metric].probability;
     }
     if (estimates.seed1 && estimates.seed7) {
@@ -322,6 +337,10 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
   const usable = ['exact', 'spread-fit'].includes(fit.status) && scenario?.samples > 0;
   const estimates = {}, coherentEstimates = {};
   for (const metric of metrics) {
+    if (MODEL_ONLY_METRICS.includes(metric)) {
+      estimates[metric] = coherentEstimates[metric] = modelEstimateFor(row, metric, samples);
+      continue;
+    }
     const anchor = directQuote(quotes, metric, slots);
     const raw = samples ? rawProbability(row, metric) : null;
     const metadata = { rawProbability: raw, samples, baselineSamples,
@@ -338,7 +357,7 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
   }
   const projected = { ...row, estimates, coherentEstimates, calibration: { status: fit.status, warnings: fit.warnings,
     adjustments: fit.adjustments || [], baselineSamples, marketMetrics: quotes.map(quote => quote.metric) } };
-  for (const metric of ['playoff', 'division', 'bye', 'conference', 'champion']) if (estimates[metric]) projected[metric] = estimates[metric].probability;
+  for (const metric of ROW_METRICS) if (estimates[metric]) projected[metric] = estimates[metric].probability;
   if (estimates.seed1 && estimates.seed7) {
     projected.seeds = Array.from({ length: 7 }, (_, index) => estimates[`seed${index + 1}`].probability);
     projected.coherentSeeds = Array.from({ length: 7 }, (_, seed) => coherentEstimates[`seed${seed + 1}`].probability);
@@ -358,7 +377,7 @@ function certifyRow(row, facts = {}, samples = 0) {
     coherentEstimates[metric] = estimates[metric];
   }
   const next = { ...row, estimates, coherentEstimates, certainties: facts };
-  for (const metric of ['playoff', 'division', 'bye', 'conference', 'champion']) if (facts[metric]) next[metric] = facts[metric].probability;
+  for (const metric of ROW_METRICS) if (facts[metric]) next[metric] = facts[metric].probability;
   if (Array.isArray(row.seeds)) next.seeds = row.seeds.map((value, index) => facts[`seed${index + 1}`]?.probability ?? value);
   if (Array.isArray(row.coherentSeeds) || Array.isArray(next.seeds)) next.coherentSeeds = (row.coherentSeeds || next.seeds).map((value, index) => facts[`seed${index + 1}`]?.probability ?? value);
   if (Array.isArray(row.seedCdf)) next.seedCdf = row.seedCdf.map((value, index) => facts[`seedLe${index + 1}`]?.probability ?? value);
@@ -440,6 +459,10 @@ export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, pi
   const quotes = cleanQuotes(data).filter(quote => quote.teamId === team);
   if (hasEffectivePicks(data, picks)) return {
     ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: 'conditional-model',
+    effectiveSamples: rawResult?.iterations || 0,
+  };
+  if (MODEL_ONLY_METRICS.includes(metric)) return {
+    ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: 'model',
     effectiveSamples: rawResult?.iterations || 0,
   };
   if (!quotes.length) return samplingPlan(rawResult, { team, metric, mode, minimum });

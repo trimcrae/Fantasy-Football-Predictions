@@ -35,6 +35,7 @@ test('a forced win-out has a mathematical No.1 seed certificate without sampling
   }
   assert.equal(proof.out.probability, 0);
   assert.equal(proof.seed1.probability, 1);
+  assert.equal(proof.hostConference, undefined, 'the No.1 seed can still lose in the divisional round');
   for (let seed = 2; seed <= 7; seed++) assert.equal(proof[`seed${seed}`].probability, 0);
   assert.equal(clinchedOutcomes(data).T0.bye, undefined, 'a large lead with open games is not automatically a clinch');
 });
@@ -107,11 +108,29 @@ test('an unrelated NFC fallback cannot hide settled AFC qualification and seed c
   assert.equal(certificates.T15.playoff.probability, 1);
   assert.equal(certificates.T15.seed7.probability, 1);
   assert.equal(certificates.T15.seed7.reason, 'fully-determined-standings');
+  assert.equal(certificates.T15.hostConference.probability, 0);
+  assert.equal(certificates.T15.hostConference.reason, 'fully-determined-standings');
+  const seventh = projectResult(data, null).teams.find(team => team.id === 'T15');
+  assert.equal(seventh.hostConference, 0);
+  assert.equal(estimateFor(seventh, 'hostConference').source, 'mathematical');
   assert.equal(certificates.T0.seed6.probability, 1);
   for (const team of data.teams.filter(team => team.conference === 'NFC')) {
     assert.ok(Object.values(certificates[team.id]).every(fact => fact.reason !== 'fully-determined-standings'),
       'the unresolved conference stays conservative, including possible indirect effects');
   }
+});
+
+test('playoff elimination proves that hosting is impossible without simulation', () => {
+  const data = fixture();
+  data.games = data.games.map(game => ({ ...game, status: 'final',
+    homeScore: game.home === 'T0' ? 0 : 21, awayScore: game.away === 'T0' ? 0 : 21 }));
+  const certificate = clinchedOutcomes(data).T0;
+  assert.equal(certificate.playoff.probability, 0);
+  assert.equal(certificate.hostConference.probability, 0);
+  assert.equal(certificate.hostConference.exact, true);
+  const row = projectResult(data, null).teams.find(team => team.id === 'T0');
+  assert.equal(row.hostConference, 0);
+  assert.equal(estimateFor(row, 'hostConference').source, 'mathematical');
 });
 
 test('conditional calibration keeps impossible seeds at zero instead of adding pseudo-counts', () => {
