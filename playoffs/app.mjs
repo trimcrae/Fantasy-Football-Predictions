@@ -5,7 +5,7 @@ import { applyFuturesQuotes } from './futures.mjs?v=20261205-scenario-audit';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-scenario-audit';
 import { createTreeExplorer } from './tree-ui.mjs?v=20261205-scenario-audit';
-import { createLiveFeed } from './live.mjs?v=20261205-scenario-audit';
+import { createLiveFeed } from './live.mjs?v=20261206-freshness';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 const ITERATIONS = 20000;
 const SEED = 20261205;
@@ -430,9 +430,14 @@ function renderSources() {
   else if (inProgress.some(g => isLiveProbability(g))) warnings = warnings.map(w => w.startsWith('Games in progress use the snapshot') ? 'Some in-progress probabilities are stale or still use pregame estimates. Each game identifies its source.' : w);
   if (!inProgress.length) warnings = warnings.filter(w => !w.startsWith('Games in progress use the snapshot'));
   const timestamp = new Date(data.asOf || data.generatedAt).getTime();
-  if (Number.isFinite(timestamp) && Date.now() - timestamp > 36 * 3600000) warnings.unshift(`This snapshot is more than 36 hours old (${dateLabel(data.asOf || data.generatedAt, { long: true })}). Games and prices may have changed.`);
-  $('notice').textContent = formatPercentText([...new Set(warnings)].join(' '));
-  $('notice').hidden = warnings.length === 0;
+  const oldSnapshot = Number.isFinite(timestamp) && Date.now() - timestamp > 36 * 3600000;
+  $('notice').textContent = oldSnapshot ? `Season snapshot: ${dateLabel(data.asOf || data.generatedAt)}. Some ratings or results may be out of date.` : '';
+  $('notice').hidden = !oldSnapshot;
+  // Build-time failures describe the saved snapshot, not the current live feed.
+  // Keep their details under the hood even after a browser refresh recovers.
+  $('snapshot-notes').innerHTML = [...new Set(warnings)].map(warning => `<li>${escapeHtml(formatPercentText(warning))}</li>`).join('');
+  $('snapshot-notes-heading').textContent = `Snapshot notes · ${dateLabel(data.generatedAt || data.asOf)}`;
+  $('snapshot-notes-section').hidden = warnings.length === 0;
   const sources = Array.isArray(data.sources) ? [...data.sources] : [];
   if (data.futures?.quotes?.length) {
     const quotes = data.futures.quotes, times = quotes.map(quote => quote.quoteAsOf).filter(Boolean).sort();
@@ -651,16 +656,36 @@ async function shareScenario() {
     $('share-url').focus(); $('share-url').select();
   }
 }
+function marketAgeLabel() {
+  const data = state.data;
+  if (!data) return '';
+  const times = [
+    ...data.games.filter(game => game.status !== 'final' && liveProvider(game) === 'Kalshi').map(liveQuoteTime),
+    ...(data.futures?.quotes || []).map(quote => quote.quoteAsOf),
+  ].map(value => Date.parse(value)).filter(value => Number.isFinite(value) && value <= Date.now() + 60000);
+  if (!times.length) return '';
+  const age = Math.max(0, Date.now() - Math.min(...times));
+  if (age < 60000) return 'Kalshi quotes just updated';
+  if (age < 3600000) return `Quotes up to ${Math.ceil(age / 60000)}m old`;
+  if (age < 86400000) return `Quotes up to ${Math.ceil(age / 3600000)}h old`;
+  return `Quotes up to ${Math.ceil(age / 86400000)}d old`;
+}
 function renderLiveStatus(status) {
   state.liveStatus = status;
-  $('live-feed-status').textContent = status.message || ({ live: 'Live game updates connected', idle: 'No live games right now', refreshing: 'Checking live games…', stale: 'Some live probabilities are stale', offline: 'Live feed unavailable', paused: 'Live updates paused while the page is hidden' }[status.state] || 'Live updates');
+  $('live-feed-status').textContent = status.message || ({ live: 'Live odds · updating automatically', idle: 'Odds update automatically', refreshing: 'Checking odds…', stale: 'Using saved odds · refreshing automatically', offline: 'Using saved odds · retrying automatically', paused: 'Updates resume when you return' }[status.state] || 'Automatic odds updates');
   $('live-feed-dot').className = `feed-dot ${status.state || 'idle'}`;
-  $('live-feed-checked').textContent = status.checkedAt ? `Last checked ${dateLabel(status.checkedAt)} · live games refresh about every 30 seconds` : 'Live games refresh about every 30 seconds; other times, every five minutes.';
+  const next = Date.parse(status.nextPollAt);
+  const cadence = Number.isFinite(next) ? `Next check ${new Date(next).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : status.state === 'refreshing' ? 'Checking now' : status.state === 'paused' ? ''
+      : status.liveGames ? 'Checks every 30 seconds' : 'Checks every 5 minutes';
+  $('live-feed-checked').textContent = [marketAgeLabel(), cadence].filter(Boolean).join(' · ');
+  $('live-refresh-diagnostic').textContent = status.diagnostic ? `Latest refresh: ${status.diagnostic}` : '';
+  $('live-refresh-diagnostic').hidden = !status.diagnostic;
   $('refresh-live').disabled = status.state === 'refreshing';
 }
 function applyLiveUpdate(update) {
   if (!update?.data || !state.data) return;
-  try { validateData(update.data); } catch (error) { renderLiveStatus({ state: 'offline', message: `A live update was rejected: ${error.message}` }); return; }
+  try { validateData(update.data); } catch (error) { renderLiveStatus({ state: 'offline', message: 'Using saved odds · retrying automatically', diagnostic: `A live update was rejected: ${error.message}` }); return; }
   const wasPaused = state.paused;
   state.data = update.data;
   state.teams = new Map(state.data.teams.map(team => [team.id, team]));

@@ -55,3 +55,10 @@
 .paths-stage>#tree-explorer{flex:1;min-height:0;min-width:0;margin:0;border:0;border-radius:0}
 .paths-dialog button:focus-visible,.paths-dialog select:focus-visible{outline-color:var(--team-secondary);outline-offset:2px}
 @media(max-width:360px){.paths-toolbar{gap:8px}.paths-team-label{gap:6px}.paths-team-label>span{font-size:12px}.paths-back{padding-left:7px;padding-right:7px;min-width:61px}}
+
+/* Refresh failures stay with the dated source details, below the simulator. */
+.source-notes{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.source-notes h4{margin:0 0 8px;color:var(--muted);font-size:inherit;font-weight:600}
+.source-notes ul{margin:0;padding-left:20px}
+.source-notes li+li{margin-top:8px}
+.source-notes,.source-diagnostic{overflow-wrap:anywhere}

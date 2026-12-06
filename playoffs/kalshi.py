@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -81,6 +82,27 @@ FUTURE_PRICE_BASES = {"bid_ask_midpoint", "bid_ask_midpoint_wide", "one_sided_bo
 
 class KalshiError(ValueError):
     """A safe-to-display public data or validation error."""
+
+    def __init__(self, message: str, *, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def retry_after_seconds(value: str | None, *, now: dt.datetime | None = None) -> float | None:
+    """Preserve an upstream retry delay for the caller; never sleep in a request."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        delay = float(value)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=UTC)
+            delay = max(0, (retry_at - (now or dt.datetime.now(UTC))).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            return None
+    return delay if math.isfinite(delay) and delay >= 0 else None
 
 
 def iso(value: dt.datetime) -> str:
@@ -169,7 +191,8 @@ def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status != 200:
-                raise KalshiError(f"Kalshi returned HTTP {response.status}")
+                raise KalshiError(f"Kalshi returned HTTP {response.status}",
+                                 retry_after=retry_after_seconds(response.headers.get("Retry-After")))
             content_type = response.headers.get("Content-Type", "").lower()
             # GitHub's trusted raw-file transport labels JSON files text/plain.
             # Direct Kalshi API requests retain the default JSON-only check.
@@ -185,7 +208,8 @@ def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False)
                 age = 0
             return _strict_json(body), {"fetchedAt": fetched_at, "cacheAgeSeconds": age}
     except urllib.error.HTTPError as error:
-        raise KalshiError(f"Kalshi returned HTTP {error.code}") from None
+        raise KalshiError(f"Kalshi returned HTTP {error.code}",
+                         retry_after=retry_after_seconds(error.headers.get("Retry-After") if error.headers else None)) from None
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise KalshiError(f"Kalshi request failed ({type(error).__name__})") from None
 

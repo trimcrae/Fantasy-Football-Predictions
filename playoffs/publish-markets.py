@@ -149,12 +149,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, default=ROOT / "playoffs/data/latest.json")
     parser.add_argument("--seconds", type=int, default=19800,
-                        help="Maximum polling duration during game windows; 5.5 hours by default")
-    parser.add_argument("--interval", type=int, default=30)
+                        help="Maximum polling duration; 5.5 hours by default, or 0 for one attempt")
+    parser.add_argument("--interval", type=int, default=30, help="Polling interval during game windows")
+    parser.add_argument("--idle-interval", type=int, default=300, help="Polling interval outside game windows")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and validate once without writing a git branch")
     arguments = parser.parse_args(argv)
-    if not 0 <= arguments.seconds <= 19800 or not 20 <= arguments.interval <= 60:
-        parser.error("Use a duration of 0–19,800 seconds and an interval of 20–60 seconds")
+    if (not 0 <= arguments.seconds <= 19800 or not 20 <= arguments.interval <= 60
+            or not 60 <= arguments.idle_interval <= 900):
+        parser.error("Use a duration of 0–19,800 seconds, a game interval of 20–60 seconds, and an idle interval of 60–900 seconds")
     schedule = json.loads(arguments.snapshot.read_text())
     if not isinstance(schedule.get("season"), int) or len(schedule.get("games", [])) != 272:
         parser.error("A complete published season snapshot is required")
@@ -162,13 +164,17 @@ def main(argv=None) -> int:
         print("No remaining regular-season games; no market publication is required.")
         return 0
     deadline = time.monotonic() + arguments.seconds
-    successful, failures = 0, 0
+    successful, failures, consecutive_failures = 0, 0, 0
     while True:
         started = time.monotonic()
+        retry_after = 0
         try:
             # A fully validated empty open-market response is meaningful: it
             # allows the client to distinguish unavailable books from an outage.
-            payload = fetch_snapshot(schedule["season"], allow_empty=True)
+            # Bound each fetch by the runner's remaining time. Single-attempt
+            # mode retains the exporter's ordinary request deadline.
+            fetch_budget = min(90, max(0, deadline - started)) if arguments.seconds else 90
+            payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget)
             if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
                 raise ValueError("Kalshi exporter returned a mismatched schema or season")
             if not isinstance(payload.get("markets"), list) or not payload.get("capturedAt"):
@@ -178,15 +184,27 @@ def main(argv=None) -> int:
                 return 0
             commit = publish(payload)
             successful += 1
+            consecutive_failures = 0
             print(f"Observed {len(payload['markets'])} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures at {payload['capturedAt']}; feed commit {commit[:8]}.", flush=True)
         except Exception as error:
             failures += 1
+            consecutive_failures += 1
+            retry_after = getattr(error, "retry_after", None) or 0
             print(f"::warning::Market refresh failed ({type(error).__name__}): {str(error)[:350]}. Previous public data is retained.", flush=True)
-        if arguments.dry_run or not active_window(schedule, dt.datetime.now(UTC)):
+        if arguments.dry_run or arguments.seconds == 0:
             break
-        delay = max(0, arguments.interval - (time.monotonic() - started))
+        # Keep the runner alive off hours too: scheduled Actions can arrive
+        # late, and one failed request must not end automatic recovery.
+        interval = arguments.interval if active_window(schedule, dt.datetime.now(UTC)) else arguments.idle_interval
+        if consecutive_failures:
+            backoff = min(900, interval * 2 ** min(consecutive_failures - 1, 8))
+            delay = max(backoff, retry_after)
+        else:
+            delay = max(0, interval - (time.monotonic() - started))
         if time.monotonic() + delay + 15 > deadline:
             break
+        if consecutive_failures:
+            print(f"Next automatic market attempt in {delay:.0f} seconds.", flush=True)
         time.sleep(delay)
     print(f"Market publisher finished: {successful} snapshots, {failures} failed attempts.")
     return 0 if successful else 1

@@ -1,17 +1,21 @@
 """Exercise publication against a local bare remote, without network or accounts."""
 import copy
+import contextlib
 import datetime as dt
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(MODULE_DIR))
+from kalshi import KalshiError
+
 SPEC = importlib.util.spec_from_file_location("market_publisher", MODULE_DIR / "publish-markets.py")
 publisher = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publisher)
@@ -119,6 +123,77 @@ class PublisherTests(unittest.TestCase):
         self.assertFalse(publisher.active_window({"games": [dict(game, status="final")]}, now))
         self.assertFalse(publisher.active_window({"games": [game]}, now - dt.timedelta(days=1)))
         self.assertFalse(publisher.active_window({"games": [game]}, now + dt.timedelta(days=1)))
+
+
+class PublisherLoopTests(unittest.TestCase):
+    """Use a virtual clock: no requests, git pushes, or real sleeping."""
+
+    payload = {"schemaVersion": 1, "season": 2026, "capturedAt": "2026-12-05T17:00:00Z", "markets": []}
+
+    def run_loop(self, *, seconds, active=False, effects=None):
+        clock, delays = [0.0], []
+
+        def sleep(delay):
+            delays.append(delay)
+            clock[0] += delay
+
+        fetcher = Mock(side_effect=effects, return_value=self.payload)
+        publication = Mock(return_value="12345678")
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "snapshot.json"
+            snapshot.write_text(json.dumps({"season": 2026, "games": [{"status": "scheduled"}] * 272}))
+            with patch.object(publisher, "fetch_snapshot", fetcher), patch.object(publisher, "publish", publication), \
+                    patch.object(publisher, "active_window", return_value=active), \
+                    patch.object(publisher.time, "monotonic", side_effect=lambda: clock[0]), \
+                    patch.object(publisher.time, "sleep", side_effect=sleep), contextlib.redirect_stdout(io.StringIO()):
+                result = publisher.main(["--snapshot", str(snapshot), "--seconds", str(seconds)])
+        return result, delays, fetcher, publication
+
+    def test_polls_between_games_and_uses_the_faster_game_window_cadence(self):
+        for active, seconds, expected in [(False, 620, [300, 300]), (True, 80, [30, 30])]:
+            with self.subTest(active=active):
+                result, delays, fetched, published = self.run_loop(seconds=seconds, active=active)
+                self.assertEqual(result, 0)
+                self.assertEqual(delays, expected)
+                self.assertEqual(fetched.call_count, 3)
+                self.assertEqual(published.call_count, 3)
+                self.assertEqual(fetched.call_args.kwargs["deadline_seconds"], 20)
+                self.assertTrue(all(call.args[0] is self.payload for call in published.call_args_list),
+                                "Polling must not rewrite the source observation timestamp")
+
+    def test_off_hours_rate_limit_recovers_in_the_same_runner(self):
+        failure = KalshiError("Kalshi returned HTTP 429")
+        result, delays, fetched, published = self.run_loop(seconds=400, effects=[failure, self.payload])
+        self.assertEqual(result, 0)
+        self.assertEqual(delays, [300])
+        self.assertEqual(fetched.call_count, 2)
+        published.assert_called_once_with(self.payload)
+
+    def test_consecutive_failures_back_off_before_publishing_the_next_good_snapshot(self):
+        failures = [RuntimeError("Temporary upstream failure") for _ in range(3)]
+        result, delays, fetched, published = self.run_loop(seconds=235, active=True, effects=[*failures, self.payload])
+        self.assertEqual(result, 0)
+        self.assertEqual(delays, [30, 60, 120])
+        self.assertEqual(fetched.call_count, 4)
+        published.assert_called_once_with(self.payload)
+
+    def test_retry_after_is_a_minimum_and_never_overruns_the_runner_deadline(self):
+        for retry_after, seconds, expected_delays, expected_calls in [(180, 220, [180], 2), (3600, 120, [], 1)]:
+            with self.subTest(retry_after=retry_after):
+                failure = KalshiError("Kalshi returned HTTP 429", retry_after=retry_after)
+                result, delays, fetched, published = self.run_loop(seconds=seconds, active=True,
+                    effects=[failure, self.payload])
+                self.assertEqual(delays, expected_delays)
+                self.assertEqual(fetched.call_count, expected_calls)
+                self.assertEqual(published.call_count, expected_calls - 1)
+                self.assertEqual(result, 0 if published.called else 1)
+
+    def test_zero_duration_remains_a_single_attempt(self):
+        result, delays, fetched, published = self.run_loop(seconds=0, effects=[RuntimeError("Temporary failure")])
+        self.assertEqual(result, 1)
+        self.assertEqual(delays, [])
+        self.assertEqual(fetched.call_count, 1)
+        published.assert_not_called()
 
 
 if __name__ == "__main__":
