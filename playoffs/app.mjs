@@ -1,10 +1,10 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261205-scenario-audit';
+import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261206-conference-host';
 import { applyFuturesQuotes } from './futures.mjs?v=20261205-scenario-audit';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261205-scenario-audit';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261205-scenario-audit';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261206-conference-host';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261206-conference-host';
 import { createLiveFeed } from './live.mjs?v=20261206-freshness';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 const ITERATIONS = 20000;
@@ -309,7 +309,9 @@ function renderGames() {
 }
 function renderSummary() {
   const row = getRow(state.result), baseline = getRow(state.baseline);
-  const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl']];
+  const conference = state.teams.get(state.team)?.conference || 'conference';
+  const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl'],
+    ['hostConference', `Host the ${conference} title game`]];
   $('summary-cards').innerHTML = labels.map(([key, label]) => {
     const samples = state.rawResult?.iterations || 0;
     const estimate = estimateFor(row, key, samples), baseEstimate = comparisonBaseline(key);
@@ -572,7 +574,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261205-scenario-audit', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261206-conference-host', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => handleWorkerMessage(data);
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker === worker) state.worker = null;

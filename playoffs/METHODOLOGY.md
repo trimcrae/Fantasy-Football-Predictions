@@ -272,6 +272,27 @@ The source is called `market-fit`, never Inpredictable, and the reason for fallb
 included in the warnings. This is our fallback using their broad modeling idea, not a
 reimplementation of all of their adjustments.
 
+## Hosting the conference championship
+
+For each simulated conference bracket, `hostConferenceCount` increments for the higher
+seed of the two surviving teams after the divisional round. Dividing by the number of
+valid seasons gives `hostConference`. The hosting counter consumes no random draw and
+does not change any existing simulated result. The site reports this percentage on the
+main summary, including conditional scenarios.
+
+The event requires reaching the conference title game and hosting it. The No. 1 seed
+first has to win its divisional-round game. A lower seed can host if it advances and
+higher seeds lose; the No. 7 seed cannot host. This follows the NFL’s championship
+[site-priority rule](https://static.clubs.nfl.com/image/upload/patriots/fvc6qgwyqlztq1muztpi.pdf#page=11).
+
+Hosting is not encoded in the existing seed × conference-winner × Super Bowl-winner
+joint cells. It is kept as a separate model estimate with a Wilson sampling interval,
+using the market-informed game inputs. The currently ingested Kalshi contracts have no
+exact conference-hosting event, so no conference-winner, seed, or other hosting quote
+is substituted. A missing hosting field in an older raw cache is unavailable rather
+than zero; the main worker supplies the new count in fresh simulations. Playoff
+elimination or a mathematically fixed No. 7 seed certifies hosting at exactly zero.
+
 ## Season futures and conditional forecasts
 
 ### Contract coverage and price convention

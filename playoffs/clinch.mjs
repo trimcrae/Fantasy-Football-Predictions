@@ -3,9 +3,9 @@
  * NFL rules: https://www.nfl.com/standings/tie-breaking-procedures
  * A missing certificate means unknown, never evidence of elimination.
  */
-import { rankSeason } from './engine.mjs?v=20261205-scenario-audit';
+import { rankSeason } from './engine.mjs?v=20261206-conference-host';
 
-export const CLINCH_VERSION = 2;
+export const CLINCH_VERSION = 3;
 const cache = new WeakMap();
 const less = (a, b) => a.units * b.games < b.units * a.games;
 const equal = (a, b) => a.units * b.games === b.units * a.games;
@@ -154,7 +154,7 @@ function augment(row) {
   if (row.bye?.probability === 1) { add('division', 1, row.bye.reason); add('playoff', 1, row.bye.reason); }
   if (row.division?.probability === 1) add('playoff', 1, row.division.reason);
   if (row.playoff?.probability === 0) {
-    for (const metric of ['division', 'bye', 'conference', 'champion']) add(metric, 0, row.playoff.reason);
+    for (const metric of ['division', 'bye', 'conference', 'champion', 'hostConference']) add(metric, 0, row.playoff.reason);
   }
   if (row.division?.probability === 0) add('bye', 0, row.division.reason);
   if (row.playoff) add('out', 1 - row.playoff.probability, row.playoff.reason);
@@ -166,6 +166,9 @@ function augment(row) {
     }
   }
   if (row.bye) add('seed1', row.bye.probability, row.bye.reason);
+  // The lowest seed always visits the other finalist. A No. 1 seed still has
+  // to win its divisional-round game, so seeding alone never proves hosting.
+  if (row.seed7?.probability === 1) add('hostConference', 0, row.seed7.reason);
   return row;
 }
 

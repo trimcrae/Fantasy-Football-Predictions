@@ -450,7 +450,7 @@ export function breakTie(data, teamIds, { type = 'conference', seed = 20261205 }
   return prepared.teams[winner].id;
 }
 
-function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex) {
+function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, hostCounts) {
   const positions = new Map(seeds.map((id, index) => [id, index]));
   let slot = 10000 + conferenceIndex * 32;
   const play = (home, away) => randomAt(seed ^ 0xbb67ae85, iteration, slot++)
@@ -464,6 +464,10 @@ function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex) {
   }
   while (alive.length > 1) {
     alive.sort((a, b) => positions.get(a) - positions.get(b));
+    // Only the higher seed that actually reaches the conference championship
+    // hosts it. Recording the final pairing consumes no additional random draw.
+    // A one-team synthetic conference has no championship game to host.
+    if (alive.length === 2) hostCounts[alive[0]]++;
     const winners = alive.length % 2 ? [alive.shift()] : [];
     while (alive.length) winners.push(play(alive.shift(), alive.pop()));
     alive = winners;
@@ -489,7 +493,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
   const n = prepared.n;
   const counts = {
     playoff: new Uint32Array(n), division: new Uint32Array(n), bye: new Uint32Array(n),
-    conference: new Uint32Array(n), champion: new Uint32Array(n),
+    conference: new Uint32Array(n), champion: new Uint32Array(n), hostConference: new Uint32Array(n),
     seeds: new Uint32Array(n * 7), joint: new Uint32Array(n * 24), wins: new Float64Array(n),
   };
   const impactGames = trackImpacts ? prepared.future.filter(game => !forced.has(game.index)) : [];
@@ -514,6 +518,8 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
         playoff: counts.playoff[id] / denominator, division: counts.division[id] / denominator,
         bye: counts.bye[id] / denominator, conference: counts.conference[id] / denominator,
         champion: counts.champion[id] / denominator,
+        hostConference: counts.hostConference[id] / denominator,
+        hostConferenceCount: counts.hostConference[id],
         seeds: Array.from(counts.seeds.subarray(id * 7, id * 7 + 7), count => count / denominator),
         // Index = seed * 3 + stage; seed0 means miss, stage0/1/2 means
         // no conference title / conference title only / Super Bowl champion.
@@ -579,7 +585,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
               focusWonBye = index === 0;
             }
           });
-          const winner = conferencePlayoffs(prepared, seeds, numericSeed, iterations, conferenceIndex++);
+          const winner = conferencePlayoffs(prepared, seeds, numericSeed, iterations, conferenceIndex++, counts.hostConference);
           if (winner !== undefined) {
             counts.conference[winner]++;
             postseasonStages[winner] = 1;

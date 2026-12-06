@@ -62,3 +62,10 @@
 .source-notes ul{margin:0;padding-left:20px}
 .source-notes li+li{margin-top:8px}
 .source-notes,.source-diagnostic{overflow-wrap:anywhere}
+
+/* Keep the fifth headline compact and full width on mobile. */
+.summary-card[data-metric="hostConference"]{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);padding:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+.summary-card[data-metric="hostConference"] .summary-label{grid-column:1;grid-row:1}
+.summary-card[data-metric="hostConference"] .summary-value{grid-column:2;grid-row:1/3;margin:0;text-align:right}
+.summary-card[data-metric="hostConference"] .summary-detail{grid-column:1;grid-row:2}
+.summary-card[data-metric="hostConference"] .summary-uncertainty{grid-column:1/-1;margin-top:6px}

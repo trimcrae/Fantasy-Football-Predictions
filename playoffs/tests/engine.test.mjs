@@ -34,6 +34,17 @@ function syntheticSeason() {
   return { season: 2026, model: { homeFieldPoints: 1.5, spreadSigma: 13.5, tieProbability: 0 }, teams, games };
 }
 
+function fixedSevenSeeds() {
+  const divisions = ['East', 'North', 'South', 'West', 'East', 'North', 'South'];
+  const teams = divisions.map((division, index) => team(`S${index + 1}`, division));
+  const outcomes = [];
+  // Distinct records 6–0 through 0–6 give fixed seeds with four division winners.
+  for (let first = 0; first < 7; first++) for (let second = first + 1; second < 7; second++) {
+    outcomes.push([teams[first].id, teams[second].id]);
+  }
+  return fixture(teams, outcomes);
+}
+
 test('ties are half a win in standings; final scores cannot be overwritten by picks', () => {
   const data = fixture([team('A'), team('B'), team('C')], [['A', 'B'], ['A', 'C', 20, 20]]);
   const standings = currentStandings(data).standings;
@@ -185,9 +196,11 @@ test('each conference sends four division champions and three wildcards', () => 
   close(result.teams.reduce((sum, row) => sum + row.playoff, 0), 14);
   close(result.teams.reduce((sum, row) => sum + row.division, 0), 8);
   close(result.teams.reduce((sum, row) => sum + row.bye, 0), 2);
+  close(result.teams.reduce((sum, row) => sum + row.hostConference, 0), 2);
   close(result.teams.reduce((sum, row) => sum + row.conference, 0), 2);
   close(result.teams.reduce((sum, row) => sum + row.champion, 0), 1);
   for (const conference of ['A', 'N']) {
+    close(result.teams.filter(row => row.id.startsWith(conference)).reduce((sum, row) => sum + row.hostConference, 0), 1);
     for (let seed = 0; seed < 7; seed++) {
       close(result.teams.filter(row => row.id.startsWith(conference)).reduce((sum, row) => sum + row.seeds[seed], 0), 1);
     }
@@ -196,6 +209,9 @@ test('each conference sends four division champions and three wildcards', () => 
     close(row.seeds.reduce((a, b) => a + b, 0), row.playoff);
     close(row.seeds.slice(0, 4).reduce((a, b) => a + b, 0), row.division);
     assert.ok(row.champion <= row.conference && row.conference <= row.playoff);
+    assert.ok(row.hostConference <= row.playoff);
+    assert.equal(row.hostConference, row.hostConferenceCount / result.iterations);
+    assert.ok(Number.isInteger(row.hostConferenceCount));
     assert.ok(row.expectedWins >= 0 && row.expectedWins <= 17);
   }
   for (const impact of result.impacts) {
@@ -207,6 +223,74 @@ test('each conference sends four division champions and three wildcards', () => 
       close(weighted, focus[metric]);
     }
   }
+});
+
+test('the No. 1 seed hosts only after reaching the conference championship; other draws stay unchanged', () => {
+  const data = fixedSevenSeeds();
+  const result = createSimulator(data, { seed: 701, trackImpacts: false }).run(1000);
+  const top = result.teams[0];
+  assert.equal(top.bye, 1);
+  assert.ok(top.hostConference > 0 && top.hostConference < 1);
+  assert.ok(top.hostConference > top.conference);
+  // Recorded before adding the hosting counter: logging the final pairing
+  // must not consume a draw or change any conference champion.
+  assert.deepEqual(result.teams.map(row => Math.round(row.conference * result.iterations)),
+    [306, 153, 156, 106, 105, 85, 89]);
+
+  data.teams[0].rating = -1000;
+  const eliminatedInDivisionalRound = createSimulator(data, { seed: 701 }).run(40).teams[0];
+  assert.equal(eliminatedInDivisionalRound.bye, 1);
+  assert.equal(eliminatedInDivisionalRound.hostConference, 0);
+  assert.equal(eliminatedInDivisionalRound.hostConferenceCount, 0);
+});
+
+test('a No. 6 seed can host after higher seeds lose, but a No. 7 seed never hosts', () => {
+  const data = fixedSevenSeeds();
+  data.teams[5].rating = 1000;
+  data.teams[6].rating = 900;
+  const result = createSimulator(data).run(40);
+  assert.equal(result.teams[5].seeds[5], 1);
+  assert.equal(result.teams[5].hostConference, 1);
+  assert.equal(result.teams[5].hostConferenceCount, 40);
+  assert.equal(result.teams[6].seeds[6], 1);
+  assert.equal(result.teams[6].hostConference, 0);
+  assert.equal(result.teams.reduce((sum, row) => sum + row.hostConferenceCount, 0), 40);
+
+  data.teams[5].rating = 0;
+  data.teams[6].rating = 1000;
+  const roadChampion = createSimulator(data).run(40).teams[6];
+  assert.equal(roadChampion.conference, 1);
+  assert.equal(roadChampion.hostConference, 0);
+});
+
+test('forced regular-season picks change the hosting branch with a full conditional sample', () => {
+  const data = fixedSevenSeeds();
+  data.teams[5].rating = 1000;
+  data.teams[6].rating = 900;
+  const game = data.games.find(game => game.home === 'S6' && game.away === 'S7');
+  game.status = 'scheduled'; game.homeWinProbability = 0; game.tieProbability = 0;
+  for (const pick of ['S6', 'S7']) {
+    const simulator = createSimulator(data, { picks: { [game.id]: pick } });
+    simulator.run(15);
+    const result = simulator.run(25);
+    assert.equal(result.iterations, 40);
+    const host = result.teams.find(row => row.id === pick);
+    const visitor = result.teams.find(row => row.id === (pick === 'S6' ? 'S7' : 'S6'));
+    assert.equal(host.seeds[5], 1);
+    assert.equal(host.hostConference, 1);
+    assert.equal(host.hostConferenceCount, 40);
+    assert.equal(visitor.seeds[6], 1);
+    assert.equal(visitor.hostConference, 0);
+    assert.equal(result.teams.find(row => row.id === 'S6').conference, 1);
+  }
+});
+
+test('small synthetic conferences record a host only when a championship game is played', () => {
+  const data = fixture([team('A'), team('B'), team('C', 'East', 'NFC')], [['A', 'B']]);
+  const result = createSimulator(data).run(30);
+  assert.deepEqual(result.teams.map(row => row.hostConferenceCount), [30, 0, 0]);
+  assert.equal(result.teams[2].conference, 1);
+  assert.equal(result.teams[2].hostConference, 0);
 });
 
 test('chunked simulation is identical to a single run with the same seed', () => {
