@@ -487,6 +487,46 @@ therefore labelled **vs. model baseline** and compare conditional simulations wi
 raw, unpicked simulation using the same inputs. The switch from a quoted price to a
 conditional model estimate must not appear as an effect of selecting a game.
 
+### Dedicated No. 1 seed starting point
+
+The general futures fit can improve its overall objective while leaving a particular
+No. 1 seed market outside its book: that market was averaged with other seed constraints.
+[`first-seed.mjs`](first-seed.mjs) therefore adds a focused fit for the selected team
+before any hypothetical picks are applied. Its target is the actual dedicated No. 1
+midpoint, with equivalent seed-1 quotes as a fallback. The accepted general futures
+snapshot is the starting input, not a previously applied residual adjustment.
+
+One bounded spread-point adjustment changes only that team's remaining **unpriced**
+regular-season game probabilities. A positive adjustment raises its win chance; a
+negative adjustment lowers it. Venue/rest effects, tie probabilities, direct game
+quotes, confirmed results, and all team/postseason ratings remain unchanged. The
+same effective snapshot drives the main worker, leverage, tree forecasts, and path
+likelihoods, including scenarios that fix other teams' games. A new selected team
+uses its own No. 1 market constraint; arbitrary collections of raw futures midpoints
+are not assumed to form one feasible conference distribution.
+
+The fitter uses common random numbers, 20,000 seasons per evaluation, a bounded
+one-dimensional bracket/secant search, and a separate 30,000–50,000-season check.
+Training targets a residual within 0.15 percentage point. Independent acceptance
+uses the larger of 0.2 percentage point and the validation interval radius, and
+checks improvement against the original model on that same independent seed.
+Thus the direct market starting quote is exact while the simulated fit has sampling
+uncertainty. A target outside the available adjustment range, no unpriced games,
+or a mathematical certainty is reported as such; no displayed probability is
+artificially shifted to hide an infeasible fit.
+
+The main worker prepares this snapshot once, before creating its baseline or any
+scenario accumulator. The app rejects obsolete preparation replies. Its live feed
+retains separate source inputs so residual offsets cannot compound. The fit cache
+includes numeric source inputs, the selected team's target, adjustable-game identities,
+random seed, and fitter version. Timestamp-only updates preserve the fit; a new
+direct game quote locks that game even if its numeric probability is unchanged.
+
+Accepted No. 1 scenarios are labelled **Kalshi-anchored** and their main-page changes
+use the actual quote as the baseline. They remain ordinary, unweighted season
+frequencies: one No. 1 seed per conference, unchanged tiebreaking, and structural
+zero/one outcomes. No rare terminal-state likelihood ratios are introduced.
+
 ### Sampling uncertainty
 
 Conditional probabilities are unweighted sample frequencies and use Wilson intervals
@@ -644,8 +684,9 @@ raw unpicked reference. It is keyed to the simulation inputs, effective selected
 random seed and model version. Team ratings and division assignments, ordered game
 probabilities and final scores, venue and model parameters all affect the key. Display
 metadata such as a fresh retrieval timestamp or the running game clock does not. A
-futures-only quote update leaves the conditional branch frequencies unchanged; it does
-not require rerunning the raw seasons. Accepted rating changes from a new offline fit
+futures-only quote update ordinarily leaves the conditional branch frequencies unchanged.
+A change to the selected team's No. 1 target prepares a newly fitted game model;
+affected accumulators then restart. Accepted rating changes from a new offline fit
 do change the raw simulation key. The browser uses the saved cache only for the
 matching unmodified scenario. Changing any selected results
 or material live probabilities requests fresh conditional branches for the
@@ -675,17 +716,14 @@ among those three goals, excluding championship odds. Available market estimates
 inform the initial fallback before full simulation results arrive. A chosen goal
 remains stable until the picks, model inputs, or numeric futures prices change.
 
-The overall footer identifies direct market quotes separately from scenario-model
-estimates and gives the unpicked model reference when it is available. That reference
-means all picks cleared. Conditional win/loss changes belong to this model reference;
-they need not average to a separately quoted Kalshi future. For example, in the
-December 7, 8:41 AM EST snapshot, Buffalo's direct No. 1 seed quote was 58%, while
-the model baseline was about 61%. Picking a win at Green Bay gave about 71%, and a
-loss about 48%. The model's changes were about +9 and −13 percentage points. Comparing
-those branches with the market quote instead made them look like +13 and −10.
-The game-probability-weighted win, loss, and tie branches reproduced the model
-baseline within 0.1 percentage point in the targeted audit. This display clarification
-does not alter game probabilities or conditional season simulations.
+The overall footer identifies the probability source. Accepted No. 1 forecasts show
+**Kalshi-anchored** and the actual starting quote. Other model estimates retain their
+unpicked reference where appropriate; that reference means all picks cleared.
+The December 7 Bills–Packers audit motivated this fit: previously the market starting
+number was about 58% but the game model started around 61%, producing about 71% after
+a win and 48% after a loss. Fitting the unpriced games to the market changed the
+conditional model itself, producing about 68% after a win and 44% after a loss in
+the checked snapshot. The Packers game's quoted odds were unchanged.
 
 Every complete combination is simulated with the same picks for **other teams'
 games** held fixed, then all of the followed team's outcomes in that combination
@@ -738,8 +776,12 @@ The snapshot workflow publishes raw results for every complete W/L path of teams
 with eight or fewer remaining games. The browser validates their simulation-input
 fingerprint, then reads the saved conditional frequencies and mathematical certificates.
 Own-team picks reuse the existing conditional paths. Changes to other-team picks,
-game odds, or results invalidate this cache; futures-price changes can refresh the
-unpicked market baseline without changing conditional frequencies. Displayed values
+game odds, or results ordinarily invalidate this cache. A narrowly validated exception
+preserves complete leaf samples after the No. 1 fit: every changed game must be an
+own-team game forced at every cached endpoint, and restoring only those probabilities
+must recover the exact original simulation fingerprint. Ratings, external games,
+ties, and results cannot use this exception. Current node keys and path likelihoods
+use the new fit, and the old unpicked baseline is discarded. Displayed values
 are published after a complete initial run, and
 remain steady during unrelated background refinement. Explicit refinement replaces
 the old value only when it finishes. The footer's overall probability includes ties:

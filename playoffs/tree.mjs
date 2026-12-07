@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261206-conference-host';
-import { scenarioKey } from './leverage.mjs?v=20261206-conference-host';
+import { createSimulator, normalCDF } from './engine.mjs?v=20261207-first-seed-anchor';
+import { scenarioKey } from './leverage.mjs?v=20261207-first-seed-anchor';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261206-conference-host';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261207-first-seed-anchor';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

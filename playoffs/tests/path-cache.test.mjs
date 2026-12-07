@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createTreeModel } from '../tree.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { projectPrecomputedPaths, terminalPathNodes, PATH_CACHE_SCHEMA_VERSION } from '../path-cache.mjs';
+import { createSimulator, normalCDF } from '../engine.mjs';
+import { applyFirstSeedCalibration, firstSeedCalibrationKey, FIRST_SEED_CALIBRATION_VERSION } from '../first-seed.mjs';
 
 function fixture() {
   const ids = ['BUF','NE','MIA','KC','DEN'];
@@ -59,5 +61,83 @@ test('partial, under-sampled, duplicate or inconsistent saved path sets are reje
   ]) {
     const damaged = structuredClone(payload); mutate(damaged);
     assert.equal(projectPrecomputedPaths(data, damaged, { team: 'BUF' }), null);
+  }
+});
+
+test('an own-game market fit reuses forced leaves with new likelihoods but never their old baseline', () => {
+  const { data, payload } = fixture(), samples = payload.iterationsPerPath;
+  data.model = { tieProbability: 0, homeFieldPoints: 1.5, spreadSigma: 13.5 };
+  data.games = data.games.map(game => {
+    let low = -10, high = 10;
+    for (let i = 0; i < 60; i++) {
+      const middle = (low + high) / 2;
+      if (normalCDF(middle) < game.homeWinProbability) low = middle;
+      else high = middle;
+    }
+    return { ...game, homeMargin: (low + high) / 2 * data.model.spreadSigma,
+      probabilitySource: game.id === 'external' ? 'kalshi' : 'rating' };
+  });
+  const before = createTreeModel(data, { team: 'BUF', overview: true });
+  const baseline = createSimulator(data, { seed: payload.seed, trackImpacts: false }).run(samples);
+  const target = baseline.teams.find(row => row.id === 'BUF').bye - .03;
+  data.futures = { schemaVersion: 1, season: data.season, capturedAt: data.generatedAt,
+    source: { fetchedAt: data.generatedAt, status: 'ok' }, quotes: [{ teamId: 'BUF', metric: 'bye',
+    probability: target, yesBid: target - .005, yesAsk: target + .005,
+    quoteAsOf: data.generatedAt, status: 'active' }] };
+  payload.snapshotKey = snapshotKey(data);
+  payload.baseline = baseline;
+  const originals = new Map();
+  payload.teams[0].paths = terminalPathNodes(before).map(node => {
+    const result = createSimulator(data, { picks: node.picks, focusTeam: 'BUF', seed: payload.seed,
+      trackImpacts: false }).run(samples);
+    originals.set(node.id, result);
+    return { nodeId: node.id, row: result.teams.find(row => row.id === 'BUF'),
+      deepTiebreakCount: result.deepTiebreakCount };
+  });
+  // This test isolates cache invariance from optimizer acceptance. Replay a
+  // structurally valid one-point plan, then compare its actual season samples.
+  const pointOffset = -1;
+  const gameAdjustments = data.games.filter(game => game.id !== 'external').map(game => {
+    const homeMargin = game.homeMargin + (game.home === 'BUF' ? pointOffset : -pointOffset);
+    return { gameId: game.id, home: game.home, away: game.away,
+      original: { homeWinProbability: game.homeWinProbability, homeMargin: game.homeMargin },
+      fitted: { homeWinProbability: normalCDF(homeMargin / data.model.spreadSigma), homeMargin } };
+  });
+  const fitted = applyFirstSeedCalibration(data, { version: FIRST_SEED_CALIBRATION_VERSION,
+    key: firstSeedCalibrationKey(data, { team: 'BUF', seed: payload.seed }), sourceKey: payload.snapshotKey,
+    focusTeam: 'BUF', seed: payload.seed, target, pointOffset, status: 'accepted',
+    changedGameIds: gameAdjustments.map(entry => entry.gameId), gameAdjustments });
+  assert.ok(fitted);
+  assert.notEqual(snapshotKey(fitted), payload.snapshotKey, 'the fixture must actually move the game model');
+  const after = createTreeModel(fitted, { team: 'BUF', overview: true });
+  const result = projectPrecomputedPaths(fitted, payload, { team: 'BUF' });
+  assert.ok(result, 'the complete forced paths remain valid');
+  assert.equal(result.baselineResult, null, 'the unpicked model changed and must be recomputed');
+  assert.equal(result.size, 4);
+  for (const node of terminalPathNodes(after)) {
+    const oldNode = terminalPathNodes(before).find(old => old.id === node.id);
+    const direct = createSimulator(fitted, { picks: node.picks, focusTeam: 'BUF', seed: payload.seed,
+      trackImpacts: false }).run(samples);
+    assert.deepEqual(direct.teams, originals.get(node.id).teams,
+      'every sampled team outcome is unchanged when all fitted games are forced');
+    assert.equal(result.has(oldNode.key), false);
+    assert.equal(result.get(node.key).nodeKey, node.key);
+    assert.equal(result.get(node.key).cumulativeProbability, node.cumulativeProbability);
+    assert.notEqual(node.cumulativeProbability, oldNode.cumulativeProbability);
+    assert.equal(result.get(node.key).estimates.bye.probability, direct.teams.find(row => row.id === 'BUF').bye);
+  }
+  assert.equal(projectPrecomputedPaths(fitted, payload, { team: 'BUF', picks: { external: 'KC' } }), null);
+  for (const mutate of [
+    value => { value.teams[0].rating += .1; },
+    value => { value.games.find(game => game.id === 'external').homeWinProbability = .55; },
+    value => { value.games[0].tieProbability = .01; },
+    value => Object.assign(value.games[0], { status: 'final', homeScore: 24, awayScore: 17 }),
+    value => Object.assign(value.games[0], { probabilitySource: 'kalshi', homeWinProbability: .9 }),
+    value => { value.model.firstSeedCalibration.focusTeam = 'NE'; },
+    value => { value.model.firstSeedCalibration.key += ':stale'; },
+  ]) {
+    const changed = structuredClone(fitted); mutate(changed);
+    assert.equal(projectPrecomputedPaths(changed, payload, { team: 'BUF' }), null,
+      'the own-game exception must not admit unrelated or obsolete inputs');
   }
 });

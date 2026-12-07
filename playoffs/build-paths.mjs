@@ -5,9 +5,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { createSimulator } from './engine.mjs?v=20261206-conference-host';
-import { createTreeModel } from './tree.mjs?v=20261206-conference-host';
-import { snapshotKey } from './leverage.mjs?v=20261206-conference-host';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
+import { createTreeModel } from './tree.mjs?v=20261207-first-seed-anchor';
+import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));

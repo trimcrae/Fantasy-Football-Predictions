@@ -1,6 +1,6 @@
-import { createSimulator } from './engine.mjs?v=20261206-conference-host';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
 import { differenceInterval } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261206-conference-host';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261207-first-seed-anchor';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

@@ -1,23 +1,63 @@
-import { createSimulator } from './engine.mjs?v=20261206-conference-host';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey } from './leverage.mjs?v=20261206-conference-host';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261206-conference-host';
+import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261207-first-seed-anchor';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
+import { applyFirstSeedCalibration, firstSeedCalibrationKey, fitFirstSeedSnapshot } from './first-seed.mjs?v=20261207-first-seed-anchor';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
 const BATCH = 2000;
 let data = null, seed = 20261205, baseline = null, baselineResult = null;
-let main = null, scheduled = false, tickNumber = 0;
+let main = null, scheduled = false, tickNumber = 0, pumpTimer = null;
 const baselineSnapshots = new Map();
 const branchJobs = new Map();
 const branchRequests = new Map();
+const preparedSnapshots = new Map();
 const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
 const compactBaseline = result => ({ iterations: result.iterations, teams: result.teams,
   deepTiebreakRate: result.deepTiebreakRate, deepTiebreakCount: result.deepTiebreakCount });
 const teamRow = (result, team) => result?.teams?.find(row => row.id === team);
 const chooseGoal = row => !row || row.playoff < .995 ? 'playoff'
   : row.division < .995 ? 'division' : row.bye < .995 ? 'bye' : 'champion';
+
+function clearWork() {
+  if (pumpTimer !== null) clearTimeout(pumpTimer);
+  pumpTimer = null; scheduled = false; tickNumber = 0;
+  data = null; baseline = null; baselineResult = null; main = null;
+  baselineSnapshots.clear(); branchJobs.clear(); branchRequests.clear();
+}
+
+function initialize(snapshot, nextSeed) {
+  // Construct first, so malformed data can never leave a usable old simulator.
+  const nextBaseline = createSimulator(snapshot, { picks: {}, focusTeam: 'BUF', seed: nextSeed });
+  data = snapshot; seed = nextSeed; baseline = nextBaseline;
+}
+
+function prepareSnapshot(message) {
+  // Preparation is the model boundary. Old scenario/branch timers must stop even
+  // when validation or fitting fails; the caller explicitly submits the next run.
+  clearWork();
+  const source = message.data, focusTeam = message.focusTeam, nextSeed = message.seed ?? 20261205;
+  if (!source || !Array.isArray(source.teams) || !Array.isArray(source.games)
+      || !source.teams.some(team => team.id === focusTeam)) {
+    throw new Error('Preparing scenarios needs a season snapshot and a team in that snapshot.');
+  }
+  const sourceKey = snapshotKey(source);
+  const calibrationKey = firstSeedCalibrationKey(source, { team: focusTeam, seed: nextSeed });
+  const cached = preparedSnapshots.get(calibrationKey);
+  let effective = cached ? applyFirstSeedCalibration(source, cached) : null;
+  const cacheHit = Boolean(effective);
+  if (!effective) effective = fitFirstSeedSnapshot(source, { team: focusTeam, seed: nextSeed, baselineResult: message.baseline,
+      onProgress: progress => self.postMessage({ type: 'preparing', generation: message.generation,
+        focusTeam, sourceKey, calibrationKey, progress }) });
+  initialize(effective, nextSeed);
+  preparedSnapshots.delete(calibrationKey);
+  preparedSnapshots.set(calibrationKey, effective.model.firstSeedCalibration);
+  while (preparedSnapshots.size > 8) preparedSnapshots.delete(preparedSnapshots.keys().next().value);
+  self.postMessage({ type: 'prepared', generation: message.generation, focusTeam, sourceKey,
+    calibrationKey, data: effective, cached: cacheHit });
+}
 
 function runBaselineTo(target) {
   while ((baselineResult?.iterations || 0) < target) {
@@ -50,7 +90,7 @@ function ensurePump() {
   if (scheduled) return;
   if (!main?.running && !branchRequests.size) return;
   scheduled = true;
-  setTimeout(tick, 0);
+  pumpTimer = setTimeout(tick, 0);
 }
 function mainStep() {
   if (!main?.running) return;
@@ -114,7 +154,7 @@ function branchStep() {
   } else branchRequests.set(requestId, request);
 }
 function tick() {
-  scheduled = false;
+  scheduled = false; pumpTimer = null;
   try {
     // First estimate gets priority; thereafter alternate to keep both tools moving.
     if (main?.running && ((main.result?.iterations || 0) < 20000 || !branchRequests.size || tickNumber++ % 2 === 0)) mainStep();
@@ -133,11 +173,10 @@ function tick() {
   ensurePump();
 }
 function accept(message) {
+  if (!message || typeof message !== 'object') throw new Error('The worker needs a message object.');
+  if (message.type === 'prepare') { prepareSnapshot(message); return; }
   if (message.type === 'init') {
-    data = message.data; seed = message.seed ?? 20261205;
-    baseline = createSimulator(data, { picks: {}, focusTeam: 'BUF', seed });
-    baselineResult = null; main = null;
-    baselineSnapshots.clear(); branchJobs.clear(); branchRequests.clear();
+    clearWork(); initialize(message.data, message.seed ?? 20261205);
     self.postMessage({ type: 'ready' }); return;
   }
   if (!data) throw new Error('The worker needs a season snapshot before it can calculate.');
@@ -203,6 +242,7 @@ function accept(message) {
 }
 self.onmessage = ({ data: message }) => {
   try { accept(message); }
-  catch (error) { self.postMessage({ type: 'error', runId: message.runId ?? main?.runId,
-    requestId: message.requestId, message: error instanceof Error ? error.message : String(error) }); }
+  catch (error) { self.postMessage({ type: 'error', runId: message?.runId ?? main?.runId,
+    requestId: message?.requestId, generation: message?.generation,
+    message: error instanceof Error ? error.message : String(error) }); }
 };

@@ -1,5 +1,5 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261206-conference-host';
-import { futuresKey } from './anchors.mjs?v=20261206-conference-host';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261207-first-seed-anchor';
+import { futuresKey } from './anchors.mjs?v=20261207-first-seed-anchor';
 import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
