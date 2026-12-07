@@ -253,10 +253,22 @@ class KalshiExporterTests(unittest.TestCase):
         with mock.patch.object(kalshi.urllib.request, "urlopen", side_effect=error) as opened, \
                 mock.patch.object(kalshi.time, "sleep") as sleeping, self.assertRaises(kalshi.KalshiError) as caught:
             kalshi.fetch_json(kalshi.SOURCE_URL)
-        self.assertEqual(str(caught.exception), "Kalshi returned HTTP 429")
+        self.assertIn("Kalshi returned HTTP 429 for KXNFLGAME", str(caught.exception))
         self.assertEqual(caught.exception.retry_after, 180)
         self.assertEqual(opened.call_count, 1)
         sleeping.assert_not_called()
+
+    def test_http_rate_limit_preserves_documented_bucket_headers(self):
+        error = kalshi.urllib.error.HTTPError(kalshi.SOURCE_URL, 429, "Too many requests",
+            {"X-RateLimit-Limit": "20", "X-RateLimit-Remaining": "0",
+             "X-RateLimit-Reset": "1.5", "X-RateLimit-Cost": "10"}, None)
+        with mock.patch.object(kalshi.urllib.request, "urlopen", side_effect=error), \
+                self.assertRaises(kalshi.KalshiError) as caught:
+            kalshi.fetch_json(kalshi.SOURCE_URL)
+        self.assertEqual(caught.exception.status_code, 429)
+        self.assertEqual(caught.exception.retry_after, 1.5)
+        self.assertEqual(caught.exception.rate_limit["remaining"], 0)
+        self.assertIn("reset=1.5", str(caught.exception))
 
     def test_retry_after_accepts_http_dates_and_ignores_invalid_values(self):
         self.assertEqual(kalshi.retry_after_seconds("Sat, 05 Dec 2026 17:17:58 GMT", now=NOW), 180)

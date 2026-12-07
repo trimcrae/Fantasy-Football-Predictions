@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
 from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
-                    fetch_json as fetch_kalshi_json, validate_futures, KalshiError,
+                    fetch_json as fetch_kalshi_json, validate_futures, merge_futures_snapshots, KalshiError,
                     timestamp as kalshi_timestamp, event_date as kalshi_event_date,
                     expected_event_ticker as kalshi_event_ticker,
                     _trim_market as validate_kalshi_market_row,
@@ -484,9 +484,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
     futures = None
     if kalshi_payload is not None and "futures" in kalshi_payload:
         try:
-            futures = validate_futures(kalshi_payload["futures"], season, now=now)
-            if len(futures["quotes"]) != len(kalshi_payload["futures"].get("quotes", [])):
-                raise KalshiError("Some futures observations failed validation; preserving the prior collection")
+            futures = validate_snapshot_futures(kalshi_payload["futures"], season, now=now)
         except KalshiError:
             futures = None
             warnings.append("Kalshi futures refresh unavailable; last known season markets will be retained with their observation times.")
@@ -545,7 +543,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
             "url": "https://kalshi.com/nfl/playoff-bracket",
             "fetchedAt": futures.get("source", {}).get("fetchedAt", futures["capturedAt"]),
             "asOf": min((quote["quoteAsOf"] for quote in futures["quotes"]), default=None),
-            "status": "fresh", "contracts": len(futures["quotes"]),
+            "status": "partial" if futures.get("stale") else "fresh", "contracts": len(futures["quotes"]),
             "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities."})
         if transport.get("url"):
             sources[1].update(publicationUrl=transport["url"], publicationRetrievedAt=transport.get("fetchedAt"))
@@ -570,6 +568,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
     }
     if futures is not None:
         payload["futures"] = futures
+        annotate_futures_freshness(payload)
     validate_snapshot(payload)
     return payload
 
@@ -649,9 +648,66 @@ def retain_scheduled_kalshi_quotes(payload: dict, previous: dict | None):
     payload["warnings"].append(f"Game market refresh unavailable. {len(retained)} matching scheduled-game Kalshi quotes are retained as stale; their original observation times are unchanged.")
 
 
+def validate_snapshot_futures(original: dict, season: int, *, now: dt.datetime) -> dict:
+    """Independent refreshes may carry old valid rows; corruption remains fatal."""
+    partial = isinstance(original, dict) and "completedSeries" in original
+    clean = validate_futures(original, season, now=now,
+        max_age_seconds=float("inf") if partial else 900)
+    if len(clean["quotes"]) != len(original.get("quotes", [])):
+        raise KalshiError("Some futures observations are stale or invalid; preserving the prior collection")
+    if partial:
+        # The shared publisher merge validates per-family completion clocks.
+        # An old carried row must not suppress a newly observed first-seed quote.
+        clean = merge_futures_snapshots(None, clean, now=now)
+        if clean is None:
+            raise KalshiError("The partial futures collection has no successful observation")
+        clean["quotes"] = [dict(row, stale=bool(row.get("stale"))
+            or (now - kalshi_timestamp(row["quoteAsOf"])).total_seconds() > 900) for row in clean["quotes"]]
+        clean["stale"] = any(row["stale"] for row in clean["quotes"])
+    return clean
+
+
+def annotate_futures_freshness(payload: dict):
+    """Expose mixed observation ages and make the fitter's stale skip explicit."""
+    futures = payload.get("futures")
+    if not futures or "completedSeries" not in futures:
+        return
+    now = kalshi_timestamp(payload["generatedAt"])
+    futures["quotes"] = [dict(row, stale=bool(row.get("stale"))
+        or (now - kalshi_timestamp(row["quoteAsOf"])).total_seconds() > 900) for row in futures["quotes"]]
+    stale_count = sum(bool(row["stale"]) for row in futures["quotes"])
+    futures["stale"] = stale_count > 0
+    source = next((row for row in payload["sources"] if row.get("name") == "Kalshi NFL season markets"), None)
+    if source is None:
+        source = {"name": "Kalshi NFL season markets", "url": "https://kalshi.com/nfl/playoff-bracket"}
+        payload["sources"].append(source)
+    source.update(fetchedAt=futures.get("source", {}).get("fetchedAt", futures["capturedAt"]),
+        asOf=min((row["quoteAsOf"] for row in futures["quotes"]), default=None),
+        status="stale" if stale_count == len(futures["quotes"]) and stale_count else "partial" if stale_count else "fresh",
+        contracts=len(futures["quotes"]), freshContracts=len(futures["quotes"]) - stale_count,
+        staleContracts=stale_count)
+    if stale_count:
+        warning = "Some season markets retain older observations at their original times. Futures fitting is skipped while the collection contains stale quotes."
+        if warning not in payload["warnings"]:
+            payload["warnings"].append(warning)
+
+
 def write_snapshot(payload: dict, destination: Path):
     previous = json.loads(destination.read_text()) if destination.exists() else None
     retain_scheduled_kalshi_quotes(payload, previous)
+    if isinstance(payload.get("futures"), dict) and "completedSeries" in payload["futures"]:
+        prior_futures = None
+        if previous and previous.get("season") == payload["season"] and previous.get("futures"):
+            try:
+                prior_futures = validate_futures(previous["futures"], payload["season"],
+                    now=kalshi_timestamp(payload["generatedAt"]), max_age_seconds=float("inf"))
+                if len(prior_futures["quotes"]) != len(previous["futures"].get("quotes", [])):
+                    prior_futures = None
+            except KalshiError:
+                pass
+        payload["futures"] = merge_futures_snapshots(prior_futures, payload["futures"],
+            now=kalshi_timestamp(payload["generatedAt"]))
+        annotate_futures_freshness(payload)
     if ("futures" not in payload and previous and previous.get("season") == payload["season"]
             and previous.get("futures")):
         try:
@@ -705,7 +761,7 @@ def safe_error(exc: Exception) -> str:
 
 
 def validate_published_kalshi(payload: dict, season: int, *, now: dt.datetime) -> dict:
-    """Accept a complete, fresh public publication without refreshing quote times.
+    """Accept independent fresh observations without refreshing carried clocks.
 
     This is an alternate transport for the same anonymous Kalshi export, not a
     second price source. Game-specific matching and the stricter two-minute live
@@ -714,8 +770,19 @@ def validate_published_kalshi(payload: dict, season: int, *, now: dt.datetime) -
     if (not isinstance(payload, dict) or payload.get("schemaVersion") != 1
             or payload.get("season") != season or not isinstance(payload.get("markets"), list)):
         raise KalshiError("Published Kalshi feed has an invalid schema or season")
-    if not payload["markets"]:
-        raise KalshiError("Published Kalshi feed has no game markets; refusing to replace a complete snapshot")
+    original_futures = payload.get("futures")
+    partial = isinstance(original_futures, dict) and "completedSeries" in original_futures
+    if not partial and (not isinstance(original_futures, dict) or original_futures.get("stale")
+            or original_futures.get("status") == "stale"
+            or (isinstance(original_futures.get("source"), dict)
+                and original_futures["source"].get("status") == "stale")
+            or not isinstance(original_futures.get("quotes"), list) or not original_futures["quotes"]
+            or any(not isinstance(row, dict) or row.get("stale") for row in original_futures["quotes"])):
+        raise KalshiError("Published Kalshi futures are missing, empty, malformed, or explicitly stale")
+    futures = validate_snapshot_futures(original_futures, season, now=now)
+    fresh_futures = partial and bool(futures.get("completedSeries"))
+    if not payload["markets"] and not fresh_futures:
+        raise KalshiError("Published Kalshi feed has no game markets or independently refreshed futures")
     source = payload.get("source")
     if not isinstance(source, dict):
         raise KalshiError("Published Kalshi source metadata is missing")
@@ -733,7 +800,8 @@ def validate_published_kalshi(payload: dict, season: int, *, now: dt.datetime) -
     observed = min(captured, fetched) - dt.timedelta(seconds=cache_age)
     age = (now - observed).total_seconds()
     if (captured > fetched or captured > now + dt.timedelta(seconds=30)
-            or fetched > now + dt.timedelta(seconds=30) or age < -30 or age > 900):
+            or fetched > now + dt.timedelta(seconds=30) or age < -30
+            or age > 900 and not fresh_futures):
         raise KalshiError("Published Kalshi game observations are stale or have inconsistent timestamps")
     rows, tickers = [], set()
     for raw in payload["markets"]:
@@ -745,17 +813,6 @@ def validate_published_kalshi(payload: dict, season: int, *, now: dt.datetime) -
         if day.year - (day.month < 3) != season:
             raise KalshiError("Published Kalshi game contract belongs to another season")
         rows.append(row)
-    original_futures = payload.get("futures")
-    if (not isinstance(original_futures, dict) or original_futures.get("stale")
-            or original_futures.get("status") == "stale"
-            or (isinstance(original_futures.get("source"), dict)
-                and original_futures["source"].get("status") == "stale")
-            or not isinstance(original_futures.get("quotes"), list) or not original_futures["quotes"]
-            or any(not isinstance(row, dict) or row.get("stale") for row in original_futures["quotes"])):
-        raise KalshiError("Published Kalshi futures are missing, empty, malformed, or explicitly stale")
-    futures = validate_futures(original_futures, season, now=now, max_age_seconds=900)
-    if len(futures["quotes"]) != len(original_futures["quotes"]):
-        raise KalshiError("Published Kalshi futures include stale or invalid contracts; refusing a partial collection")
     return dict(payload, markets=rows, futures=futures)
 
 

@@ -72,6 +72,18 @@ test('unpicked baselines match every coherent available quote exactly, including
   assert.equal(raw.teams[0].champion, .14);
 });
 
+test('a dedicated No.1 seed quote directly anchors bye and equivalent seed aliases before simulation', () => {
+  const data = dataFixture([{ metric: 'bye', probability: .58, ticker: 'KXNFL1SEED-AFC26-BUF' }]);
+  const row = projectResult(data, null).teams.find(team => team.id === 'BUF');
+  for (const metric of ['bye', 'seed1', 'seedLe1']) {
+    const estimate = estimateFor(row, metric);
+    assert.equal(estimate.probability, .58);
+    assert.equal(estimate.source, 'market');
+    assert.equal(estimate.anchor.ticker, 'KXNFL1SEED-AFC26-BUF');
+    assert.equal(estimate.interval, null);
+  }
+});
+
 test('conditional scenarios preserve game-model frequencies instead of transporting futures priors', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'champion', probability: .1 }]);
   const raw = resultFixture();

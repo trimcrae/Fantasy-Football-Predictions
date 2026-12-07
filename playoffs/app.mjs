@@ -1,11 +1,11 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
 import { projectResult, estimateFor, modelEstimateFor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261206-conference-host';
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-scenario-audit';
+import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261206-conference-host';
 import { createTreeExplorer } from './tree-ui.mjs?v=20261206-conference-host';
-import { createLiveFeed } from './live.mjs?v=20261206-freshness';
+import { createLiveFeed } from './live.mjs?v=20261207-market-refresh';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 const ITERATIONS = 20000;
 const SEED = 20261205;
@@ -63,7 +63,7 @@ function estimateCaption(estimate) {
     } catch { /* Retain the source label without an invalid link. */ }
   }
   const pieces = [label];
-  if (anchor && (anchor.stale || state.data?.futures?.stale)) pieces.push('Last known quote · refresh delayed');
+  if ([anchor, ...(estimate.contributors || [])].some(quote => quote?.stale)) pieces.push('Last known quote · refresh delayed');
   if (anchor?.quoteAsOf) pieces.push(`Quote checked ${escapeHtml(dateLabel(anchor.quoteAsOf))}`);
   if (estimate.interval) pieces.push(`95% range ${escapeHtml(estimateInterval(estimate))}`);
   const effective = effectiveSamplesLabel(estimate);
@@ -708,14 +708,25 @@ function applyLiveUpdate(update) {
     reprojectResults(); renderResults(); renderSampling();
     renderGames(); renderSources(); updateExplorers();
   }
+  if (update.snapshotChanged) {
+    const generation = state.data.generatedAt;
+    fetch(new URL('./data/paths.json', import.meta.url), { cache: 'no-cache' })
+      .then(response => response.ok ? response.json() : null)
+      .then(paths => {
+        if (!paths || state.data.generatedAt !== generation) return;
+        state.precomputedPaths = paths;
+        state.treeExplorer?.updatePrecomputed(paths);
+      }).catch(() => { /* Keep usable saved paths if this independent download fails. */ });
+  }
 }
 function setupLiveFeed() {
   if (state.liveFeed) return;
-  state.liveFeed = createLiveFeed({ getData: () => state.data, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus });
+  state.liveFeed = createLiveFeed({ getData: () => state.data, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus,
+    snapshotUrl: new URL('./data/latest.json', import.meta.url), validateSnapshot: validateData });
   state.liveFeed.start();
 }
 function installEvents() {
-  $('refresh-live').addEventListener('click', () => state.liveFeed?.refresh());
+  $('refresh-live').addEventListener('click', () => state.liveFeed?.refresh({ snapshot: true }));
   $('team-select').addEventListener('change', event => selectTeam(event.target.value));
   $('paths-team-select').addEventListener('change', event => selectTeam(event.target.value));
   document.querySelectorAll('[data-open-paths]').forEach(link => link.addEventListener('click', event => {

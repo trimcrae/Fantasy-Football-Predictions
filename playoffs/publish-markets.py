@@ -14,7 +14,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from kalshi import fetch_snapshot
+from kalshi import fetch_snapshot, merge_futures_snapshots
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_REF = "refs/heads/live-odds"
@@ -86,10 +86,41 @@ def publication_advances(previous: dict, payload: dict) -> bool:
     before, after = publication_clocks(previous), publication_clocks(payload)
     if "futures" in before and "futures" not in after:
         return False  # Missing is an outage; an explicitly empty list is allowed.
-    common = before.keys() & after.keys()
+    # A newly discovered contract may have an older observation than existing
+    # contracts. Compare each retained clock, not the changing collection's min.
+    common = before.keys() & after.keys() - {"futures-observed"}
     if any(after[key] < before[key] for key in common):
         return False
     return any(key not in before or observed > before[key] for key, observed in after.items())
+
+
+def merge_publication(previous: dict | None, incoming: dict) -> dict:
+    """Merge independent successful components against the latest git parent."""
+    if not incoming.get("partial"):
+        return incoming  # Existing complete exporters keep their strict contract.
+    if previous and previous.get("season") != incoming.get("season"):
+        previous = None
+    games_complete = incoming.get("gamesComplete") is True
+    if games_complete and (not isinstance(incoming.get("markets"), list) or not incoming.get("capturedAt")):
+        raise ValueError("A completed game collection is incomplete")
+    use_games = games_complete and (not previous or observation_time(incoming) >= observation_time(previous))
+    if not use_games and previous is None:
+        raise ValueError("No previously observed game collection is available yet")
+    merged = dict(incoming if use_games else previous)
+    old_futures = previous.get("futures") if previous else None
+    incoming_futures = incoming.get("futures")
+    if incoming_futures is not None:
+        futures = merge_futures_snapshots(old_futures, incoming_futures)
+        if futures is not None:
+            merged["futures"] = futures
+        else:
+            merged.pop("futures", None)
+    elif old_futures is not None:
+        merged["futures"] = old_futures
+    merged["refreshErrors"] = incoming.get("refreshErrors", [])
+    merged.pop("partial", None)
+    merged.pop("gamesComplete", None)
+    return merged
 
 
 def active_window(data: dict, now: dt.datetime) -> bool:
@@ -110,13 +141,11 @@ def active_window(data: dict, now: dt.datetime) -> bool:
 
 def publish(payload: dict) -> str:
     """Append a data-only commit, using a lease-free fast-forward push."""
-    content = json.dumps(payload, separators=(",", ":"), allow_nan=False) + "\n"
-    blob = run_git("hash-object", "-w", "--stdin", input_text=content)
     readme = run_git("hash-object", "-w", "--stdin", input_text=README)
-    tree = run_git("mktree", input_text=f"100644 blob {readme}\tREADME.md\n100644 blob {blob}\tkalshi.json\n")
     for attempt in range(3):
         remote = run_git("ls-remote", "--heads", "origin", DATA_REF)
         parent = remote.split()[0] if remote else None
+        previous = None
         if parent:
             run_git("fetch", "--no-tags", "--depth=1", "origin", DATA_REF)
             parent = run_git("rev-parse", "FETCH_HEAD")
@@ -125,8 +154,12 @@ def publish(payload: dict) -> str:
                 raise RuntimeError("live-odds contains unrelated files; refusing to replace that branch's tree")
             if "kalshi.json" in existing_files:
                 previous = json.loads(run_git("show", f"{parent}:kalshi.json"))
-                if previous.get("season") == payload.get("season") and not publication_advances(previous, payload):
-                    return parent  # Preserve newer games/futures; do not drop a futures-only advance.
+        candidate = merge_publication(previous, payload)
+        if previous and previous.get("season") == candidate.get("season") and not publication_advances(previous, candidate):
+            return parent
+        content = json.dumps(candidate, separators=(",", ":"), allow_nan=False) + "\n"
+        blob = run_git("hash-object", "-w", "--stdin", input_text=content)
+        tree = run_git("mktree", input_text=f"100644 blob {readme}\tREADME.md\n100644 blob {blob}\tkalshi.json\n")
         author = dict(os.environ, GIT_AUTHOR_NAME="github-actions[bot]",
                       GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com",
                       GIT_COMMITTER_NAME="github-actions[bot]",
@@ -134,7 +167,7 @@ def publish(payload: dict) -> str:
         arguments = ["commit-tree", tree]
         if parent:
             arguments += ["-p", parent]
-        commit = run_git(*arguments, input_text=f"Refresh public Kalshi quotes {payload['capturedAt']}\n", environment=author)
+        commit = run_git(*arguments, input_text=f"Refresh public Kalshi quotes {candidate['capturedAt']}\n", environment=author)
         try:
             run_git("push", "origin", f"{commit}:{DATA_REF}")
             return commit
@@ -164,6 +197,7 @@ def main(argv=None) -> int:
         print("No remaining regular-season games; no market publication is required.")
         return 0
     deadline = time.monotonic() + arguments.seconds
+    next_full_futures = 0
     successful, failures, consecutive_failures = 0, 0, 0
     while True:
         started = time.monotonic()
@@ -174,18 +208,32 @@ def main(argv=None) -> int:
             # Bound each fetch by the runner's remaining time. Single-attempt
             # mode retains the exporter's ordinary request deadline.
             fetch_budget = min(90, max(0, deadline - started)) if arguments.seconds else 90
-            payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget)
+            full_futures = started >= next_full_futures
+            payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget,
+                allow_partial=True, futures_series=None if full_futures else ("KXNFL1SEED",))
+            if full_futures:
+                next_full_futures = started + arguments.idle_interval
             if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
                 raise ValueError("Kalshi exporter returned a mismatched schema or season")
-            if not isinstance(payload.get("markets"), list) or not payload.get("capturedAt"):
+            if (not payload.get("partial") and
+                    (not isinstance(payload.get("markets"), list) or not payload.get("capturedAt"))):
                 raise ValueError("Kalshi exporter returned an incomplete payload")
             if arguments.dry_run:
-                print(f"Validated {len(payload['markets'])} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures at {payload['capturedAt']}; no branch changes.")
-                return 0
+                print(f"Validated {len(payload.get('markets', []))} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures; no branch changes.")
+                return 1 if payload.get("refreshErrors") else 0
             commit = publish(payload)
             successful += 1
-            consecutive_failures = 0
-            print(f"Observed {len(payload['markets'])} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures at {payload['capturedAt']}; feed commit {commit[:8]}.", flush=True)
+            errors = payload.get("refreshErrors", [])
+            retry_after = max((row.get("retryAfterSeconds") or 0 for row in errors), default=0)
+            if errors:
+                failures += 1
+                for row in errors:
+                    print(f"::warning::{row['component']} refresh failed: {row['message'][:300]}. Its previous observations are retained.", flush=True)
+            if any(row.get("statusCode") == 429 for row in errors) or retry_after:
+                consecutive_failures += 1
+            else:
+                consecutive_failures = 0
+            print(f"Observed {len(payload.get('markets', []))} game contracts and {len(payload.get('futures', {}).get('quotes', []))} futures; feed commit {commit[:8]}.", flush=True)
         except Exception as error:
             failures += 1
             consecutive_failures += 1
