@@ -659,10 +659,12 @@ it does not keep filtering an inadequate cohort.
 
 ### Branching team paths
 
-Paths opens a full-screen tree that fits the phone width. Two sides spreads the
-first game's win and loss branches outward from one center; Left → right provides
-a conventional horizontal alternative. One win/loss probability pie per game sits
-in a compact strip. Tapping a game cycles Open → Win → Loss → Open.
+Paths opens a full-screen tree that fits the phone width. With five or fewer games,
+it starts at the left edge and branches right toward one column of results. With
+six or more, Two sides spreads the first game's win and loss branches outward from
+one center. Either layout can be chosen manually; picks and quote refreshes retain
+that choice until the team or remaining-game count changes. One win/loss probability
+pie per game sits in a compact strip. Tapping a game cycles Open → Win → Loss → Open.
 A selected game becomes a solid green or red pie. Conflicting branches and complete
 combinations remain visible in gray. Back preserves picks and restores the main page.
 
@@ -713,7 +715,8 @@ is capped at eight games (511 prefixes), with an explicit notice for longer sche
 every remaining game stays editable, and incomplete boundaries are never presented
 as complete final combinations. The six-game example retains all 127 prefixes and
 64 terminal results. Layout changes preserve selections and accumulated estimates.
-Two sides uses 32 endpoint rows on each side for six games; longer schedules can
+Five games use 32 endpoint rows in a single left-to-right tree. Two sides uses
+32 endpoint rows on each side for six games; longer schedules can
 scroll vertically while keeping the entire diagram within the phone width.
 The work queue and accumulator cache are bounded. If an accumulator
 is evicted, its count restarts honestly. Confirmed final results remain immutable,
