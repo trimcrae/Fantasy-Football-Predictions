@@ -9,9 +9,9 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { createSimulator } from './engine.mjs?v=20261206-conference-host';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
-import { clinchedOutcomes } from './clinch.mjs?v=20261206-conference-host';
+import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-anchor';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;
@@ -235,6 +235,14 @@ function directQuote(quotes, metric, slots) {
   return null;
 }
 
+/** A market fitted into the game inputs, never a terminal probability multiplier. */
+export function firstSeedMarketAnchor(data, team) {
+  const fit = data?.model?.firstSeedCalibration;
+  if (!fit || fit.focusTeam !== team || !['accepted', 'aligned'].includes(fit.status)) return null;
+  const anchor = directQuote(cleanQuotes(data).filter(quote => quote.teamId === team), 'bye', divisionSlots(data, team));
+  return anchor && Number.isFinite(fit.target) && Math.abs(anchor.probability - fit.target) < 1e-10 ? anchor.quote : null;
+}
+
 function rawProbability(row, metric) {
   if (!row) return null;
   if (metric === 'hostConference') return finiteProbability(row.hostConference) ? row.hostConference : null;
@@ -310,9 +318,14 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
     // model already fits unquoted games to futures without changing quoted games.
     const estimates = Object.fromEntries(metrics.map(metric => [metric,
       { ...modelEstimateFor(row, metric, samples, { divisionSlots: slots }), source: 'conditional-model' }]));
+    const firstSeedAnchor = firstSeedMarketAnchor(data, row.id);
+    if (firstSeedAnchor) for (const metric of ['bye', 'seed1', 'seedLe1']) {
+      if (estimates[metric]) estimates[metric] = { ...estimates[metric],
+        source: 'conditional-market-model', anchor: firstSeedAnchor, contributors: [firstSeedAnchor] };
+    }
     const projected = { ...row, estimates, coherentEstimates: estimates,
       calibration: { status: 'conditional-model', warnings: [], adjustments: [],
-        baselineSamples: 0, marketMetrics: [], method: 'fixed-game-probabilities' } };
+        baselineSamples: 0, marketMetrics: firstSeedAnchor ? ['bye'] : [], method: 'fixed-game-probabilities' } };
     for (const metric of ROW_METRICS) {
       if (estimates[metric]) projected[metric] = estimates[metric].probability;
     }

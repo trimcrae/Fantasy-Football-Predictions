@@ -1,11 +1,11 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261206-conference-host';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261207-first-seed-anchor';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
-import { futuresKey, estimateFor } from './anchors.mjs?v=20261206-conference-host';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261206-conference-host';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261206-conference-host';
-import { clinchedOutcomes } from './clinch.mjs?v=20261206-conference-host';
-import { snapshotKey } from './leverage.mjs?v=20261206-conference-host';
+import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261207-first-seed-anchor';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261207-first-seed-anchor';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261207-first-seed-anchor';
+import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-anchor';
+import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -46,7 +46,7 @@ function sector(start, fraction, color) {
 export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) {
   if (!container) throw new Error('A tree container is required.');
   const state = { model: null, metric: 'playoff', metricHint: null, precisionMode: 'auto', generation: 0,
-    active: false, visible: typeof IntersectionObserver !== 'function', fullViewport: false,
+    active: false, visible: typeof IntersectionObserver !== 'function', fullViewport: false, preparing: false,
     userPaused: false, paused: false, queued: 0, worker: null, fallback: null,
     observer: null, resizeObserver: null, destroyed: false, paintTimer: null,
     nodes: [], nodeMap: new Map(), leaves: [], estimates: new Map(), statuses: new Map(), proofs: new Map(), refining: new Set(),
@@ -140,7 +140,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   }
   function unpickedModelReference() {
     const saved = state.savedBaseline?.estimates?.[state.metric];
-    if (state.precomputedMatch && state.savedBaseline.iterations >= TREE_INITIAL_SAMPLES
+    if (state.precomputedMatch && state.savedBaseline?.iterations >= TREE_INITIAL_SAMPLES
         && Number.isFinite(saved?.rawProbability)) {
       return { probability: saved.rawProbability, samples: state.savedBaseline.iterations };
     }
@@ -156,6 +156,14 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       ? { compact: 'Clinched', description: 'Mathematically clinched.' }
       : { compact: 'Eliminated', description: 'Mathematically eliminated.' };
     const selected = Object.keys(picks()).length > 0;
+    const anchor = state.metric === 'bye' && firstSeedMarketAnchor(state.model.data, state.model.team);
+    if (anchor) {
+      const starting = formatPercent(anchor.probability);
+      return { compact: selected ? `Kalshi-anchored · Baseline ${starting}` : 'Kalshi quote',
+        description: selected
+          ? `Scenario model fitted to the Kalshi No. 1 seed starting quote of ${starting} before any picks. Posted game odds stay fixed; unpriced future games supply the adjustment.`
+          : `Kalshi No. 1 seed quote ${starting}. The scenario model is fitted to this starting point before your picks.` };
+    }
     const source = estimate.source === 'market' ? 'Kalshi quote' : selected ? 'Scenario model'
       : estimate.source === 'market-calibrated' ? 'Market-informed model' : 'Model estimate';
     const baseline = unpickedModelReference();
@@ -342,9 +350,10 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   function configure() {
     send({ type: 'configure', data: state.model.data, picks: state.model.basePicks, team: state.model.team,
       seed: state.model.seed, metric: state.metric, precisionMode: state.precisionMode,
-      paused: state.userPaused || !state.visible, overview: true });
+      paused: state.preparing || state.userPaused || !state.visible, overview: true });
   }
   function requestLeaves() {
+    if (state.preparing) return;
     if (!state.active || !state.model) return;
     const ordered = [...state.leaves].sort((a, b) => Number(b.id === state.focused) - Number(a.id === state.focused)
       || Number(compatible(b)) - Number(compatible(a)) || b.cumulativeProbability - a.cumulativeProbability);
@@ -385,7 +394,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261206-conference-host', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261207-first-seed-anchor', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
@@ -435,7 +444,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       const visible = state.fullViewport || entries.some(entry => entry.isIntersecting);
       if (visible === state.visible) return;
       state.visible = visible;
-      if (visible && state.model) { if (!state.active) activate(); else if (!state.userPaused) send({ type: 'resume' }); }
+      if (visible && state.model) { if (!state.active) activate(); else if (!state.preparing && !state.userPaused) send({ type: 'resume' }); }
       else if (state.active) send({ type: 'pause' });
     }, { rootMargin: '40px 0px', threshold: .1 });
     state.observer.observe(container);
@@ -443,9 +452,15 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   render();
   return {
     resize,
+    setPreparing(preparing) {
+      state.preparing = Boolean(preparing);
+      container.classList[state.preparing ? 'add' : 'remove']('market-fit-pending');
+      container.setAttribute('aria-busy', String(state.preparing));
+      if (state.model && state.active) { configure(); if (!state.preparing) requestLeaves(); }
+    },
     setViewport(open) {
       state.fullViewport = Boolean(open);
-      if (open) { state.visible = true; if (!state.active) activate(); else if (!state.userPaused) send({ type: 'resume' }); }
+      if (open) { state.visible = true; if (!state.active) activate(); else if (!state.preparing && !state.userPaused) send({ type: 'resume' }); }
       resize();
     },
     updatePrecomputed(payload) {

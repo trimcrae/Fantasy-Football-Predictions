@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 import { createSimulator } from '../engine.mjs';
 import { projectResult } from '../anchors.mjs';
+import { firstSeedCalibrationKey } from '../first-seed.mjs';
+import { snapshotKey } from '../leverage.mjs';
 
 // Run the actual browser worker module behind a small Node message adapter.
 const entry = new URL('../worker.mjs', import.meta.url).href;
@@ -28,6 +30,25 @@ function syntheticData() {
     ].map(game => ({ ...game, status: 'scheduled', homeWinProbability: 0.5, tieProbability: 0 }))
       .concat({ id: 'finished', home: 'B', away: 'C', status: 'final', homeScore: 17, awayScore: 10 }),
   };
+}
+
+function firstSeedData() {
+  const data = syntheticData(), observed = new Date(Date.now() - 60000).toISOString();
+  data.schemaVersion = 1; data.season = 2026; data.generatedAt = observed;
+  data.games = data.games.map(game => game.status === 'final' ? game : {
+    ...game, probabilitySource: 'rating', homeMargin: 0, probabilityAsOf: observed,
+  });
+  // In this small AFC, the BUF–A winner takes No.1 regardless of the other
+  // games. That gives the fitter an identifiable, genuinely adjustable target.
+  data.games[2] = { ...data.games[2], probabilitySource: 'kalshi', homeWinProbability: .7,
+    homeMargin: 7, probabilityDetail: 'Published game quote', homeMoneyline: -233 };
+  data.futures = { schemaVersion: 1, season: 2026, capturedAt: observed, quotes: [
+    { teamId: 'BUF', metric: 'bye', probability: .60, yesBid: .59, yesAsk: .61,
+      status: 'active', ticker: 'KXNFL1SEED-AFC26-BUF', quoteAsOf: observed,
+      seriesTicker: 'KXNFL1SEED', eventTicker: 'KXNFL1SEED-AFC26', priceBasis: 'bid_ask_midpoint', spread: .02,
+      marketUrl: 'https://kalshi.com/markets/kxnfl1seed/afc-number-1-seed/kxnfl1seed-afc26' },
+  ] };
+  return data;
 }
 
 function harness(t) {
@@ -163,4 +184,100 @@ test('quoted baseline completes at20k and futures refreshes preserve baseline an
   for (const team of preserved.result.teams) {
     assert.equal(team.jointCounts.reduce((sum, count) => sum + count, 0), preserved.result.iterations);
   }
+});
+
+test('prepare fits once and all baseline, picked, and leverage samples use that exact snapshot', async t => {
+  const h = harness(t), source = firstSeedData(), seed = 0;
+  const prepared = await h.send({ type: 'prepare', generation: 10, data: source, focusTeam: 'BUF', seed },
+    message => message.type === 'prepared' && message.generation === 10);
+  assert.equal(prepared.focusTeam, 'BUF'); assert.equal(prepared.cached, false);
+  assert.equal(prepared.sourceKey, snapshotKey(source));
+  assert.equal(prepared.calibrationKey, firstSeedCalibrationKey(source, { team: 'BUF', seed }));
+  assert.deepEqual(prepared.data.teams, source.teams);
+  for (const game of source.games.filter(game => game.status === 'final' || game.probabilitySource === 'kalshi')) {
+    assert.deepEqual(prepared.data.games.find(candidate => candidate.id === game.id), game);
+  }
+  assert.notEqual(prepared.data.games[0].homeWinProbability, source.games[0].homeWinProbability);
+  const preparationMessages = h.messages.filter(message => ['prepared', 'preparing'].includes(message.type)).length;
+
+  const complete = await h.send({ type: 'scenario', runId: 101, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+    message => message.type === 'complete' && message.runId === 101);
+  assert.equal(complete.result.iterations, 20000);
+  const expected = createSimulator(prepared.data, { seed }).run(20000);
+  assert.deepEqual(complete.result.teams, expected.teams);
+  assert.deepEqual(complete.baseline.teams, expected.teams);
+
+  const picks = { g1: 'A', g3: 'BUF' };
+  const picked = await h.send({ type: 'scenario', runId: 102, picks, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+    message => message.type === 'progress' && message.runId === 102);
+  assert.deepEqual(picked.result.teams, createSimulator(prepared.data, { seed, picks }).run(picked.result.iterations).teams);
+  assert.deepEqual(picked.baseline.teams, createSimulator(prepared.data, { seed }).run(picked.baseline.iterations).teams);
+  assert.equal(picked.baseline.iterations, picked.result.iterations);
+  await h.send({ type: 'pause', runId: 102 }, message => message.type === 'paused' && message.runId === 102);
+
+  const branch = await h.send({ type: 'leverage', requestId: 'prepared-branches', games: ['g1'], picks: {}, iterations: 20000 },
+    message => message.type === 'leverageProgress' && message.requestId === 'prepared-branches');
+  const n = branch.result.iterationsPerBranch;
+  assert.deepEqual(branch.result.raw.homeResult.teams,
+    createSimulator(prepared.data, { seed, picks: { g1: 'BUF' }, focusTeam: 'BUF', trackImpacts: false }).run(n).teams);
+  assert.deepEqual(branch.result.raw.awayResult.teams,
+    createSimulator(prepared.data, { seed, picks: { g1: 'A' }, focusTeam: 'A', trackImpacts: false }).run(n).teams);
+  assert.equal(h.messages.filter(message => ['prepared', 'preparing'].includes(message.type)).length, preparationMessages);
+});
+
+test('prepare cancels old work, refreshes cache metadata, and refits changed numeric targets', async t => {
+  const h = harness(t), source = firstSeedData(), seed = 42;
+  const first = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'BUF', seed },
+    message => message.type === 'prepared' && message.generation === 1);
+  await h.send({ type: 'scenario', runId: 201, picks: { g3: 'BUF' }, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
+    message => message.type === 'progress' && message.runId === 201);
+  h.post({ type: 'leverage', requestId: 'obsolete-branches', games: ['g1'], picks: {}, iterations: 1000000 });
+
+  const refreshedSource = structuredClone(source), observed = new Date().toISOString();
+  refreshedSource.generatedAt = observed; refreshedSource.futures.capturedAt = observed;
+  refreshedSource.futures.quotes[0].quoteAsOf = observed;
+  refreshedSource.futures.quotes.push({ teamId: 'BUF', metric: 'champion', probability: .2,
+    yesBid: .19, yesAsk: .21, status: 'active', quoteAsOf: observed });
+  const refreshed = await h.send({ type: 'prepare', generation: 2, data: refreshedSource, focusTeam: 'BUF', seed },
+    message => message.type === 'prepared' && message.generation === 2);
+  assert.equal(refreshed.cached, true);
+  assert.equal(refreshed.calibrationKey, first.calibrationKey);
+  assert.deepEqual(refreshed.data.futures, refreshedSource.futures);
+  assert.equal(refreshed.data.generatedAt, observed);
+  assert.equal(snapshotKey(refreshed.data), snapshotKey(first.data));
+  const after = h.messages.length;
+  h.post({ type: 'resume', runId: 201 });
+  const current = await h.send({ type: 'scenario', runId: 202, picks: { g4: 'C' }, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
+    message => message.type === 'progress' && message.runId === 202);
+  assert.equal(h.messages.slice(after).some(message => message.runId === 201 || message.requestId === 'obsolete-branches'), false);
+  assert.equal(current.result.iterations, 2000);
+  assert.deepEqual(current.result.teams,
+    createSimulator(refreshed.data, { seed, picks: { g4: 'C' } }).run(current.result.iterations).teams);
+
+  const repricedSource = structuredClone(refreshedSource);
+  Object.assign(repricedSource.futures.quotes[0], { probability: .62, yesBid: .61, yesAsk: .63 });
+  const repriced = await h.send({ type: 'prepare', generation: 3, data: repricedSource, focusTeam: 'BUF', seed },
+    message => message.type === 'prepared' && message.generation === 3);
+  assert.equal(repriced.cached, false);
+  assert.notEqual(repriced.calibrationKey, refreshed.calibrationKey);
+  assert.notEqual(repriced.data.games[0].homeWinProbability, refreshed.data.games[0].homeWinProbability);
+  assert.deepEqual(repriced.data.games[2], source.games[2]);
+});
+
+test('malformed preparation reports its generation and does not leave an old simulator running', async t => {
+  const h = harness(t), data = syntheticData();
+  await h.send({ type: 'init', data, seed: 0 }, message => message.type === 'ready');
+  await h.send({ type: 'scenario', runId: 301, picks: { g3: 'BUF' }, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+    message => message.type === 'progress' && message.runId === 301);
+  const invalid = await h.send({ type: 'prepare', generation: 4, data: null, focusTeam: 'BUF', seed: 0 },
+    message => message.type === 'error' && message.generation === 4);
+  assert.match(invalid.message, /season snapshot/);
+  const after = h.messages.length;
+  const uninitialized = await h.send({ type: 'scenario', runId: 302, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+    message => message.type === 'error' && message.runId === 302);
+  assert.match(uninitialized.message, /season snapshot/);
+  assert.equal(h.messages.slice(after).some(message => message.runId === 301), false);
+  const badTeam = await h.send({ type: 'prepare', generation: 5, data, focusTeam: 'unknown', seed: 0 },
+    message => message.type === 'error' && message.generation === 5);
+  assert.match(badTeam.message, /team in that snapshot/);
 });

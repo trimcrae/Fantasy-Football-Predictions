@@ -9,6 +9,13 @@
 }
 .path-tree * { box-sizing: border-box; }
 .path-tree [hidden] { display: none !important; }
+.market-fit-pending { position: relative; min-height: 100px; pointer-events: none; }
+.market-fit-pending > * { visibility: hidden; }
+.market-fit-pending::after {
+  content: "Matching the No. 1 seed market…"; position: absolute; inset: 0;
+  display: grid; place-items: center; padding: 20px; color: var(--muted);
+  font: 500 14px/1.4 Inter,Arial,sans-serif; text-align: center;
+}
 .path-tree-tools {
   display: flex; align-items: center; gap: 5px; flex: 0 0 auto;
   min-height: 44px; padding: 0 5px; border-bottom: 1px solid var(--line); background: #fff;

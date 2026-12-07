@@ -84,6 +84,23 @@ test('a dedicated No.1 seed quote directly anchors bye and equivalent seed alias
   }
 });
 
+test('a fitted No.1 input model labels its anchor without changing conditional season frequencies', () => {
+  const data = dataFixture([{ metric: 'bye', probability: .58, ticker: 'KXNFL1SEED-AFC26-BUF' }]);
+  data.model.firstSeedCalibration = { status: 'accepted', focusTeam: 'BUF', target: .58 };
+  const raw = resultFixture(), row = projectResult(data, raw, { baseline: raw, picks: { g: 'BUF' } }).teams[0];
+  for (const metric of ['bye', 'seed1', 'seedLe1']) {
+    close(row.estimates[metric].probability, modelEstimateFor(raw.teams[0], metric, raw.iterations).probability);
+    assert.equal(row.estimates[metric].source, 'conditional-market-model');
+    assert.equal(row.estimates[metric].anchor.ticker, 'KXNFL1SEED-AFC26-BUF');
+    assert.equal(row.estimates[metric].effectiveSamples, raw.iterations);
+  }
+  assert.equal(row.estimates.division.source, 'conditional-model');
+  assert.deepEqual(row.jointCounts, raw.teams[0].jointCounts);
+  data.futures.quotes[0].probability = .55;
+  const stale = projectResult(data, raw, { baseline: raw, picks: { g: 'BUF' } }).teams[0];
+  assert.equal(stale.estimates.bye.source, 'conditional-model', 'a changed target must be fitted before it can label the scenario');
+});
+
 test('conditional scenarios preserve game-model frequencies instead of transporting futures priors', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'champion', probability: .1 }]);
   const raw = resultFixture();
