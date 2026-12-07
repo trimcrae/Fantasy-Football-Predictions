@@ -1,4 +1,5 @@
-import { applyFuturesQuotes } from './futures.mjs?v=20261205-scenario-audit';
+import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261207-market-refresh';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261207-market-refresh';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -415,9 +416,11 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
   fetchImpl = globalThis.fetch, now = Date.now, documentRef = globalThis.document,
   windowRef = globalThis.window,
   kalshiUrl = KALSHI_FEED_URL,
+  snapshotUrl = null, snapshotIntervalMs = IDLE_POLL_MS, validateSnapshot,
   timeoutMs = 10000, summaryConcurrency = 3, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout } = {}) {
   if (typeof getData !== 'function' || typeof fetchImpl !== 'function') throw new Error('Live checks need a data getter and fetch.');
   let active = false, timer = null, inFlight = null, generation = 0, rerun = false;
+  let lastSnapshotCheck = -Infinity, snapshotRequested = true;
   const controllers = new Set(), summaryCache = new Map();
   const hidden = () => documentRef?.hidden === true;
   const clearTimer = () => { if (timer !== null) clearTimeoutImpl(timer); timer = null; };
@@ -454,14 +457,20 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     const token = generation, starting = getData();
     if (!starting?.games || !Number.isInteger(starting.season)) return null;
     status('refreshing', 'Checking odds…');
-    let kalshiError = null;
+    let kalshiError = null, snapshotError = null;
     const kalshiRequest = kalshiUrl ? fetchJSON(`${kalshiUrl}${kalshiUrl.includes('?') ? '&' : '?'}v=${Math.floor(now() / LIVE_POLL_MS)}`)
       .catch(error => { kalshiError = error instanceof Error ? error.message : String(error); return null; }) : Promise.resolve(null);
+    const checkSnapshot = snapshotUrl && (snapshotRequested || now() - lastSnapshotCheck >= snapshotIntervalMs);
+    if (checkSnapshot) { lastSnapshotCheck = now(); snapshotRequested = false; }
+    const snapshotRequest = checkSnapshot
+      ? fetchJSON(`${snapshotUrl}${String(snapshotUrl).includes('?') ? '&' : '?'}v=${Math.floor(now() / IDLE_POLL_MS)}`)
+        .catch(error => { snapshotError = error instanceof Error ? error.message : String(error); return null; })
+      : Promise.resolve(null);
     const boards = await Promise.allSettled(liveDateWindow(now()).map(async date => {
       const payload = await fetchJSON(`${ESPN_SCOREBOARD_URL}?dates=${date}&seasontype=2&limit=100`);
       return parseScoreboard(payload, { season: starting.season, fetchedAt: iso(now()) });
     }));
-    if (token !== generation || hidden()) { await kalshiRequest; return null; }
+    if (token !== generation || hidden()) { await Promise.all([kalshiRequest, snapshotRequest]); return null; }
     const events = boards.flatMap(result => result.status === 'fulfilled' ? result.value : []);
     const failures = boards.filter(result => result.status === 'rejected').length;
     const liveEvents = new Map();
@@ -493,19 +502,25 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
         } catch { failedEventIds.push(id); }
       }
     }));
-    const kalshiPayload = await kalshiRequest;
+    const [kalshiPayload, snapshotPayload] = await Promise.all([kalshiRequest, snapshotRequest]);
     if (token !== generation || hidden()) return null;
     const latest = getData();
     if (latest.season !== starting.season) { rerun = true; return null; }
-    const espnMerged = mergeLiveUpdates(latest, { events, summaries, failedEventIds,
+    const snapshotMerged = mergeSeasonSnapshot(latest, snapshotPayload, { now: now(), validateSnapshot });
+    snapshotError ||= snapshotMerged.diagnostic;
+    const espnMerged = mergeLiveUpdates(snapshotMerged.data, { events, summaries, failedEventIds,
       scoreboardFailed: failures > 0, fetchedAt: iso(now()), now: now() });
     const gamesSelected = applyKalshiQuotes(espnMerged.data, kalshiPayload, { now: now(), fetchedAt: iso(now()) });
     const futuresMerged = applyFuturesQuotes(gamesSelected, kalshiPayload, { now: now() });
     const selected = futuresMerged.data;
-    const updatedGameIds = selected.games.filter((game, index) => JSON.stringify(game) !== JSON.stringify(latest.games[index])).map(game => game.id);
-    const modelChanged = selected.games.some((game, index) => modelSignature(game) !== modelSignature(latest.games[index]));
-    const displayChanged = updatedGameIds.length > 0 || futuresMerged.displayChanged;
-    const merged = { ...espnMerged, modelChanged, futuresChanged: futuresMerged.futuresChanged, displayChanged, updatedGameIds,
+    const oldGames = new Map(latest.games.map(game => [game.id, game]));
+    const updatedGameIds = selected.games.filter(game => JSON.stringify(game) !== JSON.stringify(oldGames.get(game.id))).map(game => game.id);
+    const finalizedGameIds = selected.games.filter(game => game.status === 'final' && oldGames.get(game.id)?.status !== 'final').map(game => game.id);
+    const modelChanged = simulationFingerprint(selected) !== simulationFingerprint(latest);
+    const futuresChanged = futuresSignature(selected.futures) !== futuresSignature(latest.futures);
+    const displayChanged = snapshotMerged.snapshotChanged || updatedGameIds.length > 0 || futuresMerged.displayChanged;
+    const merged = { ...espnMerged, modelChanged, futuresChanged, displayChanged, updatedGameIds, finalizedGameIds,
+      snapshotChanged: snapshotMerged.snapshotChanged,
       staleGameIds: selected.games.filter(game => game.status !== 'final' && game.live?.stale).map(game => game.id),
       data: displayChanged ? { ...selected, liveAsOf: modelChanged ? iso(now()) : latest.liveAsOf } : latest };
     const stillLive = new Set(merged.data.games.filter(game => game.status === 'in_progress')
@@ -523,6 +538,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     const freshKalshi = openGames.some(game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale)
       || futureQuotes.some(quote => !quote.stale);
     const diagnostic = [kalshiError && `Kalshi publication: ${kalshiError}`,
+      snapshotError && `Season snapshot: ${snapshotError}`,
       ...boards.filter(result => result.status === 'rejected').map(result => `ESPN scoreboard: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`),
       failedEventIds.length && `ESPN summaries unavailable: ${failedEventIds.join(', ')}.`].filter(Boolean).join(' ') || null;
     const next = nextCheck();
@@ -538,8 +554,9 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
       : 'No live games · checking odds automatically.', next, diagnostic);
     return merged;
   }
-  function refresh() {
-    if (inFlight) return inFlight;
+  function refresh({ snapshot = false } = {}) {
+    if (snapshot) snapshotRequested = true;
+    if (inFlight) { if (snapshot) rerun = true; return inFlight; }
     clearTimer();
     if (hidden()) { status('paused', 'Updates resume when you return.'); return Promise.resolve(null); }
     const token = generation;
@@ -559,11 +576,14 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     if (hidden()) {
       generation++; clearTimer(); controllers.forEach(controller => controller.abort('Page hidden.'));
       status('paused', 'Updates resume when you return.');
-    } else if (inFlight) rerun = true;
-    else void refresh();
+    } else {
+      snapshotRequested = true;
+      if (inFlight) rerun = true; else void refresh();
+    }
   }
   function online() {
     if (!active || hidden()) return;
+    snapshotRequested = true;
     // A reconnect can arrive while an offline request is still timing out.
     // Queue one fresh pass after it settles; never overlap requests.
     if (inFlight) rerun = true;

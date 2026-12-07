@@ -20,7 +20,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -60,11 +59,12 @@ REQUIRED_STRINGS = ("ticker", "event_ticker", "market_type", "status", "yes_sub_
     "yes_bid_dollars", "yes_ask_dollars", "no_bid_dollars", "no_ask_dollars",
     "rules_primary", "rules_secondary", "open_time", "close_time", "updated_time")
 
-# Kalshi labels a season by the year of its championship: -27 is NFL 2026.
+# Most series use the championship year (-27 is NFL 2026); KXNFL1SEED uses
+# the regular-season year after its conference (AFC26/NFC26 is NFL 2026).
 FUTURES_SERIES = ("KXSB", "KXNFLPLAYOFF", "KXNFLAFCCHAMP", "KXNFLNFCCHAMP",
     "KXNFLAFCEAST", "KXNFLAFCNORTH", "KXNFLAFCSOUTH", "KXNFLAFCWEST",
     "KXNFLNFCEAST", "KXNFLNFCNORTH", "KXNFLNFCSOUTH", "KXNFLNFCWEST",
-    "KXNFLSEED", "KXNFLSEEDOU")
+    "KXNFLSEED", "KXNFLSEEDOU", "KXNFL1SEED")
 TEAM_ALIGNMENT = {
     team: (conference, division)
     for conference, divisions in {
@@ -184,6 +184,35 @@ def _strict_json(body: bytes) -> dict:
 
 def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False) -> tuple[dict, dict]:
     """One anonymous public request. Metadata time never substitutes for quote time."""
+    def rate_headers(headers):
+        result = {}
+        for field in ("Limit", "Remaining", "Reset", "Cost"):
+            try:
+                value = float(headers.get("X-RateLimit-" + field, ""))
+                if math.isfinite(value) and value >= 0:
+                    result[field.lower()] = value
+            except (TypeError, ValueError):
+                pass
+        return result
+
+    def http_error(status, headers):
+        headers = headers or {}
+        limits = rate_headers(headers)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        endpoint = query.get("series_ticker", [urllib.parse.urlsplit(url).path])[-1]
+        detail = ", ".join(f"{key}={value:g}" for key, value in limits.items())
+        message = f"Kalshi returned HTTP {status} for {endpoint}"
+        if detail:
+            message += f" ({detail})"
+        retry = retry_after_seconds(headers.get("Retry-After"))
+        # Kalshi normally supplies Reset rather than Retry-After. Both are
+        # delays in seconds; the outer polling loop owns waiting and retrying.
+        if status == 429 and "reset" in limits:
+            retry = max(retry or 0, limits["reset"])
+        error = KalshiError(message, retry_after=retry)
+        error.status_code, error.rate_limit = status, limits
+        return error
+
     request = urllib.request.Request(url, headers={
         "Accept": "application/json",
         "User-Agent": "Fantasy-Football-Predictions/1.0 (+https://github.com/trimcrae/Fantasy-Football-Predictions)",
@@ -191,8 +220,7 @@ def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status != 200:
-                raise KalshiError(f"Kalshi returned HTTP {response.status}",
-                                 retry_after=retry_after_seconds(response.headers.get("Retry-After")))
+                raise http_error(response.status, response.headers)
             content_type = response.headers.get("Content-Type", "").lower()
             # GitHub's trusted raw-file transport labels JSON files text/plain.
             # Direct Kalshi API requests retain the default JSON-only check.
@@ -206,10 +234,12 @@ def fetch_json(url: str, *, timeout: float = 15, allow_plain_text: bool = False)
                 age = max(0, int(response.headers.get("Age", "0")))
             except ValueError:
                 age = 0
-            return _strict_json(body), {"fetchedAt": fetched_at, "cacheAgeSeconds": age}
+            metadata = {"fetchedAt": fetched_at, "cacheAgeSeconds": age}
+            if limits := rate_headers(response.headers):
+                metadata["rateLimit"] = limits
+            return _strict_json(body), metadata
     except urllib.error.HTTPError as error:
-        raise KalshiError(f"Kalshi returned HTTP {error.code}",
-                         retry_after=retry_after_seconds(error.headers.get("Retry-After") if error.headers else None)) from None
+        raise http_error(error.code, error.headers) from None
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise KalshiError(f"Kalshi request failed ({type(error).__name__})") from None
 
@@ -290,7 +320,14 @@ def _future_identity(ticker: str, event: str, season: int) -> tuple[str, str, st
     if series not in FUTURES_SERIES:
         raise KalshiError("Unsupported NFL futures series")
     year = f"{(season + 1) % 100:02d}"
-    if series == "KXNFLSEED":
+    if series == "KXNFL1SEED":
+        match = re.fullmatch(rf"KXNFL1SEED-(AFC|NFC){season % 100:02d}-([A-Z]+)", ticker)
+        if not match or event != ticker.rsplit("-", 1)[0]:
+            raise KalshiError("First-seed market does not match this NFL season")
+        team, metric = _team(match[2]), "bye"
+        if TEAM_ALIGNMENT[team][0] != match[1]:
+            raise KalshiError("First-seed market has the wrong conference for this team")
+    elif series == "KXNFLSEED":
         match = re.fullmatch(rf"KXNFLSEED-{year}(AFC|NFC)([1-7])-([A-Z]+)", ticker)
         if not match or event != ticker.rsplit("-", 1)[0]:
             raise KalshiError("Exact-seed market does not match this NFL season")
@@ -328,6 +365,8 @@ def future_market_url(ticker: str, event: str, series: str) -> str:
     slug = {"KXSB": "super-bowl", "KXNFLPLAYOFF": "pro-football-playoff-qualifiers",
         "KXNFLAFCCHAMP": "american-football-conference-champion",
         "KXNFLNFCCHAMP": "national-football-conference-champion"}.get(series, series.lower())
+    if series == "KXNFL1SEED":
+        slug = f"pro-football-{event.split('-')[1][:3].lower()}-1-seed"
     return f"https://kalshi.com/markets/{series.lower()}/{slug}/{event.lower()}?op_market_ticker={ticker}"
 
 
@@ -353,7 +392,11 @@ def quote_for_future(row: dict, season: int, *, quote_as_of: str,
     label = TEAM_LABELS[team]
     conference, division = TEAM_ALIGNMENT[team]
     season_label = f"{season}-{(season + 1) % 100:02d}"
-    if metric.startswith("seedLe"):
+    if series == "KXNFL1SEED":
+        expected_label = label
+        full_conference = "American" if conference == "AFC" else "National"
+        expected_rule = f"If {label} is the #1 seed in the {full_conference} Football Conference at the conclusion of the {season}-{season + 1} Pro Football regular season, then the market resolves to Yes."
+    elif metric.startswith("seedLe"):
         seed = int(metric[6:])
         expected_label = f"{label}: #{seed} seed or better"
         expected_rule = f"If the {label} Pro Football team is the #{seed} seed or better at the conclusion of the {season_label} Pro Football regular season, then the market resolves to Yes."
@@ -381,7 +424,11 @@ def quote_for_future(row: dict, season: int, *, quote_as_of: str,
     else:
         expected_label = label
         expected_rule = f"If {label} wins the Pro Football {conference} {division} Division, then the market resolves to Yes."
-    if row.get("yes_sub_title") != expected_label or row.get("rules_primary") != expected_rule:
+    expected_rules = (expected_rule,)
+    if series == "KXNFL1SEED":
+        # The published NFC contracts include this extra space before the comma.
+        expected_rules += (expected_rule.replace("regular season,", "regular season ,"),)
+    if row.get("yes_sub_title") != expected_label or row.get("rules_primary") not in expected_rules:
         raise KalshiError("Futures team, objective, or settlement rules do not match the ticker")
     bid, ask = _finite(row.get("yes_bid_dollars")), _finite(row.get("yes_ask_dollars"))
     if not 0 <= bid <= ask <= 1:
@@ -440,8 +487,10 @@ def _fetch_futures_series(series: str, season: int, fetcher, deadline: float) ->
             if row["ticker"] in tickers:
                 raise KalshiError("Kalshi futures pagination repeated a market")
             tickers.add(row["ticker"])
-            year = re.match(rf"^{re.escape(series)}-(\d{{2}})", row["event_ticker"])
-            if not year or int(year[1]) != (season + 1) % 100:
+            year = re.match(rf"^{re.escape(series)}-" + (r"(?:AFC|NFC)(\d{2})$"
+                            if series == "KXNFL1SEED" else r"(\d{2})"), row["event_ticker"])
+            expected_year = season % 100 if series == "KXNFL1SEED" else (season + 1) % 100
+            if not year or int(year[1]) != expected_year:
                 continue
             try:
                 quotes.append(quote_for_future(row, season, quote_as_of=iso(observed_at), now=fetched_at))
@@ -458,15 +507,55 @@ def _fetch_futures_series(series: str, season: int, fetcher, deadline: float) ->
     return quotes, sources, warnings
 
 
-def fetch_futures_snapshot(season: int, *, fetcher=None, deadline_seconds: float = 75) -> dict:
-    """Fetch all supported current-season futures with bounded public requests."""
+def fetch_futures_snapshot(season: int, *, fetcher=None, deadline_seconds: float = 75,
+                           allow_partial: bool = False, series=None) -> dict:
+    """Fetch series sequentially; partial publication records explicit coverage."""
     if not isinstance(season, int) or isinstance(season, bool) or not 2000 <= season <= 2100:
         raise KalshiError("Season must be a four-digit NFL season year")
-    fetcher = fetcher or fetch_json
+    requested = list(FUTURES_SERIES if series is None else series)
+    if not requested or len(set(requested)) != len(requested) or any(item not in FUTURES_SERIES for item in requested):
+        raise KalshiError("Unsupported futures series selection")
+    # The directly quoted No. 1 seed market should not wait for every other
+    # book. Production requests are paced, including pagination, without bursts.
+    requested.sort(key=lambda item: item != "KXNFL1SEED")
+    interval = .3 if fetcher is None else 0
+    transport = fetcher or fetch_json
     deadline = time.monotonic() + deadline_seconds
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        jobs = [pool.submit(_fetch_futures_series, series, season, fetcher, deadline) for series in FUTURES_SERIES]
-        results = [job.result() for job in jobs]
+    last_request = None
+
+    def paced_fetch(url, *, timeout):
+        nonlocal last_request
+        now = time.monotonic()
+        delay = max(0, (last_request + interval - now) if last_request is not None else 0)
+        if now + delay >= deadline:
+            raise KalshiError("Kalshi futures exceeded the refresh deadline")
+        if delay:
+            time.sleep(delay)
+        last_request = time.monotonic()
+        return transport(url, timeout=min(timeout, max(.001, deadline - last_request)))
+
+    results, completed, failed, errors = [], [], [], []
+    for index, name in enumerate(requested):
+        try:
+            result = _fetch_futures_series(name, season, paced_fetch, deadline)
+            results.append(result)
+            if not result[2]:
+                completed.append(name)
+            else:
+                # A rejected contract is not evidence that its old book closed.
+                failed.append(name)
+        except KalshiError as error:
+            if not allow_partial:
+                raise
+            failed.append(name)
+            errors.append({"component": name, "message": str(error),
+                "statusCode": getattr(error, "status_code", None),
+                "retryAfterSeconds": error.retry_after,
+                "rateLimit": getattr(error, "rate_limit", {})})
+            if getattr(error, "status_code", None) == 429:
+                # Respect upstream throttling: do not issue the rest of a batch.
+                failed.extend(requested[index + 1:])
+                break
     quotes = [quote for rows, _, _ in results for quote in rows]
     sources = [source for _, rows, _ in results for source in rows]
     warnings = [warning for _, _, rows in results for warning in rows]
@@ -476,12 +565,17 @@ def fetch_futures_snapshot(season: int, *, fetcher=None, deadline_seconds: float
     if not quotes:
         warnings.append("No usable open NFL futures were returned for this season.")
     times = [timestamp(source["fetchedAt"]) for source in sources]
-    return {"schemaVersion": 1, "season": season, "capturedAt": iso(min(times)),
+    # A failed attempt has no new observation clock. The publisher carries the
+    # previous component instead of manufacturing one from this wall clock.
+    snapshot = {"schemaVersion": 1, "season": season, "capturedAt": iso(min(times)) if times else None,
         "quotes": sorted(quotes, key=lambda quote: (quote["teamId"], quote["metric"])),
-        "source": {"name": "Kalshi", "url": MARKETS_URL, "fetchedAt": iso(max(times)),
+        "source": {"name": "Kalshi", "url": MARKETS_URL, "fetchedAt": iso(max(times)) if times else None,
             "quoteTimestampAvailable": False,
             "detail": "Current bid/ask midpoints, with a price-basis label for wide or one-sided boundary books. Quote observation times include HTTP cache age. Last trade prices are reference only; their age is unavailable."},
         "sources": sources, "warnings": warnings}
+    if allow_partial:
+        snapshot.update(completedSeries=completed, failedSeries=failed, refreshErrors=errors)
+    return snapshot
 
 
 def validate_futures(payload: dict, season: int, *, now: dt.datetime | None = None,
@@ -533,15 +627,175 @@ def validate_futures(payload: dict, season: int, *, now: dt.datetime | None = No
     return dict(payload, quotes=quotes, warnings=warnings)
 
 
+def merge_futures_snapshots(previous: dict | None, incoming: dict, *,
+                           now: dt.datetime | None = None, max_age_seconds: float = 900) -> dict | None:
+    """Merge explicit series coverage without advancing carried quote clocks.
+
+    Callers validate normalized quote identities/prices before this merge. Legacy
+    complete collections retain their strict replacement semantics. Coverage of
+    a partial collection is authoritative only with fresh, nonregressing source
+    observations for that complete series, including an empty series.
+    """
+    if "completedSeries" not in incoming:
+        return incoming
+    completed = incoming["completedSeries"]
+    if (not isinstance(completed, list) or any(not isinstance(item, str) or item not in FUTURES_SERIES for item in completed)
+            or len(set(completed)) != len(completed)):
+        raise KalshiError("Invalid completed futures series coverage")
+    failed = incoming.get("failedSeries", [])
+    if (not isinstance(failed, list) or any(not isinstance(item, str) or item not in FUTURES_SERIES for item in failed)
+            or len(set(failed)) != len(failed) or set(failed) & set(completed)):
+        raise KalshiError("Invalid failed futures series coverage")
+    if previous and previous.get("season") != incoming.get("season"):
+        previous = None
+    now = (now or dt.datetime.now(UTC)).astimezone(UTC)
+
+    def rows_by_ticker(collection):
+        rows = collection.get("quotes", []) if collection else []
+        if not isinstance(rows, list):
+            raise KalshiError("Invalid futures quote collection")
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("ticker"), str) or row.get("seriesTicker") not in FUTURES_SERIES:
+                raise KalshiError("Invalid futures quote identity during merge")
+            if row["ticker"] in result:
+                raise KalshiError("Repeated futures quote during merge")
+            timestamp(row.get("quoteAsOf"))
+            result[row["ticker"]] = dict(row)
+        return result
+
+    def series_sources(collection):
+        values = collection.get("sources", []) if collection else []
+        if not isinstance(values, list):
+            raise KalshiError("Invalid futures series sources")
+        result = {}
+        for source in values:
+            if not isinstance(source, dict) or source.get("seriesTicker") not in FUTURES_SERIES:
+                raise KalshiError("Invalid futures series source")
+            age = _finite(source.get("cacheAgeSeconds", 0))
+            if not 0 <= age < 86400:
+                raise KalshiError("Invalid futures source cache age")
+            observed = timestamp(source.get("fetchedAt")) - dt.timedelta(seconds=age)
+            result.setdefault(source["seriesTicker"], []).append((source, observed))
+        return result
+
+    old, new = rows_by_ticker(previous), rows_by_ticker(incoming)
+    old_sources, new_sources = series_sources(previous), series_sources(incoming)
+
+    def coverage_times(collection, sources):
+        declared = collection.get("seriesAsOf", {}) if collection else {}
+        if not isinstance(declared, dict) or any(name not in FUTURES_SERIES for name in declared):
+            raise KalshiError("Invalid futures series coverage timestamps")
+        result = {}
+        for name, value in declared.items():
+            observed = timestamp(value)
+            source_times = [clock for _, clock in sources.get(name, [])]
+            if observed > now + dt.timedelta(seconds=60):
+                raise KalshiError("Futures series coverage is in the future")
+            if source_times and observed <= min(source_times):
+                result[name] = observed
+        # Older complete publications did not store a persistent watermark.
+        names = collection.get("completedSeries", list(sources)) if collection else []
+        for name in names:
+            source_times = [clock for _, clock in sources.get(name, [])]
+            if source_times:
+                observed = min(source_times)
+                result[name] = max(observed, result.get(name, observed))
+        return result
+
+    prior_coverage = coverage_times(previous, old_sources)
+    declared_coverage = coverage_times(incoming, new_sources)
+    safe_completed, removal_coverage = [], set()
+    coverage = dict(prior_coverage)
+    for name, observed in declared_coverage.items():
+        prior_times = [observed for _, observed in old_sources.get(name, [])]
+        prior_times += [timestamp(row["quoteAsOf"]) for row in old.values() if row["seriesTicker"] == name]
+        if name in prior_coverage:
+            prior_times.append(prior_coverage[name])
+        age = (now - observed).total_seconds()
+        historical = name in incoming.get("seriesAsOf", {})
+        if (-60 <= age and (age <= max_age_seconds or historical)
+                and (not prior_times or observed >= max(prior_times))):
+            if name in completed and age <= max_age_seconds:
+                safe_completed.append(name)
+            removal_coverage.add(name)
+            coverage[name] = observed
+    merged = {ticker: row for ticker, row in old.items()
+              if row["seriesTicker"] not in removal_coverage or ticker in new}
+    for ticker, row in new.items():
+        observed = timestamp(row["quoteAsOf"])
+        watermark = coverage.get(row["seriesTicker"])
+        prior_watermark = prior_coverage.get(row["seriesTicker"])
+        if ((watermark and observed < watermark) or
+                (prior_watermark and ticker not in old and observed == prior_watermark)):
+            continue  # A cached book cannot resurrect a contract already removed.
+        if ticker not in merged or observed >= timestamp(merged[ticker]["quoteAsOf"]):
+            merged[ticker] = row
+    for row in merged.values():
+        age = max(0, (now - timestamp(row["quoteAsOf"])).total_seconds())
+        if age > max_age_seconds:
+            row.update(stale=True, staleAgeSeconds=round(age))
+    sources = dict(old_sources)
+    for name, entries in new_sources.items():
+        if name not in sources or min(observed for _, observed in entries) >= max(observed for _, observed in sources[name]):
+            sources[name] = entries
+    # An all-failed attempt cannot invent the time of a successful observation.
+    base = previous
+    if incoming.get("capturedAt") and incoming.get("source", {}).get("fetchedAt"):
+        if (not previous or timestamp(incoming["source"]["fetchedAt"]) >=
+                timestamp(previous.get("source", {}).get("fetchedAt", previous["capturedAt"]))):
+            base = incoming
+    if base is None:
+        return None
+    base = dict(base, source=dict(base.get("source", {})))
+    # Overlapping page requests can move the min capture backwards even when
+    # their max retrieval is newer. Neither aggregate clock may roll back.
+    if previous and incoming.get("capturedAt") and incoming.get("source", {}).get("fetchedAt"):
+        base["capturedAt"] = iso(max(timestamp(previous["capturedAt"]), timestamp(incoming["capturedAt"])))
+        base["source"]["fetchedAt"] = iso(max(
+            timestamp(previous.get("source", {}).get("fetchedAt", previous["capturedAt"])),
+            timestamp(incoming["source"]["fetchedAt"])))
+    return dict(base, quotes=sorted(merged.values(), key=lambda row: (row["teamId"], row["metric"])),
+        completedSeries=safe_completed,
+        seriesAsOf={name: iso(observed) for name, observed in coverage.items()},
+        failedSeries=list(incoming.get("failedSeries", [])),
+        refreshErrors=list(incoming.get("refreshErrors", [])),
+        sources=[source for name in sorted(sources) for source, _ in sources[name]],
+        warnings=list(incoming.get("warnings", [])))
+
+
 def fetch_snapshot(season: int, *, fetcher=None, allow_empty: bool = False,
-                   deadline_seconds: float = 90, include_futures: bool = True) -> dict:
-    """Publish games and futures together only after all requests succeed."""
+                   deadline_seconds: float = 90, include_futures: bool = True,
+                   allow_partial: bool = False, futures_series=None) -> dict:
+    """Strict exports by default; the publisher can request independent parts."""
     start = time.monotonic()
-    snapshot = _fetch_game_snapshot(season, fetcher=fetcher, allow_empty=allow_empty,
-                                   deadline_seconds=deadline_seconds)
+    errors = []
+    try:
+        snapshot = _fetch_game_snapshot(season, fetcher=fetcher, allow_empty=allow_empty,
+                                       deadline_seconds=deadline_seconds)
+    except KalshiError as error:
+        if not allow_partial:
+            raise
+        snapshot = {"schemaVersion": 1, "season": season}
+        errors.append({"component": "KXNFLGAME", "message": str(error),
+            "statusCode": getattr(error, "status_code", None), "retryAfterSeconds": error.retry_after,
+            "rateLimit": getattr(error, "rate_limit", {})})
+        if getattr(error, "status_code", None) == 429:
+            # A shared upstream rate limit applies to the whole batch.
+            raise
     if include_futures:
         snapshot["futures"] = fetch_futures_snapshot(season, fetcher=fetcher,
-            deadline_seconds=max(0, deadline_seconds - (time.monotonic() - start)))
+            deadline_seconds=max(0, deadline_seconds - (time.monotonic() - start)),
+            allow_partial=allow_partial, series=futures_series)
+        errors.extend(snapshot["futures"].get("refreshErrors", []))
+    if allow_partial:
+        snapshot.update(partial=True, gamesComplete=isinstance(snapshot.get("markets"), list), refreshErrors=errors)
+        if not snapshot["gamesComplete"] and not snapshot.get("futures", {}).get("sources"):
+            error = KalshiError("No game or futures observation could be refreshed",
+                retry_after=max((row.get("retryAfterSeconds") or 0 for row in errors), default=0))
+            if any(row.get("statusCode") == 429 for row in errors):
+                error.status_code = 429
+            raise error
     return snapshot
 
 

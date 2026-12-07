@@ -29,7 +29,8 @@ permissions:
 
 concurrency:
   group: kalshi-public-market-${{ github.event_name == 'pull_request' && github.ref || 'publisher' }}
-  cancel-in-progress: false
+  # Deploy collector fixes immediately; ordinary polls/handoffs stay serialized.
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   validate:
@@ -51,6 +52,7 @@ jobs:
     timeout-minutes: 340
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,7 +61,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check whether the season still needs automatic updates
+        id: season
+        run: |
+          python - <<'PY'
+          import json, os, time
+          from pathlib import Path
+          snapshot = json.loads(Path("playoffs/data/latest.json").read_text())
+          games = snapshot.get("games", [])
+          if not isinstance(snapshot.get("season"), int) or len(games) != 272:
+              raise SystemExit("A complete season schedule is required")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"remaining={str(any(game.get('status') != 'final' for game in games)).lower()}", file=output)
+              print(f"started={int(time.time())}", file=output)
+          PY
       - name: Publish quotes automatically during and between games
+        id: publisher
+        if: steps.season.outputs.remaining == 'true'
         # Keep one runner across scheduling gaps: 30 seconds in game windows,
-        # five minutes otherwise, with backoff after an upstream failure.
+        # five minutes otherwise. Full futures refresh every five minutes;
+        # exact No. 1 seed quotes join the faster game polling cadence.
         run: python playoffs/publish-markets.py --seconds 19800 --interval 30 --idle-interval 300
+      - name: Hand off to the next automatic publisher
+        if: ${{ !cancelled() && steps.season.outputs.remaining == 'true' && (steps.publisher.outcome == 'success' || steps.publisher.outcome == 'failure') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISHER_STARTED: ${{ steps.season.outputs.started }}
+        run: |
+          # An import/configuration failure must not create a rapid dispatch loop.
+          if [ "$(( $(date +%s) - PUBLISHER_STARTED ))" -lt 300 ]; then
+            echo "::warning::Publisher exited before five minutes; scheduled polling will retry."
+            exit 0
+          fi
+          gh workflow run kalshi-markets.yml --ref master

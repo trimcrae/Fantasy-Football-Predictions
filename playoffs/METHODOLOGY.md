@@ -185,10 +185,14 @@ appends commits without force-pushing, and refuses a pre-existing branch contain
 unrelated files.
 
 During regular-season months, a run is requested every five minutes. One standard runner
-stays active for up to 5.5 hours and observes/publishes books roughly every 30 seconds in
-schedule-based game windows and every five minutes otherwise. A failed request no longer
-ends the idle runner. Failure delays increase exponentially up to 15 minutes, honor a
-longer upstream `Retry-After`, and reset after success. GitHub scheduling,
+stays active for up to 5.5 hours, then explicitly dispatches its successor while season
+games remain; cron is a fallback rather than the only handoff. A deployment replaces the
+running collector with the new version. Game and dedicated No. 1 seed books refresh
+roughly every 30 seconds in schedule-based game windows and every five minutes otherwise.
+The full futures collection refreshes every five minutes. Requests are sequential and
+paced, with the No. 1 seed family first. A rate-limit response stops the remaining batch.
+Failure delays increase exponentially up to 15 minutes and honor longer upstream retry
+hints. Independently successful game/futures observations still publish. GitHub scheduling,
 REST caching and CDN propagation can add delay. The browser polls the public raw file with
 a time-bucket URL and checks the actual observation timestamp. Freshness limits are two
 minutes for games in progress and 15 minutes for scheduled games. A missing or aged feed
@@ -198,6 +202,14 @@ Live games prefer fresh ESPN probabilities when Kalshi is unavailable. Futures o
 have a 15-minute freshness target; retained older futures carry an explicit stale label
 and do not trigger a new offline rating fit. Actual final scores
 remain authoritative regardless of market settlement or quoted probability.
+
+Partial futures publications identify successfully completed families in `completedSeries`,
+with each family's source observation clock. Missing contracts can be removed only by a
+complete fresh observation of their family. Failed or unrequested families retain their
+previous quotes and timestamps. An older collection or contract cannot roll a newer quote
+back. The browser also periodically reconciles newer complete season snapshots, including
+ratings and overdue final results, without replacing newer local observations or removing
+valid hypothetical picks. Timestamp-only changes preserve accumulated simulation samples.
 
 The probability source and a readable description are included on every game. A total
 from the same schedule is retained as `totalPoints`; when absent, this field is the mean
@@ -298,9 +310,10 @@ elimination or a mathematically fixed No. 7 seed certifies hosting at exactly ze
 ### Contract coverage and price convention
 
 The importer validates the team's identity, season, conference/division where applicable,
-binary payout, trading window, rule wording, and book. Calendar labels differ from the
-regular-season year: an event ending in `-27` describes the **2026 season**, whose title
-game occurs in 2027. Long administrative close dates are not used to infer the season.
+binary payout, trading window, rule wording, and book. Most futures use the championship
+year: an event ending in `-27` describes the **2026 season**, whose title game occurs in
+2027. The dedicated `KXNFL1SEED` family instead uses the regular-season year after the
+conference: `AFC26` and `NFC26`. Long administrative close dates are not used to infer the season.
 
 | Series | Event/strike convention | Objective |
 | --- | --- | --- |
@@ -308,14 +321,16 @@ game occurs in 2027. Long administrative close dates are not used to infer the s
 | `KXNFLPLAYOFF` | `KXNFLPLAYOFF-27-BUF` | Buffalo qualifies for the playoffs |
 | `KXNFLAFCCHAMP`, `KXNFLNFCCHAMP` | Conference event, team strike | Wins the conference championship |
 | `KXNFLAFCEAST` and the other seven division series | Division event, team strike | Wins the division |
+| `KXNFL1SEED` | `KXNFL1SEED-AFC26-BUF` | Buffalo is the AFC No. 1 seed |
 | `KXNFLSEED` | `KXNFLSEED-27AFC2-BUF` | Buffalo is exactly the AFC No. 2 seed |
 | `KXNFLSEEDOU` | `KXNFLSEEDOU-27-BUF2` | Buffalo is the No. 2 seed or better |
 
-The December 5 development feed contained 352 valid futures: 32 each for championship,
-conference, division and playoffs; 192 exact seed contracts; and 32 seed thresholds.
-Exact No. 1 seed contracts were not listed in the inspected open or unfiltered exact-seed
-series. The schema supports them if listed later. Available seed/CDF markets still
-constrain the derived bye probability; an absent quote is not invented or mislabelled.
+The [dedicated No. 1 seed market](https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26)
+supplies the direct first-round-bye baseline. It is a separate family from `KXNFLSEED`,
+so querying only the numbered-seed series would miss it. An available direct quote
+takes precedence even when older seed or threshold books cannot form a coherent joint
+fit. Where no direct quote exists, available seed/threshold markets can constrain a
+derived estimate; that estimate is labelled as a model, not a market quote.
 
 Futures use binary one-dollar Yes payouts, so their prices do not receive the individual
 game's half-tie-payout conversion. The forecast uses the current YES bid/ask midpoint and

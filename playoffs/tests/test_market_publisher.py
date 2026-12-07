@@ -124,6 +124,34 @@ class PublisherTests(unittest.TestCase):
         self.assertFalse(publisher.active_window({"games": [game]}, now - dt.timedelta(days=1)))
         self.assertFalse(publisher.active_window({"games": [game]}, now + dt.timedelta(days=1)))
 
+    def test_partial_publication_updates_futures_despite_failed_or_cached_games(self):
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        old_time = (now - dt.timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+        fresh_time = now.isoformat().replace("+00:00", "Z")
+        first_quote = {"ticker": "KXSB-27-BUF", "teamId": "BUF", "metric": "champion",
+                       "seriesTicker": "KXSB", "quoteAsOf": old_time, "probability": .17}
+        previous = {"schemaVersion": 1, "season": 2026, "capturedAt": old_time, "markets": [],
+            "futures": {"schemaVersion": 1, "season": 2026, "capturedAt": old_time,
+                "source": {"fetchedAt": old_time}, "quotes": [first_quote],
+                "sources": [{"seriesTicker": "KXSB", "fetchedAt": old_time}]}}
+        incoming = {"schemaVersion": 1, "season": 2026, "partial": True, "gamesComplete": False,
+            "futures": {"schemaVersion": 1, "season": 2026, "capturedAt": fresh_time,
+                "source": {"fetchedAt": fresh_time}, "completedSeries": ["KXNFL1SEED"],
+                "sources": [{"seriesTicker": "KXNFL1SEED", "fetchedAt": fresh_time}],
+                "quotes": [{"ticker": "KXNFL1SEED-AFC26-BUF", "teamId": "BUF", "metric": "bye",
+                    "seriesTicker": "KXNFL1SEED", "quoteAsOf": fresh_time, "probability": .58}]}}
+        with patch.object(publisher, "ROOT", self.repository):
+            first = publisher.publish(previous)
+            second = publisher.publish(incoming)
+        self.assertNotEqual(first, second)
+        stored = json.loads(self.git("show", f"{second}:kalshi.json"))
+        self.assertEqual(stored["capturedAt"], old_time)
+        self.assertEqual(stored["futures"]["capturedAt"], fresh_time)
+        rows = {row["metric"]: row for row in stored["futures"]["quotes"]}
+        self.assertEqual(rows["champion"]["quoteAsOf"], old_time)
+        self.assertEqual(rows["bye"]["probability"], .58)
+        self.assertEqual(self.git("rev-parse", "master"), self.original)
+
 
 class PublisherLoopTests(unittest.TestCase):
     """Use a virtual clock: no requests, git pushes, or real sleeping."""
@@ -194,6 +222,23 @@ class PublisherLoopTests(unittest.TestCase):
         self.assertEqual(delays, [])
         self.assertEqual(fetched.call_count, 1)
         published.assert_not_called()
+
+    def test_full_futures_are_slower_but_first_seed_joins_every_game_poll(self):
+        result, _, fetched, _ = self.run_loop(seconds=320, active=True)
+        self.assertEqual(result, 0)
+        selections = [call.kwargs["futures_series"] for call in fetched.call_args_list]
+        self.assertIsNone(selections[0])
+        self.assertTrue(all(item == ("KXNFL1SEED",) for item in selections[1:10]))
+        self.assertIsNone(selections[10])
+
+    def test_partial_success_still_backs_off_after_upstream_rate_limit(self):
+        partial = dict(self.payload, refreshErrors=[{"component": "KXSB", "message": "HTTP 429",
+            "statusCode": 429, "retryAfterSeconds": 120}])
+        result, delays, fetched, published = self.run_loop(seconds=140, active=True, effects=[partial, self.payload])
+        self.assertEqual(result, 0)
+        self.assertEqual(delays, [120])
+        self.assertEqual(fetched.call_count, 2)
+        self.assertEqual(published.call_count, 2)
 
 
 if __name__ == "__main__":

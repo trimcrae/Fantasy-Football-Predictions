@@ -103,6 +103,19 @@ def published_feed(game, observed=None):
             "source": {"name": "Kalshi", "fetchedAt": stamp}, "quotes": [future], "warnings": []}}
 
 
+def partial_futures(game, observed=NOW, *, carried=(), completed=("KXNFL1SEED",), first_seed=True):
+    feed = published_feed(game, observed)
+    stamp = build.iso(observed)
+    first = {"teamId": "BUF", "metric": "bye", "probability": .58,
+        "quoteAsOf": stamp, "ticker": "KXNFL1SEED-AFC26-BUF", "eventTicker": "KXNFL1SEED-AFC26",
+        "seriesTicker": "KXNFL1SEED", "yesBid": .57, "yesAsk": .59, "spread": .02,
+        "status": "active", "priceBasis": "bid_ask_midpoint"}
+    feed["futures"].update(quotes=[*carried, *([first] if first_seed else [])],
+        completedSeries=list(completed), failedSeries=["KXSB"] if "KXSB" not in completed else [],
+        sources=[{"seriesTicker": series, "fetchedAt": stamp, "cacheAgeSeconds": 0} for series in completed])
+    return feed
+
+
 class MarketConversionTests(unittest.TestCase):
     def test_no_vig_uses_both_prices(self):
         self.assertAlmostEqual(build.no_vig_probability(-150, 130), 0.6 / (0.6 + 100 / 230))
@@ -503,6 +516,68 @@ class PublishedMarketFallbackTests(unittest.TestCase):
         self.assertEqual(payload["model"]["remainingSourceCounts"].get("kalshi", 0), 0)
         self.assertIn("HTTP 403", messages)
         self.assertIn("stale", messages)
+
+    def test_fresh_completed_first_seed_survives_old_games_and_carried_futures(self):
+        old_time = NOW - dt.timedelta(minutes=30)
+        old_feed = published_feed(self.game, old_time)
+        carried = old_feed["futures"]["quotes"][0]
+        feed = partial_futures(self.game, carried=[carried])
+        feed.update(capturedAt=old_feed["capturedAt"], source=old_feed["source"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            status, messages, _ = self.run_main(path, feed)
+            self.assertEqual(status, 0)
+            payload = json.loads(path.read_text())
+        quotes = {row["metric"]: row for row in payload["futures"]["quotes"]}
+        self.assertEqual(quotes["bye"]["probability"], .58)
+        self.assertEqual(quotes["bye"]["quoteAsOf"], build.iso(NOW))
+        self.assertFalse(quotes["bye"]["stale"])
+        self.assertEqual(quotes["champion"]["quoteAsOf"], build.iso(old_time))
+        self.assertTrue(quotes["champion"]["stale"])
+        self.assertTrue(payload["futures"]["stale"], "the existing fitter must skip a mixed stale collection")
+        self.assertIn("Futures fitting is skipped", messages)
+        self.assertEqual(payload["model"]["remainingSourceCounts"].get("kalshi", 0), 0)
+        source = next(row for row in payload["sources"] if row["name"] == "Kalshi NFL season markets")
+        self.assertEqual((source["freshContracts"], source["staleContracts"]), (1, 1))
+
+    def test_snapshot_write_merges_failed_families_and_prunes_only_fresh_completed_series(self):
+        previous = copy.deepcopy(self.base)
+        old_stamp = NOW - dt.timedelta(minutes=30)
+        previous["futures"] = published_feed(self.game, old_stamp)["futures"]
+        fresh = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload=partial_futures(self.game))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            build.write_snapshot(previous, path)
+            build.write_snapshot(fresh, path)
+            quotes = {row["metric"]: row for row in json.loads(path.read_text())["futures"]["quotes"]}
+            self.assertEqual(quotes["bye"]["probability"], .58)
+            self.assertEqual(quotes["champion"]["quoteAsOf"], build.iso(old_stamp))
+            later = NOW + dt.timedelta(minutes=1)
+            empty = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=later,
+                kalshi_payload=partial_futures(self.game, later, completed=["KXSB"], first_seed=False))
+            build.write_snapshot(empty, path)
+            kept = json.loads(path.read_text())["futures"]["quotes"]
+            self.assertEqual([row["metric"] for row in kept], ["bye"])
+            self.assertEqual(kept[0]["quoteAsOf"], build.iso(NOW))
+            regression = partial_futures(self.game, NOW - dt.timedelta(seconds=30))
+            regression["futures"]["quotes"][0].update(yesBid=.59, yesAsk=.61, probability=.60)
+            replay = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=later,
+                kalshi_payload=regression)
+            build.write_snapshot(replay, path)
+            self.assertEqual(json.loads(path.read_text())["futures"]["quotes"][0]["probability"], .58)
+
+    def test_partial_protocol_still_rejects_invalid_contracts_and_unobserved_completion(self):
+        wrong = partial_futures(self.game)
+        wrong["futures"]["quotes"][0]["metric"] = "conference"
+        with self.assertRaises(build.KalshiError):
+            build.validate_published_kalshi(wrong, 2026, now=NOW)
+        unknown = partial_futures(self.game, completed=["UNKNOWN"])
+        with self.assertRaises(build.KalshiError):
+            build.validate_published_kalshi(unknown, 2026, now=NOW)
+        unobserved = partial_futures(self.game, NOW - dt.timedelta(minutes=30))
+        with self.assertRaises(build.KalshiError):
+            build.validate_published_kalshi(unobserved, 2026, now=NOW)
 
     def test_partial_wrong_season_empty_or_future_dated_publications_cannot_replace_valid_quotes(self):
         cases = []
