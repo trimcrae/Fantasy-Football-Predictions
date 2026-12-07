@@ -186,7 +186,8 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     const edges = nodes.filter(node => node.depth).map(node => ({
       parentId: node.depth === 1 ? 'root' : node.id.slice(0, -1), childId: node.id, outcome: node.id.at(-1),
     }));
-    const numberSize = split ? pitch >= 16 ? 12 : 11 : pitch >= 11 ? 11 : 10;
+    const numberSize = split ? pitch >= 16 ? 12 : 11
+      : pitch >= 18 ? 13 : pitch >= 16 ? 12 : pitch >= 11 ? 11 : 10;
     return { width, height, depth, split, rows, pitch, numberSize, heading, labels, nodes, byId, edges,
       endpoints: nodes.filter(node => node.terminal) };
   }
@@ -432,6 +433,10 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         const changedMetadata = data.futures !== previous?.data?.futures;
         const nextMode = samplingPolicy(precisionMode).mode, changedMode = nextMode !== state.precisionMode;
         if (precomputed !== undefined) state.precomputed = precomputed;
+        // Five games fit in one 32-row tree. Preserve manual layout choices
+        // through picks and quote refreshes until the team or game count changes.
+        if (!previous || previous.team !== team || previous.games.length !== model.games.length)
+          state.layoutMode = model.games.length <= 5 ? 'sideways' : 'split';
         state.model = model; state.marketKey = nextMarketKey; state.metricHint = metric; state.precisionMode = nextMode; state.error = '';
         if (previous?.team !== team || changed) { state.focused = null; state.goalContext = null; }
         const newContext = changed || changedFutures || changedMode;

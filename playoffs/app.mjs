@@ -4,7 +4,7 @@ import { projectResult, estimateFor, modelEstimateFor, estimateDifference as cal
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261206-conference-host';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261206-conference-host';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261207-five-game-paths';
 import { createLiveFeed } from './live.mjs?v=20261207-market-refresh-2';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 const ITERATIONS = 20000;
