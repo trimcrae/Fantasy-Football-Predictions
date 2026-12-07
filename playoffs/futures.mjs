@@ -179,7 +179,8 @@ export function applyFuturesQuotes(data, publication, { now = Date.now(), allowS
       const prior = old.get(key(quote));
       // A cached partial payload must not resurrect a market removed by a
       // newer complete series, or overwrite a newer locally observed price.
-      if (!prior && time(quote.quoteAsOf) < (time(watermarks[quote.seriesTicker]) ?? -Infinity)) continue;
+      if (!prior && (time(quote.quoteAsOf) <= (time(previous?.seriesAsOf?.[quote.seriesTicker]) ?? -Infinity)
+        || time(quote.quoteAsOf) < (time(watermarks[quote.seriesTicker]) ?? -Infinity))) continue;
       merged.set(key(quote), prior && time(prior.quoteAsOf) > time(quote.quoteAsOf) ? prior : quote);
     }
     const groups = new Map(), previousObserved = seriesObservations(previous);

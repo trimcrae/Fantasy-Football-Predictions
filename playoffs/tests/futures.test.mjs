@@ -224,3 +224,20 @@ test('retained server coverage removes older local contracts even when only a di
   const forged = structuredClone(publication); forged.seriesAsOf.KXSB = stamp(NOW + 300001);
   assert.equal(validateFutures(forged, data(), { now: NOW + 3600000 }), null);
 });
+
+test('a quote at the prior closure timestamp stays removed while equality to new coverage remains valid', () => {
+  const closed = applyFuturesQuotes(data(), { futures: partial([], ['KXNFL1SEED']) }, { now: NOW }).data;
+  const cached = applyFuturesQuotes(closed, { futures: partial([firstSeedQuote()], [], NOW + 30000) },
+    { now: NOW + 30000 });
+  assert.deepEqual(cached.data.futures.quotes, []);
+  assert.equal(cached.futuresChanged, false);
+
+  const fresh = partial([firstSeedQuote({ quoteAsOf: stamp(NOW + 30000) })], ['KXNFL1SEED'], NOW + 30000);
+  const reopened = applyFuturesQuotes(cached.data, { futures: fresh }, { now: NOW + 30000 });
+  assert.equal(reopened.data.futures.quotes[0].probability, .58);
+  assert.equal(reopened.data.futures.quotes[0].quoteAsOf, reopened.data.futures.seriesAsOf.KXNFL1SEED);
+  assert.equal(reopened.futuresChanged, true);
+
+  const initial = applyFuturesQuotes(data(), { futures: partial([firstSeedQuote()], ['KXNFL1SEED']) }, { now: NOW });
+  assert.equal(initial.data.futures.quotes[0].probability, .58);
+});

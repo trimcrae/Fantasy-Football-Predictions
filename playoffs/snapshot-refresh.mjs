@@ -1,5 +1,5 @@
 /** Refresh the base season model without rolling back browser observations. */
-import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh';
+import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { snapshotKey } from './leverage.mjs?v=20261206-conference-host';
 
 export const simulationFingerprint = snapshotKey;
