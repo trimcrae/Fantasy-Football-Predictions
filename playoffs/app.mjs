@@ -4,9 +4,10 @@ import { projectResult, estimateFor, modelEstimateFor, estimateDifference as cal
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261206-conference-host';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261207-five-game-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261207-path-sources';
 import { createLiveFeed } from './live.mjs?v=20261207-market-refresh-2';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
+import { snapshotKey } from './leverage.mjs?v=20261206-conference-host';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -83,6 +84,13 @@ function comparisonBaseline(metric, team = state.team) {
   const samples = state.rawBaseline?.iterations || 0;
   return hasPicks() ? modelEstimateFor(getRow(state.rawBaseline, team), metric, samples)
     : estimateFor(getRow(state.baseline, team), metric, samples);
+}
+function treeModelBaseline() {
+  const iterations = state.rawBaseline?.iterations || 0, row = getRow(state.rawBaseline);
+  if (!row || iterations < ITERATIONS) return null;
+  return { modelKey: snapshotKey(state.data), team: state.team, iterations,
+    estimates: Object.fromEntries(['playoff', 'division', 'bye'].map(goal =>
+      [goal, modelEstimateFor(row, goal, iterations)])) };
 }
 function reprojectResults() {
   if (!state.data) return;
@@ -418,7 +426,7 @@ function renderDiagnostics() {
 function renderResults() {
   renderSummary(); renderStandings(); renderSeeds(); renderRooting(); renderDiagnostics();
   state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
-    picks: { ...state.picks }, running: state.running });
+    picks: { ...state.picks }, running: state.running, modelBaseline: treeModelBaseline() });
 }
 function renderSources() {
   const data = state.data;
@@ -516,7 +524,7 @@ function updateExplorers() {
   state.leverageExplorer?.update(context);
   state.treeExplorer?.update(context);
   state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
-    picks: { ...state.picks }, running: state.running });
+    picks: { ...state.picks }, running: state.running, modelBaseline: treeModelBaseline() });
 }
 function applyPathPicks(picks, { keepPosition = false, quiet = false } = {}) {
   state.picks = validPicks(picks);

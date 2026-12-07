@@ -675,6 +675,18 @@ among those three goals, excluding championship odds. Available market estimates
 inform the initial fallback before full simulation results arrive. A chosen goal
 remains stable until the picks, model inputs, or numeric futures prices change.
 
+The overall footer identifies direct market quotes separately from scenario-model
+estimates and gives the unpicked model reference when it is available. That reference
+means all picks cleared. Conditional win/loss changes belong to this model reference;
+they need not average to a separately quoted Kalshi future. For example, in the
+December 7, 8:41 AM EST snapshot, Buffalo's direct No. 1 seed quote was 58%, while
+the model baseline was about 61%. Picking a win at Green Bay gave about 71%, and a
+loss about 48%. The model's changes were about +9 and −13 percentage points. Comparing
+those branches with the market quote instead made them look like +13 and −10.
+The game-probability-weighted win, loss, and tie branches reproduced the model
+baseline within 0.1 percentage point in the targeted audit. This display clarification
+does not alter game probabilities or conditional season simulations.
+
 Every complete combination is simulated with the same picks for **other teams'
 games** held fixed, then all of the followed team's outcomes in that combination
 imposed. Own-team row selections do not change the combination's conditional goal

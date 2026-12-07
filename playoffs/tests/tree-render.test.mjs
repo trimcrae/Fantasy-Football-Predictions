@@ -309,12 +309,14 @@ test('worker batches stay hidden until complete and explicit refinement replaces
 });
 
 test('overall odds use current selections, publish completed estimates once, and omit the progress counter', async t => {
-  const view = harness(t, seasonFixture(), { g1: 'BUF' });
+  const data = seasonFixture(), view = harness(t, data, { g1: 'BUF' });
   const label = () => view.query('[data-overall-value]').textContent;
+  const source = () => view.query('[data-overall-source]').textContent;
   view.explorer.updateScenario({ picks: view.picks, iterations: 500, row: scenarioRow({ bye: .8 }) });
   await flushPaint(); assert.equal(label(), '…');
   view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .27 }) });
   await flushPaint(); assert.equal(label(), '27%');
+  assert.equal(source(), 'Scenario model', 'an unavailable unpicked reference is omitted');
   assert.equal(view.query('[data-overall-label]').textContent, 'Overall No. 1 seed');
   view.explorer.updateScenario({ picks: view.picks, iterations: 40000, row: scenarioRow({ bye: .4 }) });
   await flushPaint(); assert.equal(label(), '27%');
@@ -322,10 +324,34 @@ test('overall odds use current selections, publish completed estimates once, and
   assert.equal(label(), '…', 'the old selection never appears as the new scenario');
   assert.doesNotMatch(view.container.textContent, /\d+\/\d+\s+ready/);
   view.update({ picks: {} });
-  const quoted = scenarioRow({ playoff: .999, division: .999, bye: .76 });
+  const quoted = scenarioRow({ playoff: .999, division: .999, bye: .58 });
   Object.values(quoted.estimates).forEach(estimate => { estimate.source = 'market'; estimate.interval = null; });
-  view.explorer.updateScenario({ picks: {}, iterations: 0, row: quoted });
-  await flushPaint(); assert.equal(label(), '76%', 'an observed baseline quote needs no simulation');
+  const modelBaseline = { modelKey: snapshotKey(data), team: 'BUF', iterations: 20000,
+    estimates: { bye: { probability: .61, source: 'model' } } };
+  view.explorer.updateScenario({ picks: {}, iterations: 0, row: quoted, modelBaseline });
+  await flushPaint(); assert.equal(label(), '58%', 'an observed baseline quote needs no simulation');
+  assert.equal(source(), 'Kalshi quote · Unpicked model 61%');
+  view.update({ picks: { g1: 'MIA', external: 'KC' } });
+  const selected = scenarioRow({ bye: .48 });
+  selected.estimates.bye.source = 'conditional-model';
+  selected.estimates.bye.rawProbability = .48;
+  view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: selected, modelBaseline });
+  await flushPaint();
+  assert.equal(label(), '48%');
+  assert.equal(source(), 'Scenario model · Unpicked model 61%', 'selected rawProbability never replaces the unpicked reference');
+  assert.match(view.query('.path-overall').getAttribute('aria-label'), /Scenario model, conditioned on your selected games.*Unpicked model 61%, with all picks cleared/);
+  const changedData = { ...data, model: { ...data.model, spreadSigma: 14 } };
+  view.update({ data: changedData });
+  view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: selected, modelBaseline });
+  await flushPaint();
+  assert.equal(source(), 'Scenario model', 'a reference from a different game model is rejected');
+  view.update({ picks: { g2: 'BUF' } });
+  const certain = scenarioRow({ bye: 1 });
+  certain.estimates.bye = { probability: 1, exact: true, source: 'mathematical' };
+  view.explorer.updateScenario({ picks: view.picks, iterations: 0, row: certain });
+  await flushPaint();
+  assert.equal(label(), '100%');
+  assert.equal(source(), 'Clinched');
 });
 
 test('the largest available game swing chooses the relevant goal and keeps it stable while sampling', async t => {
@@ -360,6 +386,7 @@ test('saved path goals yield once to current scenario impacts and then remain st
         row: rawRow(node.id.startsWith('W') ? .9 : .1), deepTiebreakCount: 0 })) }] };
   const view = harness(t, data, picks, { precomputed });
   assert.equal(view.query('[data-path-goal]').textContent, 'No. 1 seed');
+  assert.match(view.query('[data-overall-source]').textContent, /Unpicked model 50%/, 'saved paths supply their raw unpicked reference immediately');
   const row = scenarioRow({ playoff: .99, division: .75, bye: 0 });
   const impact = { gameId: 'external', homeSamples: 1000, awaySamples: 1000,
     homePlayoff: .995, awayPlayoff: .985, homeDivision: .95, awayDivision: .55,

@@ -5,6 +5,7 @@ import { futuresKey, estimateFor } from './anchors.mjs?v=20261206-conference-hos
 import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261206-conference-host';
 import { projectPrecomputedPaths } from './path-cache.mjs?v=20261206-conference-host';
 import { clinchedOutcomes } from './clinch.mjs?v=20261206-conference-host';
+import { snapshotKey } from './leverage.mjs?v=20261206-conference-host';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: 'No. 1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -49,7 +50,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     userPaused: false, paused: false, queued: 0, worker: null, fallback: null,
     observer: null, resizeObserver: null, destroyed: false, paintTimer: null,
     nodes: [], nodeMap: new Map(), leaves: [], estimates: new Map(), statuses: new Map(), proofs: new Map(), refining: new Set(),
-    overall: new Map(), selectedProofs: {}, savedBaseline: null,
+    overall: new Map(), selectedProofs: {}, savedBaseline: null, modelBaseline: null, inputKey: '',
     conditional: null, layout: null, focused: null, mainScenario: null, goalContext: null, marketKey: '',
     error: '', detailsOpen: false, layoutMode: 'split', precomputed: null, precomputedMatch: false };
   container.classList.add('path-tree');
@@ -137,12 +138,41 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       samples: estimate.source === 'market' ? 0 : samples, interval: estimate.interval, exact: estimate.exact === true,
     }) : '…';
   }
+  function unpickedModelReference() {
+    const saved = state.savedBaseline?.estimates?.[state.metric];
+    if (state.precomputedMatch && state.savedBaseline.iterations >= TREE_INITIAL_SAMPLES
+        && Number.isFinite(saved?.rawProbability)) {
+      return { probability: saved.rawProbability, samples: state.savedBaseline.iterations };
+    }
+    const baseline = state.modelBaseline, estimate = baseline?.estimates?.[state.metric];
+    return baseline?.modelKey === state.inputKey && baseline.team === state.model.team
+      && baseline.iterations >= TREE_INITIAL_SAMPLES && estimate?.source === 'model'
+      && Number.isFinite(estimate.probability) ? { ...estimate, samples: baseline.iterations } : null;
+  }
+  function overallProvenance() {
+    const { estimate } = overallEstimate();
+    if (!Number.isFinite(estimate?.probability)) return { compact: '', description: '' };
+    if (estimate.exact === true) return estimate.probability === 1
+      ? { compact: 'Clinched', description: 'Mathematically clinched.' }
+      : { compact: 'Eliminated', description: 'Mathematically eliminated.' };
+    const selected = Object.keys(picks()).length > 0;
+    const source = estimate.source === 'market' ? 'Kalshi quote' : selected ? 'Scenario model'
+      : estimate.source === 'market-calibrated' ? 'Market-informed model' : 'Model estimate';
+    const baseline = unpickedModelReference();
+    const reference = baseline ? formatPercent(baseline.probability,
+      { samples: baseline.samples, interval: baseline.interval }) : null;
+    return { compact: `${source}${reference ? ` · Unpicked model ${reference}` : ''}`,
+      description: `${source}${selected ? ', conditioned on your selected games' : ', with no games picked'}.${reference
+        ? ` Unpicked model ${reference}, with all picks cleared. Market quotes and model estimates may differ.` : ''}` };
+  }
   function paintOverall() {
     const label = container.querySelector('[data-overall-label]'), value = container.querySelector('[data-overall-value]');
     if (label) label.textContent = `Overall ${GOALS[state.metric]}`;
     if (value && value.textContent !== overallLabel()) value.textContent = overallLabel();
-    const summary = container.querySelector('.path-overall'), proof = overallEstimate().estimate;
-    if (summary) summary.setAttribute('aria-label', `${GOALS[state.metric]} ${overallLabel()} given your picks.${proof?.exact ? proof.probability === 1 ? ' Mathematically clinched.' : ' Mathematically eliminated.' : ''}`);
+    const provenance = overallProvenance(), source = container.querySelector('[data-overall-source]');
+    if (source) { source.textContent = provenance.compact; source.setAttribute('title', provenance.description); }
+    const summary = container.querySelector('.path-overall');
+    if (summary) summary.setAttribute('aria-label', `${GOALS[state.metric]} ${overallLabel()} given your picks. ${provenance.description}`.trim());
   }
   function combinationLabel(node) {
     const proof = goalEstimate(node);
@@ -254,13 +284,13 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     return node ? `${node.id === 'root' ? 'Final' : node.id.split('').join(' · ')}${result?.iterations ? ` · ${count(result.iterations)} seasons` : ''}` : state.model.games.length > 8 ? 'First 8 games shown · complete outcomes pending' : 'Tap a game to pick · an endpoint to trace';
   }
   function details() {
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>Matching saved path forecasts load immediately. A new calculation appears only after a complete run; Refine selected keeps the completed value visible until its replacement is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and No. 1 seed using the biggest available game swings.</p><p>With no picks, Overall uses a matching Kalshi quote when available. Selected games use the scenario model. Unpicked model is the same season model with all picks cleared, including other teams’ games; use it to compare the effect of your picks. Market quotes and model estimates may differ.</p><p>Matching saved path forecasts load immediately. A new calculation appears only after a complete run; Refine selected keeps the completed value visible until its replacement is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
     const scroll = resetScroll ? 0 : container.querySelector('[data-combination-scroll]')?.scrollTop || 0;
-    container.innerHTML = `<div class="path-tree-tools"><div class="path-layout-switch" role="group" aria-label="Tree layout"><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="split" aria-pressed="${state.layoutMode === 'split'}">Two sides</button><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="sideways" aria-pressed="${state.layoutMode === 'sideways'}">Left → right</button></div><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-game-strip" style="--path-game-count:${Math.min(6, Math.max(1, state.model.games.length))}" aria-label="Tap a game to cycle open, win, loss">${state.model.games.map(gameRow).join('') || '<span class="path-no-games">Regular season complete</span>'}</div><div class="path-overview" data-tree-overview data-combination-scroll></div><div class="path-tree-footer"><span class="path-overall" aria-label="${GOALS[state.metric]} ${overallLabel()} given your picks"><span class="path-overall-label" data-overall-label>Overall ${GOALS[state.metric]}</span><strong class="path-overall-value" data-overall-value>${overallLabel()}</strong></span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
-    resize();
+    container.innerHTML = `<div class="path-tree-tools"><div class="path-layout-switch" role="group" aria-label="Tree layout"><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="split" aria-pressed="${state.layoutMode === 'split'}">Two sides</button><button type="button" class="path-tree-button" data-tree-action="layout" data-layout="sideways" aria-pressed="${state.layoutMode === 'sideways'}">Left → right</button></div><button type="button" class="path-tree-button" data-tree-action="clear-picks" ${ownSelections().length ? '' : 'disabled'}>Reset</button><button type="button" class="path-tree-button" data-tree-action="details" aria-label="How to read the outcome tree" aria-expanded="${state.detailsOpen}">?</button></div><div class="path-game-strip" style="--path-game-count:${Math.min(6, Math.max(1, state.model.games.length))}" aria-label="Tap a game to cycle open, win, loss">${state.model.games.map(gameRow).join('') || '<span class="path-no-games">Regular season complete</span>'}</div><div class="path-overview" data-tree-overview data-combination-scroll></div><div class="path-tree-footer"><span class="path-overall" aria-label="${GOALS[state.metric]} ${overallLabel()} given your picks"><span class="path-overall-main"><span class="path-overall-label" data-overall-label>Overall ${GOALS[state.metric]}</span><strong class="path-overall-value" data-overall-value>${overallLabel()}</strong></span><span class="path-overall-source" data-overall-source></span></span><span data-tree-status role="status" aria-live="polite"></span></div>${details()}${state.error ? `<p class="path-tree-error" role="alert">${escape(state.error)} <button type="button" class="path-tree-button" data-tree-action="retry">Retry</button></p>` : ''}`;
+    resize(); paintOverall();
     const area = container.querySelector('[data-combination-scroll]');
     if (area) area.scrollTop = scroll;
     paintStatus();
@@ -437,7 +467,9 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         // through picks and quote refreshes until the team or game count changes.
         if (!previous || previous.team !== team || previous.games.length !== model.games.length)
           state.layoutMode = model.games.length <= 5 ? 'sideways' : 'split';
-        state.model = model; state.marketKey = nextMarketKey; state.metricHint = metric; state.precisionMode = nextMode; state.error = '';
+        const inputKey = snapshotKey(data);
+        if (state.inputKey !== inputKey || previous?.team !== team) state.modelBaseline = null;
+        state.model = model; state.inputKey = inputKey; state.marketKey = nextMarketKey; state.metricHint = metric; state.precisionMode = nextMode; state.error = '';
         if (previous?.team !== team || changed) { state.focused = null; state.goalContext = null; }
         const newContext = changed || changedFutures || changedMode;
         if (newContext) { state.generation++; state.queued = 0; state.statuses.clear(); state.refining.clear(); }
@@ -454,8 +486,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         else if (!state.active && state.observer) { state.observer.unobserve(container); state.observer.observe(container); }
       } catch (error) { state.error = error instanceof Error ? error.message : String(error); render(); }
     },
-    updateScenario({ row, result: projected, iterations = 0, picks: selections = {}, running = false }) {
+    updateScenario({ row, result: projected, iterations = 0, picks: selections = {}, running = false, modelBaseline }) {
       if (!state.model || row?.id !== state.model.team || state.destroyed) return;
+      if (!state.modelBaseline && modelBaseline?.modelKey === state.inputKey
+          && modelBaseline.team === state.model.team && modelBaseline.iterations >= TREE_INITIAL_SAMPLES) {
+        state.modelBaseline = modelBaseline;
+      }
       const estimates = row.estimates || Object.fromEntries(Object.keys(GOALS).map(goal => [goal, estimateFor(row, goal, iterations)]));
       state.mainScenario = { picks: { ...selections }, modelKey: state.model.key, marketKey: state.marketKey,
         running, result: { iterations, estimates, metrics: row } };
