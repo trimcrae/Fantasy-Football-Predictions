@@ -491,8 +491,8 @@ conditional model estimate must not appear as an effect of selecting a game.
 
 The general futures fit can improve its overall objective while leaving a particular
 No. 1 seed market outside its book: that market was averaged with other seed constraints.
-[`first-seed.mjs`](first-seed.mjs) therefore adds a focused fit for the selected team
-before any hypothetical picks are applied. Its target is the actual dedicated No. 1
+[`first-seed-fit.mjs`](first-seed-fit.mjs) therefore adds a focused fit for each team
+before publication or any hypothetical picks. Its target is the actual dedicated No. 1
 midpoint, with equivalent seed-1 quotes as a fallback. The accepted general futures
 snapshot is the starting input, not a previously applied residual adjustment.
 
@@ -515,12 +515,30 @@ uncertainty. A target outside the available adjustment range, no unpriced games,
 or a mathematical certainty is reported as such; no displayed probability is
 artificially shifted to hide an infeasible fit.
 
-The main worker prepares this snapshot once, before creating its baseline or any
-scenario accumulator. The app rejects obsolete preparation replies. Its live feed
-retains separate source inputs so residual offsets cannot compound. The fit cache
-includes numeric source inputs, the selected team's target, adjustable-game identities,
-random seed, and fitter version. Timestamp-only updates preserve the fit; a new
-direct game quote locks that game even if its numeric probability is unchanged.
+[`build-first-seed.mjs`](build-first-seed.mjs) generates the collection for every team
+after the general futures fit. One certified 20,000-season source baseline is shared
+across jobs, and the builder uses a bounded worker pool. It publishes calibration
+plans, a small response profile near an accepted fit, and effective-model baselines
+inside `model.firstSeedProfiles` in `latest.json`. Unchanged models reference the
+shared source baseline instead of duplicating it. The source snapshot fingerprint,
+seed, selected team, and adjustable-game identities must match before a saved plan
+or baseline can be used.
+
+The browser's [`first-seed.mjs`](first-seed.mjs) only selects and applies these published
+inputs. It does not import or run the calibration optimizer, Monte Carlo search, or
+independent validation. A quote-only move within the response profile's supported
+range can select an interpolated adjustment; extrapolation is not permitted. A
+changed numeric game input or new direct game quote invalidates the old profile,
+even if the quoted game's probability happens to be unchanged. Missing or incompatible
+profiles use a disclosed fallback until the next matching publication.
+
+The main worker adopts the prepared snapshot before creating scenario accumulators.
+The app rejects obsolete preparation replies. Its live feed retains separate source
+inputs so residual offsets cannot compound. Timestamp-only updates preserve useful
+plans. A profile has its own publication timestamp; the builder preserves the source
+snapshot date and every original quote observation time. Ordinary conditional
+scenario simulation remains available in the browser, using the shared prepared
+model rather than repeating any market calibration.
 
 Accepted No. 1 scenarios are labelled **Kalshi-anchored** and their main-page changes
 use the actual quote as the baseline. They remain ordinary, unweighted season
@@ -816,6 +834,7 @@ and market uncertainty can be larger than either.
 ```bash
 python playoffs/build.py
 node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
+node playoffs/build-first-seed.mjs --snapshot playoffs/data/latest.json
 node playoffs/build-leverage.mjs --samples 20000
 node playoffs/build-paths.mjs --samples 20000
 python -m unittest discover -s playoffs/tests -p 'test_*.py' -v
@@ -825,8 +844,10 @@ node --test playoffs/tests/*.test.mjs
 The builder's `--season` and `--output` allow explicit season/output selection. The fitter
 accepts `--snapshot` and optional `--output`, `--steps`, `--samples`,
 `--validation-samples`, `--seed`, `--validation-seed`, and `--max-offset`. The workflow
-orders the fit before chart generation so the cache reflects the published ratings and
-unquoted-game probabilities. The standalone `python playoffs/kalshi.py --season 2026`
+orders the general fit and all-team No. 1 profile publication before chart generation.
+The profile builder accepts `--snapshot`, optional `--output`, `--workers`, and `--seed`;
+it checks that the input file did not change during generation and replaces the output
+atomically. The standalone `python playoffs/kalshi.py --season 2026`
 exports both game and futures books. `ODDS_API_KEY` is optional
 and must remain a GitHub Actions secret or local environment variable. Request errors are
 redacted to avoid logging query strings containing that key. Default operation requires

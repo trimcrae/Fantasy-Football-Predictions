@@ -70,6 +70,8 @@ jobs:
         run: python playoffs/build.py
       - name: Fit unpriced games to quoted season outcomes
         run: node playoffs/calibrate.mjs --snapshot playoffs/data/latest.json
+      - name: Precompute every team's No. 1 market calibration and baseline
+        run: node playoffs/build-first-seed.mjs --snapshot playoffs/data/latest.json
       - name: Precompute weekly and team leverage charts
         run: node playoffs/build-leverage.mjs --samples 20000
       - name: Precompute complete team outcome paths

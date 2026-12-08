@@ -1,19 +1,19 @@
-import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261207-first-seed-anchor';
+import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { applyFirstSeedCalibration, firstSeedCalibrationKey, fitFirstSeedSnapshot } from './first-seed.mjs?v=20261207-first-seed-anchor';
+import { firstSeedCalibrationKey, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261207-first-seed-precomputed';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
 const BATCH = 2000;
 let data = null, seed = 20261205, baseline = null, baselineResult = null;
+let baselineFocus = 'BUF', publishedBaseline = null;
 let main = null, scheduled = false, tickNumber = 0, pumpTimer = null;
 const baselineSnapshots = new Map();
 const branchJobs = new Map();
 const branchRequests = new Map();
-const preparedSnapshots = new Map();
 const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
 const compactBaseline = result => ({ iterations: result.iterations, teams: result.teams,
   deepTiebreakRate: result.deepTiebreakRate, deepTiebreakCount: result.deepTiebreakCount });
@@ -25,18 +25,23 @@ function clearWork() {
   if (pumpTimer !== null) clearTimeout(pumpTimer);
   pumpTimer = null; scheduled = false; tickNumber = 0;
   data = null; baseline = null; baselineResult = null; main = null;
+  publishedBaseline = null; baselineFocus = 'BUF';
   baselineSnapshots.clear(); branchJobs.clear(); branchRequests.clear();
 }
 
-function initialize(snapshot, nextSeed) {
+function initialize(snapshot, nextSeed, { focusTeam = 'BUF', savedBaseline = null } = {}) {
   // Construct first, so malformed data can never leave a usable old simulator.
-  const nextBaseline = createSimulator(snapshot, { picks: {}, focusTeam: 'BUF', seed: nextSeed });
+  const nextBaseline = createSimulator(snapshot, { picks: {}, focusTeam, seed: nextSeed });
   data = snapshot; seed = nextSeed; baseline = nextBaseline;
+  baselineFocus = focusTeam; publishedBaseline = savedBaseline;
+  // Saved results are available immediately, but do not hydrate the engine's
+  // accumulator. Conditional runs/Run more create actual draws only as needed.
+  if (publishedBaseline) baselineSnapshots.set(publishedBaseline.iterations, compactBaseline(publishedBaseline));
 }
 
 function prepareSnapshot(message) {
   // Preparation is the model boundary. Old scenario/branch timers must stop even
-  // when validation or fitting fails; the caller explicitly submits the next run.
+  // when validation fails; the caller explicitly submits the next run.
   clearWork();
   const source = message.data, focusTeam = message.focusTeam, nextSeed = message.seed ?? 20261205;
   if (!source || !Array.isArray(source.teams) || !Array.isArray(source.games)
@@ -45,18 +50,15 @@ function prepareSnapshot(message) {
   }
   const sourceKey = snapshotKey(source);
   const calibrationKey = firstSeedCalibrationKey(source, { team: focusTeam, seed: nextSeed });
-  const cached = preparedSnapshots.get(calibrationKey);
-  let effective = cached ? applyFirstSeedCalibration(source, cached) : null;
-  const cacheHit = Boolean(effective);
-  if (!effective) effective = fitFirstSeedSnapshot(source, { team: focusTeam, seed: nextSeed, baselineResult: message.baseline,
-      onProgress: progress => self.postMessage({ type: 'preparing', generation: message.generation,
-        focusTeam, sourceKey, calibrationKey, progress }) });
-  initialize(effective, nextSeed);
-  preparedSnapshots.delete(calibrationKey);
-  preparedSnapshots.set(calibrationKey, effective.model.firstSeedCalibration);
-  while (preparedSnapshots.size > 8) preparedSnapshots.delete(preparedSnapshots.keys().next().value);
+  // This is a pure application of published inputs. Missing/invalid profiles or
+  // new quotes never trigger an optimization or any calibration simulations.
+  const published = publishedFirstSeedSnapshot(source, { team: focusTeam, seed: nextSeed });
+  const effective = published.data;
+  const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed }) || published.baseline;
+  initialize(effective, nextSeed, { focusTeam, savedBaseline: saved?.result || null });
   self.postMessage({ type: 'prepared', generation: message.generation, focusTeam, sourceKey,
-    calibrationKey, data: effective, cached: cacheHit });
+    calibrationKey, data: effective, baseline: publishedBaseline,
+    published: published.matched, reason: published.reason });
 }
 
 function runBaselineTo(target) {
@@ -176,8 +178,11 @@ function accept(message) {
   if (!message || typeof message !== 'object') throw new Error('The worker needs a message object.');
   if (message.type === 'prepare') { prepareSnapshot(message); return; }
   if (message.type === 'init') {
-    clearWork(); initialize(message.data, message.seed ?? 20261205);
-    self.postMessage({ type: 'ready' }); return;
+    clearWork();
+    const nextSeed = message.seed ?? 20261205;
+    const saved = validateFirstSeedBaseline(message.data, message.baseline, { seed: nextSeed });
+    initialize(message.data, nextSeed, { focusTeam: message.focusTeam || 'BUF', savedBaseline: saved?.result || null });
+    self.postMessage({ type: 'ready', baseline: publishedBaseline }); return;
   }
   if (!data) throw new Error('The worker needs a season snapshot before it can calculate.');
   if (message.type === 'futures') {
@@ -200,14 +205,19 @@ function accept(message) {
     }
   } else if (message.type === 'scenario') {
     const picks = message.picks || {};
-    const isBaseline = Object.keys(picks).length === 0 && message.focusTeam === 'BUF';
+    const isBaseline = Object.keys(picks).length === 0 && message.focusTeam === baselineFocus;
+    const saved = (baselineResult?.iterations || 0) >= (publishedBaseline?.iterations || 0)
+      ? baselineResult : publishedBaseline;
     main = { runId: message.runId, picks, focusTeam: message.focusTeam,
       mode: samplingPolicy(message.mode).mode, metric: message.metric || null,
       resolvedMetric: null, minimum: 0, running: true, paused: false, lastPosted: 0,
       isBaseline, simulator: isBaseline ? baseline : createSimulator(data, { picks, focusTeam: message.focusTeam, seed }),
-      result: isBaseline ? baselineResult : null };
+      result: isBaseline ? saved : null };
     branchRequests.clear();
-    if (main.result) publishMain('progress', true);
+    if (main.result) {
+      if (currentPlan().done) { main.running = false; publishMain('complete', true); }
+      else publishMain('progress', true);
+    }
   } else if (message.type === 'pause' && main?.runId === message.runId) {
     main.running = false; main.paused = true; publishMain('paused', true);
   } else if (['resume', 'configure', 'more'].includes(message.type) && main?.runId === message.runId) {

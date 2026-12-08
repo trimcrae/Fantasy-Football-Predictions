@@ -1,6 +1,6 @@
 /** Refresh the base season model without rolling back browser observations. */
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
+import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 
 export const simulationFingerprint = snapshotKey;
 const time = value => typeof value === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)
@@ -77,7 +77,20 @@ export function mergeSeasonSnapshot(current, incoming, { now = Date.now(), valid
     if (incoming.season !== current.season) throw new Error('The refreshed snapshot belongs to another season.');
     const generated = time(incoming.generatedAt), previous = time(current.generatedAt);
     if (generated === null || generated > now + 60000) throw new Error('The refreshed snapshot timestamp is invalid.');
-    if (previous !== null && generated <= previous) return unchanged();
+    if (previous !== null && generated <= previous) {
+      // A build can publish saved calibration for this exact snapshot without
+      // pretending its schedule or market observations were fetched again.
+      const profiles = incoming.model?.firstSeedProfiles;
+      const published = time(profiles?.generatedAt);
+      const oldPublication = time(current.model?.firstSeedProfiles?.generatedAt);
+      const newerProfiles = generated === previous && profiles?.version === 1 && published !== null
+        && published <= now + 60000 && published > (oldPublication ?? -Infinity)
+        && profiles.sourceKey === snapshotKey(incoming)
+        && profiles.sourceKey === snapshotKey(current);
+      if (!newerProfiles) return unchanged();
+      return { data: { ...current, model: { ...current.model, firstSeedProfiles: profiles } },
+        snapshotChanged: true, diagnostic: null };
+    }
     const teams = new Map(incoming.teams.map(team => [team.id, team]));
     const games = new Map(incoming.games.map(game => [game.id, game]));
     if (current.teams.some(team => !teams.has(team.id)) || current.games.some(game => {

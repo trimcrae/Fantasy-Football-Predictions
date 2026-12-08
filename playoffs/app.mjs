@@ -1,14 +1,14 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261207-first-seed-anchor';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261207-first-seed-anchor';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261207-first-seed-anchor';
-import { createLiveFeed } from './live.mjs?v=20261207-market-refresh-2';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261207-first-seed-precomputed';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261207-first-seed-precomputed';
+import { createLiveFeed } from './live.mjs?v=20261207-first-seed-precomputed';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
-import { firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261207-first-seed-anchor';
+import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
+import { firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261207-first-seed-precomputed';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -498,11 +498,6 @@ function goalLabel() {
   return { playoff: 'playoffs', division: 'division title', bye: 'No. 1 seed', champion: 'Super Bowl title' }[state.rootingMetric];
 }
 function renderSampling() {
-  if (state.preparing) {
-    $('simulation-status').textContent = 'Matching the No. 1 seed market…';
-    $('sampling-detail').textContent = 'Fitting unpriced future games to the current market before applying your picks.';
-    return;
-  }
   $('precision-mode').value = state.precisionMode;
   $('precision-goal').value = state.rootingMetric;
   const samples = state.rawResult?.iterations || 0, plan = state.plan;
@@ -565,28 +560,30 @@ function handleWorkerMessage(message) {
     if (!state.preparing || message.generation !== state.preparationGeneration || message.focusTeam !== state.team
         || message.sourceKey !== snapshotKey(state.sourceData)
         || message.calibrationKey !== firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED })) return;
-    // Reapply against current source metadata: an identical-price refresh may
-    // have arrived while the worker was fitting the immutable source inputs.
+    // The worker only reads a published profile. Preserve an identical-price
+    // metadata refresh that arrived during that short initialization boundary.
     const fitted = message.data?.model?.firstSeedCalibration;
     const effective = fitted ? applyFirstSeedCalibration(state.sourceData, fitted) : state.sourceData;
     if (!effective) {
-      state.preparing = false; state.pendingModelKey = null; setModelPreparing(false);
-      showError('The market fit changed while it was being calculated. Refresh to try again.'); return;
+      state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
+      startSimulation({ paused: state.paused }); return;
     }
     state.data = effective;
     state.preparedModelKey = message.calibrationKey; state.pendingModelKey = null;
     state.teams = new Map(state.data.teams.map(team => [team.id, team]));
     state.games = new Map(state.data.games.map(game => [game.id, game]));
+    state.rawBaseline = message.baseline || null;
+    if (!hasPicks() && message.baseline) state.rawResult = message.baseline;
     renderSources(); renderGames(); reprojectResults(); renderResults();
     state.preparing = false;
     state.worker?.postMessage({ type: 'futures', futures: state.data.futures });
-    submitScenario(); updateExplorers(); setModelPreparing(false); renderSampling();
+    submitScenario(); updateExplorers(); renderSampling();
     return;
   }
   if (message.type === 'error' && message.generation !== undefined) {
     if (message.generation !== state.preparationGeneration) return;
-    state.preparing = false; state.pendingModelKey = null; setModelPreparing(false);
-    showError(`Market calibration could not finish: ${message.message}`); return;
+    state.preparing = false; state.pendingModelKey = null;
+    showError(`The saved scenario model could not load: ${message.message}`); return;
   }
   if (message.type.startsWith('leverage') || message.requestId) {
     state.leverageExplorer?.receive(message);
@@ -622,24 +619,16 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261207-first-seed-anchor', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261207-first-seed-precomputed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
       state.worker = null; state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
-      setModelPreparing(false);
       showError('Background calculations could not start. Reload the page, or open this page directly in Safari or another current browser. Your picks are saved.');
     };
     state.preparedModelKey = null; state.preparing = false; state.pendingModelKey = null;
     state.worker = worker; return worker;
   } catch (error) { showError(`Background calculation is unavailable: ${error.message || error}`); return null; }
-}
-function setModelPreparing(preparing) {
-  state.treeExplorer?.setPreparing?.(preparing);
-  const leverage = $('leverage-explorer');
-  leverage.classList[preparing ? 'add' : 'remove']('market-fit-pending');
-  leverage.setAttribute('aria-busy', String(preparing));
-  if (preparing) $('simulation-status').textContent = 'Matching the No. 1 seed market…';
 }
 function submitScenario() {
   const worker = ensureWorker(); if (!worker || state.preparing) return;
@@ -661,7 +650,6 @@ function startSimulation({ paused = false } = {}) {
   if (state.preparedModelKey === key && !state.preparing) {
     submitScenario(); updateExplorers(); return;
   }
-  setModelPreparing(true);
   if (state.preparing && state.pendingModelKey === key) return;
   state.preparing = true; state.pendingModelKey = key; state.preparedModelKey = null;
   state.rawBaseline = null; state.rawResult = null;
@@ -676,7 +664,7 @@ function startSimulation({ paused = false } = {}) {
 function configureSampling({ more = false, resume = false } = {}) {
   const worker = ensureWorker(); if (!worker) return;
   state.paused = false; setRunning(true); renderSampling();
-  if (state.preparing) { setModelPreparing(true); return; }
+  if (state.preparing) return;
   if (!state.preparedModelKey) { startSimulation(); return; }
   worker.postMessage({ type: more ? 'more' : resume ? 'resume' : 'configure', runId: state.runId,
     mode: state.precisionMode, metric: state.rootingManual ? state.rootingMetric : null });
@@ -767,14 +755,20 @@ function applyLiveUpdate(update) {
   if (!update?.data || !state.sourceData) return;
   try { validateData(update.data); } catch (error) { renderLiveStatus({ state: 'offline', message: 'Using saved odds · retrying automatically', diagnostic: `A live update was rejected: ${error.message}` }); return; }
   const wasPaused = state.paused;
+  const publishedChanged = state.sourceData.model?.firstSeedProfiles?.generatedAt
+    !== update.data.model?.firstSeedProfiles?.generatedAt;
   state.sourceData = update.data;
   const nextKey = firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
-  const requiresFit = update.modelChanged || nextKey !== (state.pendingModelKey || state.preparedModelKey);
+  const requiresModel = update.modelChanged || publishedChanged
+    || nextKey !== (state.pendingModelKey || state.preparedModelKey);
   const fitted = state.data?.model?.firstSeedCalibration;
-  state.data = !requiresFit && fitted ? applyFirstSeedCalibration(state.sourceData, fitted) || state.sourceData : state.sourceData;
+  state.data = !requiresModel && fitted ? applyFirstSeedCalibration(state.sourceData, fitted) || state.sourceData : state.sourceData;
   state.teams = new Map(state.data.teams.map(team => [team.id, team]));
   state.games = new Map(state.data.games.map(game => [game.id, game]));
-  if (requiresFit) {
+  if (requiresModel) {
+    if (publishedChanged) {
+      state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
+    }
     state.picks = validPicks(state.picks); calculateRecords(); saveSelections();
     state.rawBaseline = null; state.rawResult = null;
     state.baseline = null; state.result = null; state.plan = null;

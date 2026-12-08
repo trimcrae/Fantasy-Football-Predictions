@@ -1,27 +1,11 @@
-import { createSimulator } from './engine.mjs?v=20261207-first-seed-anchor';
+import { fingerprint, snapshotKey, SIMULATION_VERSION } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+export { snapshotKey } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
 import { differenceInterval } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261207-first-seed-anchor';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261207-first-seed-precomputed';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
-const SIMULATION_VERSION = '3';
-
-function canonicalJSON(value) {
-  return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
-    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
-}
-
-function fingerprint(value) {
-  const text = canonicalJSON(value);
-  let first = 0x811c9dc5, second = 0x9e3779b9;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    first = Math.imul(first ^ code, 0x01000193);
-    second = Math.imul(second ^ code, 0x85ebca77);
-    second ^= second >>> 13;
-  }
-  return `${text.length.toString(36)}-${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0).toString(16).padStart(8, '0')}`;
-}
 
 function normalizedSeed(seed) {
   return (Number(seed) || 0) >>> 0;
@@ -42,25 +26,6 @@ function cleanPicks(data, picks = {}) {
   return clean;
 }
 
-/** Simulation inputs only: clocks and fetch timestamps must not discard samples. */
-export function snapshotKey(data) {
-  const inputs = {
-    version: SIMULATION_VERSION, season: data.season,
-    model: { homeFieldPoints: data.model?.homeFieldPoints, spreadSigma: data.model?.spreadSigma,
-      tieProbability: data.model?.tieProbability },
-    teams: data.teams.map(team => ({ id: team.id, conference: team.conference,
-      division: team.division, rating: team.rating })),
-    games: data.games.map(game => ({ id: game.id, week: game.week, kickoff: game.kickoff,
-      home: game.home, away: game.away, neutral: game.neutral, status: game.status,
-      homeScore: game.homeScore, awayScore: game.awayScore,
-      homeWinProbability: game.homeWinProbability, tieProbability: game.tieProbability,
-      homeMargin: game.homeMargin,
-      liveScore: game.status === 'in_progress' && game.live
-        ? [game.live.homeScore, game.live.awayScore] : undefined,
-    })),
-  };
-  return `snapshot-v3-${fingerprint(inputs)}`;
-}
 
 export function scenarioKey(data, picks = {}, seed = 20261205) {
   return `${snapshotKey(data)}:sim${SIMULATION_VERSION}:${fingerprint({ picks: cleanPicks(data, picks), seed: normalizedSeed(seed) })}`;

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
-import { createSimulator } from '../engine.mjs';
+import { createSimulator, normalCDF } from '../engine.mjs';
 import { projectResult } from '../anchors.mjs';
-import { firstSeedCalibrationKey } from '../first-seed.mjs';
+import { applyFirstSeedCalibration, firstSeedCalibrationKey, FIRST_SEED_CALIBRATION_VERSION } from '../first-seed.mjs';
 import { snapshotKey } from '../leverage.mjs';
 
 // Run the actual browser worker module behind a small Node message adapter.
@@ -49,6 +49,30 @@ function firstSeedData() {
       marketUrl: 'https://kalshi.com/markets/kxnfl1seed/afc-number-1-seed/kxnfl1seed-afc26' },
   ] };
   return data;
+}
+
+function publishedData(seed = 0) {
+  const source = firstSeedData(), pointOffset = 3.4;
+  const before = source.games[0];
+  const fitted = { homeWinProbability: normalCDF(pointOffset / source.model.spreadSigma), homeMargin: pointOffset };
+  const candidate = { ...source, games: source.games.map(game => game.id === before.id ? { ...game, ...fitted } : game) };
+  // This is a planted published plan, not an optimizer run. Its saved reference
+  // is generated here exactly as the offline builder generates its raw rows.
+  const result = createSimulator(candidate, { seed, focusTeam: 'BUF', trackImpacts: false }).run(20000);
+  const target = result.teams.find(team => team.id === 'BUF').bye;
+  Object.assign(source.futures.quotes[0], { probability: target, yesBid: target - .01, yesAsk: target + .01 });
+  const sourceKey = snapshotKey(source);
+  const calibration = { version: FIRST_SEED_CALIBRATION_VERSION,
+    key: firstSeedCalibrationKey(source, { team: 'BUF', seed }), sourceKey, focusTeam: 'BUF', seed,
+    target, quote: { ...source.futures.quotes[0] }, pointOffset, status: 'accepted',
+    training: { samples: 20000, seed, probability: target, residual: 0 },
+    validation: { samples: 30000, passed: true, probability: target, residual: 0 },
+    changedGameIds: [before.id], gameAdjustments: [{ gameId: before.id, home: before.home, away: before.away,
+      original: { homeWinProbability: before.homeWinProbability, homeMargin: before.homeMargin }, fitted }] };
+  const baseline = { sourceKey: snapshotKey(candidate), seed, result };
+  source.model.firstSeedProfiles = { version: 1, sourceKey, seed, generatedAt: source.generatedAt,
+    teams: [{ teamId: 'BUF', calibration, baseline }] };
+  return { source, calibration, baseline, effective: applyFirstSeedCalibration(source, calibration) };
 }
 
 function harness(t) {
@@ -186,19 +210,21 @@ test('quoted baseline completes at20k and futures refreshes preserve baseline an
   }
 });
 
-test('prepare fits once and all baseline, picked, and leverage samples use that exact snapshot', async t => {
-  const h = harness(t), source = firstSeedData(), seed = 0;
+test('prepare applies a published plan and returns its saved baseline without fitting', async t => {
+  const h = harness(t), seed = 0;
+  const { source, baseline: saved } = publishedData(seed);
   const prepared = await h.send({ type: 'prepare', generation: 10, data: source, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 10);
-  assert.equal(prepared.focusTeam, 'BUF'); assert.equal(prepared.cached, false);
+  assert.equal(prepared.focusTeam, 'BUF'); assert.equal(prepared.published, true);
   assert.equal(prepared.sourceKey, snapshotKey(source));
   assert.equal(prepared.calibrationKey, firstSeedCalibrationKey(source, { team: 'BUF', seed }));
+  assert.deepEqual(prepared.baseline, saved.result);
   assert.deepEqual(prepared.data.teams, source.teams);
   for (const game of source.games.filter(game => game.status === 'final' || game.probabilitySource === 'kalshi')) {
     assert.deepEqual(prepared.data.games.find(candidate => candidate.id === game.id), game);
   }
   assert.notEqual(prepared.data.games[0].homeWinProbability, source.games[0].homeWinProbability);
-  const preparationMessages = h.messages.filter(message => ['prepared', 'preparing'].includes(message.type)).length;
+  const beforeScenario = h.messages.length;
 
   const complete = await h.send({ type: 'scenario', runId: 101, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
     message => message.type === 'complete' && message.runId === 101);
@@ -206,6 +232,18 @@ test('prepare fits once and all baseline, picked, and leverage samples use that 
   const expected = createSimulator(prepared.data, { seed }).run(20000);
   assert.deepEqual(complete.result.teams, expected.teams);
   assert.deepEqual(complete.baseline.teams, expected.teams);
+  assert.deepEqual(complete.result, saved.result);
+  assert.equal(h.messages.slice(beforeScenario).some(message => message.type === 'progress' && message.runId === 101), false);
+
+  // The saved result must not masquerade as a hydrated engine accumulator.
+  // Continuing after it must regenerate the deterministic prefix and add draws,
+  // never replace 20k published samples with a fresh 2k accumulator.
+  const continued = await h.send({ type: 'more', runId: 101 },
+    message => message.type === 'progress' && message.runId === 101 && message.result.iterations > 20000);
+  assert.equal(continued.baseline.iterations, continued.result.iterations);
+  assert.deepEqual(continued.result.teams,
+    createSimulator(prepared.data, { seed }).run(continued.result.iterations).teams);
+  await h.send({ type: 'pause', runId: 101 }, message => message.type === 'paused' && message.runId === 101);
 
   const picks = { g1: 'A', g3: 'BUF' };
   const picked = await h.send({ type: 'scenario', runId: 102, picks, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
@@ -222,11 +260,12 @@ test('prepare fits once and all baseline, picked, and leverage samples use that 
     createSimulator(prepared.data, { seed, picks: { g1: 'BUF' }, focusTeam: 'BUF', trackImpacts: false }).run(n).teams);
   assert.deepEqual(branch.result.raw.awayResult.teams,
     createSimulator(prepared.data, { seed, picks: { g1: 'A' }, focusTeam: 'A', trackImpacts: false }).run(n).teams);
-  assert.equal(h.messages.filter(message => ['prepared', 'preparing'].includes(message.type)).length, preparationMessages);
+  assert.equal(h.messages.some(message => message.type === 'preparing'), false);
+  assert.equal(h.messages.filter(message => message.type === 'prepared').length, 1);
 });
 
-test('prepare cancels old work, refreshes cache metadata, and refits changed numeric targets', async t => {
-  const h = harness(t), source = firstSeedData(), seed = 42;
+test('published preparation cancels old work and refreshes metadata without fitting a new quote', async t => {
+  const h = harness(t), seed = 42, { source } = publishedData(seed);
   const first = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 1);
   await h.send({ type: 'scenario', runId: 201, picks: { g3: 'BUF' }, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
@@ -240,7 +279,7 @@ test('prepare cancels old work, refreshes cache metadata, and refits changed num
     yesBid: .19, yesAsk: .21, status: 'active', quoteAsOf: observed });
   const refreshed = await h.send({ type: 'prepare', generation: 2, data: refreshedSource, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 2);
-  assert.equal(refreshed.cached, true);
+  assert.equal(refreshed.published, true);
   assert.equal(refreshed.calibrationKey, first.calibrationKey);
   assert.deepEqual(refreshed.data.futures, refreshedSource.futures);
   assert.equal(refreshed.data.generatedAt, observed);
@@ -255,13 +294,59 @@ test('prepare cancels old work, refreshes cache metadata, and refits changed num
     createSimulator(refreshed.data, { seed, picks: { g4: 'C' } }).run(current.result.iterations).teams);
 
   const repricedSource = structuredClone(refreshedSource);
-  Object.assign(repricedSource.futures.quotes[0], { probability: .62, yesBid: .61, yesAsk: .63 });
+  Object.assign(repricedSource.futures.quotes[0], { probability: .8, yesBid: .79, yesAsk: .81 });
   const repriced = await h.send({ type: 'prepare', generation: 3, data: repricedSource, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 3);
-  assert.equal(repriced.cached, false);
+  assert.equal(repriced.published, false);
+  assert.equal(repriced.baseline, null);
   assert.notEqual(repriced.calibrationKey, refreshed.calibrationKey);
-  assert.notEqual(repriced.data.games[0].homeWinProbability, refreshed.data.games[0].homeWinProbability);
+  assert.deepEqual(repriced.data.games, repricedSource.games);
+  assert.equal(repriced.data.model.firstSeedCalibration, undefined);
   assert.deepEqual(repriced.data.games[2], source.games[2]);
+  const otherTeam = await h.send({ type: 'prepare', generation: 4, data: source, focusTeam: 'A', seed },
+    message => message.type === 'prepared' && message.generation === 4);
+  assert.equal(otherTeam.published, false);
+  assert.equal(otherTeam.baseline, null);
+  assert.deepEqual(otherTeam.data.games, source.games);
+  assert.equal(h.messages.some(message => message.type === 'preparing'), false);
+});
+
+test('missing or invalid published plans return current inputs immediately, with no fit progress', async t => {
+  const h = harness(t), source = firstSeedData();
+  const invalid = publishedData().source;
+  invalid.model.firstSeedProfiles.sourceKey = 'wrong-model';
+  for (const [index, data] of [source, invalid].entries()) {
+    const prepared = await h.send({ type: 'prepare', generation: index + 1, data, focusTeam: 'BUF', seed: 0 },
+      message => message.type === 'prepared' && message.generation === index + 1);
+    assert.equal(prepared.published, false);
+    assert.equal(prepared.baseline, null);
+    assert.deepEqual(prepared.data.games, data.games);
+    assert.deepEqual(prepared.data.teams, data.teams);
+    assert.equal(prepared.data.model.firstSeedCalibration, undefined);
+  }
+  assert.equal(h.messages.some(message => message.type === 'preparing'), false);
+});
+
+test('a saved baseline must match the effective model, seed, and raw joint counts', async t => {
+  const h = harness(t), { source, calibration, baseline } = publishedData();
+  // Use an effective snapshot directly through legacy init, independently of
+  // the published-profile lookup exercised above.
+  const effective = applyFirstSeedCalibration(source, calibration);
+  const variants = [
+    { ...baseline, sourceKey: snapshotKey(source) },
+    { ...baseline, seed: 1 },
+    structuredClone(baseline),
+  ];
+  variants[2].result.teams[0].jointCounts[3]++;
+  for (const [index, saved] of variants.entries()) {
+    const ready = await h.send({ type: 'init', data: effective, seed: 0, baseline: saved }, message => message.type === 'ready');
+    assert.equal(ready.baseline, null);
+    const runId = 400 + index;
+    const first = await h.send({ type: 'scenario', runId, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+      message => message.type === 'progress' && message.runId === runId);
+    assert.equal(first.result.iterations, 2000);
+    assert.deepEqual(first.result.teams, createSimulator(effective, { seed: 0 }).run(2000).teams);
+  }
 });
 
 test('malformed preparation reports its generation and does not leave an old simulator running', async t => {
