@@ -1,0 +1,787 @@
+{
+ "schema": 1,
+ "pool": "strikes2",
+ "name": "single entry, two strikes",
+ "mode": "strikes",
+ "entries": 1,
+ "strikes": 2,
+ "season": 2026,
+ "week": 14,
+ "planning_weeks": [
+  14,
+  15,
+  16,
+  17,
+  18
+ ],
+ "generated_at": "2026-12-07T21:55:16-05:00",
+ "ratings_source": "inpredictable",
+ "n_lines_posted": 207,
+ "n_priced_games": 14,
+ "summary": {
+  "p_any": 0.0,
+  "expected_survivors": 0.0,
+  "n_live": 0,
+  "p_each": []
+ },
+ "picks": [],
+ "options": [],
+ "board": [
+  {
+   "team": "CHI",
+   "opp": "MIA",
+   "home": false,
+   "neutral": false,
+   "prob": 0.9172,
+   "spread": 16.0399,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "DET",
+   "opp": "TEN",
+   "home": true,
+   "neutral": false,
+   "prob": 0.7993,
+   "spread": 9.7086,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "SEA",
+   "opp": "NYG",
+   "home": true,
+   "neutral": false,
+   "prob": 0.7605,
+   "spread": 8.4668,
+   "source": "model",
+   "kickoff": "2026-12-13T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "JAX",
+   "opp": "PIT",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6997,
+   "spread": 6.0589,
+   "source": "moneyline",
+   "kickoff": "2026-12-14T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CAR",
+   "opp": "NO",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6928,
+   "spread": 5.8308,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "SF",
+   "opp": "LA",
+   "home": true,
+   "neutral": false,
+   "prob": 0.688,
+   "spread": 5.6713,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "MIN",
+   "opp": "NE",
+   "home": false,
+   "neutral": false,
+   "prob": 0.683,
+   "spread": 5.5078,
+   "source": "moneyline",
+   "kickoff": "2026-12-10T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CLE",
+   "opp": "ATL",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6619,
+   "spread": 4.8336,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LV",
+   "opp": "LAC",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6155,
+   "spread": 3.3978,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T16:05:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "DEN",
+   "opp": "NYJ",
+   "home": false,
+   "neutral": false,
+   "prob": 0.6097,
+   "spread": 3.2231,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "PHI",
+   "opp": "IND",
+   "home": true,
+   "neutral": false,
+   "prob": 0.5928,
+   "spread": 2.7162,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "BUF",
+   "opp": "GB",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5749,
+   "spread": 2.1852,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T20:20:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "KC",
+   "opp": "CIN",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5696,
+   "spread": 2.0294,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "HOU",
+   "opp": "WAS",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5572,
+   "spread": 1.664,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "BAL",
+   "opp": "TB",
+   "home": true,
+   "neutral": false,
+   "prob": 0.5487,
+   "spread": 1.4161,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "TB",
+   "opp": "BAL",
+   "home": false,
+   "neutral": false,
+   "prob": 0.4513,
+   "spread": -1.4161,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "WAS",
+   "opp": "HOU",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4428,
+   "spread": -1.664,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CIN",
+   "opp": "KC",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4304,
+   "spread": -2.0294,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "GB",
+   "opp": "BUF",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4251,
+   "spread": -2.1852,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T20:20:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "IND",
+   "opp": "PHI",
+   "home": false,
+   "neutral": false,
+   "prob": 0.4072,
+   "spread": -2.7162,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NYJ",
+   "opp": "DEN",
+   "home": true,
+   "neutral": false,
+   "prob": 0.3903,
+   "spread": -3.2231,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LAC",
+   "opp": "LV",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3845,
+   "spread": -3.3978,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T16:05:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "ATL",
+   "opp": "CLE",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3381,
+   "spread": -4.8336,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NE",
+   "opp": "MIN",
+   "home": true,
+   "neutral": false,
+   "prob": 0.317,
+   "spread": -5.5078,
+   "source": "moneyline",
+   "kickoff": "2026-12-10T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LA",
+   "opp": "SF",
+   "home": false,
+   "neutral": false,
+   "prob": 0.312,
+   "spread": -5.6713,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NO",
+   "opp": "CAR",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3072,
+   "spread": -5.8308,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "PIT",
+   "opp": "JAX",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3003,
+   "spread": -6.0589,
+   "source": "moneyline",
+   "kickoff": "2026-12-14T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NYG",
+   "opp": "SEA",
+   "home": false,
+   "neutral": false,
+   "prob": 0.2395,
+   "spread": -8.4668,
+   "source": "model",
+   "kickoff": "2026-12-13T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "TEN",
+   "opp": "DET",
+   "home": false,
+   "neutral": false,
+   "prob": 0.2007,
+   "spread": -9.7086,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "MIA",
+   "opp": "CHI",
+   "home": true,
+   "neutral": false,
+   "prob": 0.0828,
+   "spread": -16.0399,
+   "source": "moneyline",
+   "kickoff": "2026-12-13T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  }
+ ],
+ "plans": [
+  {
+   "entry": "1",
+   "alive": false,
+   "strikes_left": 0
+  }
+ ],
+ "statuses": [
+  {
+   "entry": "1",
+   "alive": false,
+   "losses": 10,
+   "picks": {
+    "1": "LAC",
+    "2": "SF",
+    "3": "KC",
+    "4": "MIN",
+    "5": "DAL"
+   },
+   "results": {
+    "1": "loss",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "loss",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed"
+   }
+  }
+ ],
+ "ratings": {
+  "ARI": -7.7163,
+  "ATL": -3.3497,
+  "BAL": -0.7163,
+  "BUF": 6.5837,
+  "CAR": -1.3363,
+  "CHI": 7.0837,
+  "CIN": 4.0298,
+  "CLE": -3.0528,
+  "DAL": 1.1837,
+  "DEN": 3.9837,
+  "DET": 3.4837,
+  "GB": 2.7837,
+  "HOU": 4.1837,
+  "IND": -5.5163,
+  "JAX": 5.7837,
+  "KC": 5.8577,
+  "LA": 4.7837,
+  "LAC": -6.6727,
+  "LV": -2.8898,
+  "MIA": -9.9163,
+  "MIN": 3.0837,
+  "NE": -3.9163,
+  "NO": -4.0962,
+  "NYG": -1.9163,
+  "NYJ": -2.2163,
+  "PHI": -4.0163,
+  "PIT": 0.1837,
+  "SEA": 5.0837,
+  "SF": 6.2837,
+  "TB": -0.8163,
+  "TEN": -5.2163,
+  "WAS": -1.0163
+ },
+ "qb_situations": [
+  {
+   "team": "ARI",
+   "player": "Carson Beck",
+   "status": "out",
+   "injury": "back",
+   "penalty": 3.5,
+   "injured_week": 13,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "15": 0.65,
+    "16": 0.45,
+    "17": 0.3,
+    "18": 0.15
+   }
+  },
+  {
+   "team": "ATL",
+   "player": "Michael Penix Jr.",
+   "status": "questionable",
+   "injury": "back",
+   "penalty": 3.5,
+   "injured_week": 13,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "14": 0.26,
+    "15": 0.18,
+    "16": 0.12,
+    "17": 0.06
+   }
+  },
+  {
+   "team": "CIN",
+   "player": "Joe Burrow",
+   "status": "questionable",
+   "injury": "ankle",
+   "penalty": 3.5,
+   "injured_week": 13,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "14": 0.24,
+    "15": 0.14,
+    "16": 0.06,
+    "17": 0.028
+   }
+  },
+  {
+   "team": "LAC",
+   "player": "Justin Herbert",
+   "status": "questionable",
+   "injury": "concussion",
+   "penalty": 3.5,
+   "injured_week": 13,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "14": 0.14,
+    "15": 0.048,
+    "16": 0.02
+   }
+  },
+  {
+   "team": "NO",
+   "player": "Tyler Shough",
+   "status": "out",
+   "injury": "shoulder",
+   "penalty": 3.5,
+   "injured_week": 13,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "14": 0.8,
+    "15": 0.6,
+    "16": 0.45,
+    "17": 0.3,
+    "18": 0.2
+   }
+  }
+ ],
+ "explain": {
+  "summary": "No entries alive.",
+  "exposure": "",
+  "picks": {},
+  "options": [],
+  "entries": {
+   "1": ""
+  },
+  "notes": [
+   "Games with no line yet use inpredictable's betting-market power ratings.",
+   "Week 18: in each simulated season a team whose playoff seed is settled after week 17 is docked 10 points for a bye or 7 for a seed with a wild-card game, and an eliminated team 1, fitted on 2011-2025 closing lines. Right now SF is the likeliest to be resting (50%).",
+   "How much a posted line can still move is fitted from 3216 archived lines (about 2.2 pts one week out).",
+   "Later weeks are not planned as named teams: season odds assume the entry takes the best team still available each week at the line at the time. Simulated spreads widen as the season goes on, as real ones do, so the later menu is richer than today's board.",
+   "Survival percentages come from 50,000 simulated seasons; differences under about 0.09 points are noise.",
+   "A tie is a loss. Only this week's pick is a recommendation; later weeks re-solve every run."
+  ]
+ },
+ "allocation_view": "policy",
+ "week18_rest": {
+  "ARI": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "ATL": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9062,
+   "points": 0.9697
+  },
+  "BAL": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9601,
+   "points": 1.0273
+  },
+  "BUF": {
+   "bye": 0.1727,
+   "locked": 0.0098,
+   "out": 0.0,
+   "points": 1.7252
+  },
+  "CAR": {
+   "bye": 0.0,
+   "locked": 0.2288,
+   "out": 0.0085,
+   "points": 1.5853
+  },
+  "CHI": {
+   "bye": 0.0136,
+   "locked": 0.1245,
+   "out": 0.0,
+   "points": 0.9884
+  },
+  "CIN": {
+   "bye": 0.0,
+   "locked": 0.0149,
+   "out": 0.0052,
+   "points": 0.1081
+  },
+  "CLE": {
+   "bye": 0.0,
+   "locked": 0.0122,
+   "out": 0.1057,
+   "points": 0.1975
+  },
+  "DAL": {
+   "bye": 0.0,
+   "locked": 0.0004,
+   "out": 0.6384,
+   "points": 0.6856
+  },
+  "DEN": {
+   "bye": 0.0109,
+   "locked": 0.0495,
+   "out": 0.0004,
+   "points": 0.4464
+  },
+  "DET": {
+   "bye": 0.0001,
+   "locked": 0.1107,
+   "out": 0.0007,
+   "points": 0.7649
+  },
+  "GB": {
+   "bye": 0.0,
+   "locked": 0.0118,
+   "out": 0.4526,
+   "points": 0.5658
+  },
+  "HOU": {
+   "bye": 0.0,
+   "locked": 0.0005,
+   "out": 0.6672,
+   "points": 0.717
+  },
+  "IND": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9991,
+   "points": 1.0691
+  },
+  "JAX": {
+   "bye": 0.0005,
+   "locked": 0.1197,
+   "out": 0.0001,
+   "points": 0.8294
+  },
+  "KC": {
+   "bye": 0.0127,
+   "locked": 0.0324,
+   "out": 0.0,
+   "points": 0.3447
+  },
+  "LA": {
+   "bye": 0.0,
+   "locked": 0.0518,
+   "out": 0.2041,
+   "points": 0.5753
+  },
+  "LAC": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "LV": {
+   "bye": 0.0,
+   "locked": 0.0006,
+   "out": 0.7278,
+   "points": 0.7826
+  },
+  "MIA": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "MIN": {
+   "bye": 0.0003,
+   "locked": 0.1121,
+   "out": 0.0001,
+   "points": 0.775
+  },
+  "NE": {
+   "bye": 0.0,
+   "locked": 0.0205,
+   "out": 0.2798,
+   "points": 0.4409
+  },
+  "NO": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9405,
+   "points": 1.0064
+  },
+  "NYG": {
+   "bye": 0.0,
+   "locked": 0.2238,
+   "out": 0.068,
+   "points": 1.6146
+  },
+  "NYJ": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9453,
+   "points": 1.0115
+  },
+  "PHI": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9556,
+   "points": 1.0225
+  },
+  "PIT": {
+   "bye": 0.0,
+   "locked": 0.0148,
+   "out": 0.0146,
+   "points": 0.1176
+  },
+  "SEA": {
+   "bye": 0.0,
+   "locked": 0.0203,
+   "out": 0.4775,
+   "points": 0.6506
+  },
+  "SF": {
+   "bye": 0.4818,
+   "locked": 0.0232,
+   "out": 0.0,
+   "points": 4.7849
+  },
+  "TB": {
+   "bye": 0.0,
+   "locked": 0.0018,
+   "out": 0.6357,
+   "points": 0.6929
+  },
+  "TEN": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "WAS": {
+   "bye": 0.0,
+   "locked": 0.0016,
+   "out": 0.5936,
+   "points": 0.6465
+  }
+ },
+ "horizon": 1,
+ "revisions": []
+}
