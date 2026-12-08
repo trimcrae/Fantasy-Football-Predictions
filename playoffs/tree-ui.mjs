@@ -14,7 +14,8 @@ const count = value => Number(value || 0).toLocaleString();
 const forecastTime = (value, full = false) => {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toLocaleString([], {
-    ...(full ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit',
+    ...(full ? { month: 'short', day: 'numeric', timeZoneName: 'short' } : {}),
+    hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York',
   }) : '';
 };
 

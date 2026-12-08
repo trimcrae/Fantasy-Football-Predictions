@@ -413,7 +413,7 @@ test('all 32 saved leaves open without a worker, survive quote changes, and acce
   assert.match(combination(view, 'WWWWW').getAttribute('aria-label'), /Saved forecast from/);
   view.update({ picks: ownPicks(live) });
   assert.equal(view.query('[data-overall-value]').textContent, '80%');
-  const savedTime = date => new Date(date).toLocaleString([], { hour: 'numeric', minute: '2-digit' });
+  const savedTime = date => new Date(date).toLocaleString([], { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
   assert.equal(view.query('[data-tree-status]').textContent, `Saved · ${savedTime(precomputed.asOf)}`);
   assert.match(view.query('[data-overall-source]').textContent, /Saved forecast/);
 
