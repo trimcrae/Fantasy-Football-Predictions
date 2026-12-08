@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTreeModel } from '../tree.mjs';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from '../tree.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { projectPrecomputedPaths, terminalPathNodes, PATH_CACHE_SCHEMA_VERSION } from '../path-cache.mjs';
 import { createSimulator, normalCDF } from '../engine.mjs';
@@ -23,6 +23,12 @@ function fixture() {
     teams: [{ teamId: 'BUF', gameIds: model.games.map(game => game.id),
       paths: terminalPathNodes(model).map(node => ({ nodeId: node.id, row: row('BUF'), deepTiebreakCount: 0 })) }] };
   return { data, payload, model };
+}
+
+function addInputKeys(data, payload) {
+  payload.structureKey = publishedPathStructureKey(data);
+  for (const entry of payload.teams) entry.terminalInputKey = terminalPathInputKey(data, entry.teamId);
+  return payload;
 }
 
 test('a complete saved path map supplies all goals and is reused when only own picks change', () => {
@@ -61,6 +67,89 @@ test('partial, under-sampled, duplicate or inconsistent saved path sets are reje
   ]) {
     const damaged = structuredClone(payload); mutate(damaged);
     assert.equal(projectPrecomputedPaths(data, damaged, { team: 'BUF' }), null);
+  }
+});
+
+test('new own-game market odds reuse exactly forced leaf samples and update only path likelihoods', () => {
+  const { data, payload, model } = fixture(), samples = payload.iterationsPerPath;
+  const originals = new Map();
+  payload.teams[0].paths = terminalPathNodes(model).map(node => {
+    const raw = createSimulator(data, { picks: node.picks, focusTeam: 'BUF', seed: payload.seed,
+      trackImpacts: false }).run(samples);
+    originals.set(node.id, raw);
+    return { nodeId: node.id, row: raw.teams.find(row => row.id === 'BUF'), deepTiebreakCount: raw.deepTiebreakCount };
+  });
+  addInputKeys(data, payload);
+  const current = { ...data, games: data.games.map(game => game.id === 'one'
+    ? { ...game, homeWinProbability: .8, homeMargin: 7, tieProbability: .01, probabilitySource: 'kalshi' } : game) };
+  const nextModel = createTreeModel(current, { team: 'BUF', overview: true });
+  const results = projectPrecomputedPaths(current, payload, { team: 'BUF', metric: 'bye' });
+  assert.ok(results);
+  assert.equal(results.freshness, 'current');
+  assert.equal(results.baselineResult, null);
+  assert.equal(results.size, 4);
+  for (const node of terminalPathNodes(nextModel)) {
+    const direct = createSimulator(current, { picks: node.picks, focusTeam: 'BUF', seed: payload.seed,
+      trackImpacts: false }).run(samples);
+    assert.deepEqual(direct.teams, originals.get(node.id).teams,
+      'forcing an own-game winner cancels its updated market and tie probabilities');
+    const result = results.get(node.key);
+    assert.equal(result.freshness, 'current');
+    assert.equal(result.publishedPreview, false);
+    assert.equal(result.cumulativeProbability, node.cumulativeProbability);
+    assert.notEqual(node.cumulativeProbability, model.node(node.path).cumulativeProbability);
+  }
+});
+
+test('a small unrelated market move offers dated published leaves only with explicit opt-in', () => {
+  const { data, payload } = fixture();
+  data.games.find(game => game.id === 'external').homeWinProbability = .6053536842229025;
+  payload.snapshotKey = snapshotKey(data);
+  addInputKeys(data, payload);
+  // The actual IND–PHI quote move that invalidated all 32 saved Bills paths.
+  const current = { ...data, games: data.games.map(game => game.id === 'external'
+    ? { ...game, homeWinProbability: .6023335951940063 } : game) };
+  assert.equal(projectPrecomputedPaths(current, payload, { team: 'BUF' }), null);
+  const results = projectPrecomputedPaths(current, payload, { team: 'BUF', allowPublished: true });
+  assert.ok(results);
+  assert.equal(results.size, 4);
+  assert.equal(results.freshness, 'published');
+  assert.equal(results.asOf, payload.asOf);
+  assert.equal(results.sourceSnapshotKey, payload.snapshotKey);
+  assert.equal(results.baselineResult, null, 'an older unpicked baseline must never become a current forecast');
+  let sampledEstimates = 0;
+  for (const result of results.values()) {
+    assert.equal(result.freshness, 'published');
+    assert.equal(result.publishedPreview, true);
+    assert.equal(result.asOf, payload.asOf);
+    for (const estimate of Object.values(result.estimates)) if (!estimate.exact) {
+      sampledEstimates++;
+      assert.equal(estimate.source, 'published-model');
+      assert.ok(!estimate.anchor);
+    }
+  }
+  assert.ok(sampledEstimates > 0);
+  assert.equal(projectPrecomputedPaths(current, payload, { team: 'BUF', allowPublished: true,
+    picks: { one: 'BUF' } }), results, 'own picks select saved combinations immediately');
+  assert.equal(projectPrecomputedPaths(current, payload, { team: 'BUF', allowPublished: true,
+    picks: { external: 'KC' } }), null, 'additional external picks change every leaf conditional');
+});
+
+test('published previews never admit changed ratings, structure, ties, results or live scores', () => {
+  const { data, payload } = fixture();
+  addInputKeys(data, payload);
+  for (const mutate of [
+    value => { value.teams[0].rating += .1; },
+    value => { value.model.homeFieldPoints = 2; },
+    value => { value.games[0].week++; },
+    value => { value.games[0].tieProbability = .02; },
+    value => Object.assign(value.games[2], { status: 'final', homeScore: 24, awayScore: 17 }),
+    value => Object.assign(value.games[2], { status: 'in_progress', live: { homeScore: 7, awayScore: 0 } }),
+  ]) {
+    const changed = structuredClone(data);
+    changed.games[2].homeWinProbability = .51;
+    mutate(changed);
+    assert.equal(projectPrecomputedPaths(changed, payload, { team: 'BUF', allowPublished: true }), null);
   }
 });
 

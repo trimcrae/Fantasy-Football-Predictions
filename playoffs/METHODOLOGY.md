@@ -650,13 +650,13 @@ same precision.
 | Mode | Nominal 95% interval radius target | Automatic maximum | Rare-outcome target |
 | --- | --- | --- | --- |
 | Auto | 1/5 percentage point | 500,000 seasons | 100 observations of the less common outcome |
-| High | 1/10 percentage point | 1,000,000 seasons | 400 observations of the less common outcome |
+| More samples (`high`) | 1/10 percentage point | 1,000,000 seasons | 400 observations of the less common outcome |
 
 Conditional model intervals use the Wilson score method. Their maximum distance from the estimate,
 including asymmetry near zero or one, is compared with the radius target. A probability
 below 1% or above 99% also seeks the rare-outcome count. When there are zero minority
 observations, Auto instead seeks a bound within 1/100 of a percentage point of the boundary;
-High seeks 1/500. Those finite stopping rules avoid trying forever to
+More samples seeks 1/500. Those finite stopping rules avoid trying forever to
 prove that an event is impossible. The automatic maximum can be reached before every
 target is met, which the interface reports. Run more increases the requested cumulative
 sample count and can go beyond the automatic maximum.
@@ -666,7 +666,9 @@ interval and effective information, not the raw Wilson or minority-count rule. A
 refinement compares that interval with the selected mode's target and respects the same
 maximum count.
 
-Displayed percentages and interval endpoints are whole numbers. Small finite tails use
+Displayed percentages are whole numbers. Sampling intervals and their numerical targets
+are not displayed in forecast cards, controls, tooltips, or chart exports. They remain
+internal checks on simulation noise, not a measure of full forecast uncertainty. Small finite tails use
 `<1%` / `>99%`; rare path likelihoods additionally use an approximate `1 in N` expression.
 Full numeric precision is retained internally. These display choices are not exact
 elimination or clinching proofs. The baseline is retained across
@@ -792,17 +794,26 @@ and changed inputs refresh the view without replacing saved selections arbitrari
 
 The snapshot workflow publishes raw results for every complete W/L path of teams
 with eight or fewer remaining games. The browser validates their simulation-input
-fingerprint, then reads the saved conditional frequencies and mathematical certificates.
-Own-team picks reuse the existing conditional paths. Changes to other-team picks,
-game odds, or results ordinarily invalidate this cache. A narrowly validated exception
-preserves complete leaf samples after the No. 1 fit: every changed game must be an
-own-team game forced at every cached endpoint, and restoring only those probabilities
-must recover the exact original simulation fingerprint. Ratings, external games,
-ties, and results cannot use this exception. Current node keys and path likelihoods
-use the new fit, and the old unpicked baseline is discarded. Displayed values
-are published after a complete initial run, and
-remain steady during unrelated background refinement. Explicit refinement replaces
-the old value only when it finishes. The footer's overall probability includes ties:
+fingerprints, then reads the saved conditional frequencies and mathematical certificates
+without starting branch workers. Own-team picks reuse the existing conditional paths.
+Each team's terminal fingerprint excludes probability inputs for its unfinished games:
+every complete leaf forces those outcomes, so changing their prices or tie probabilities
+does not change its conditional forecast. This also preserves leaf samples after the
+No. 1 fit. The unpicked baseline still requires the full fingerprint and is discarded
+when any simulation input changes.
+
+A separate structural fingerprint permits saved forecasts to remain visible when only
+unfinished game win probabilities or margins have changed elsewhere in the league.
+These are explicitly marked as published forecasts with their original input timestamp;
+they are not labeled as newly calculated estimates at the current prices. Game pies and
+path likelihoods use the latest odds. No full set of branch simulations is started merely
+to replace this dated preview. Changed results, ratings, live score state, tie probabilities,
+or other-team picks do not qualify for this fallback. A newer publication replaces an
+older preview even when both contain the same number of samples.
+
+Displayed values are published after a complete initial run and remain steady during
+unrelated background refinement. Explicit refinement replaces the selected combination's
+old value only when it finishes. The footer's overall probability includes ties:
 it uses the saved baseline, a fully selected leaf, or a completed matching main
 calculation. It does not approximate partial selections by averaging binary leaves
 that omit future ties.

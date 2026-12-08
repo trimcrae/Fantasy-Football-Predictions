@@ -1,10 +1,28 @@
 import { createSimulator, normalCDF } from './engine.mjs?v=20261207-first-seed-precomputed';
-import { scenarioKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
+import { scenarioKey, snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261207-first-seed-precomputed';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
+
+/** Complete own-team leaves force these outcomes, so their game odds cancel. */
+export function terminalPathInputKey(data, team) {
+  const games = data.games.map(game => game.status !== 'final' && [game.home, game.away].includes(team)
+    ? { ...game, homeWinProbability: null, homeMargin: null, tieProbability: null } : game);
+  return `terminal-path-v1:${encodeURIComponent(team)}:${snapshotKey({ ...data, games })}`;
+}
+
+/**
+ * Saved forecasts can remain visible after prices move, with their original date.
+ * This key permits only unfinished win-odds/margin changes. Ratings, fixtures,
+ * statuses, scores, live score state, and all tie probabilities still must match.
+ */
+export function publishedPathStructureKey(data) {
+  const games = data.games.map(game => game.status !== 'final'
+    ? { ...game, homeWinProbability: null, homeMargin: null } : game);
+  return `published-path-v1:${snapshotKey({ ...data, games })}`;
+}
 
 function safeProbability(value, fallback) {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;

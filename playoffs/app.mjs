@@ -1,10 +1,10 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { formatPercent, formatPercentInterval, formatPoints, formatPointsInterval, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
+import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
 import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261207-first-seed-precomputed';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261207-first-seed-precomputed';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261207-published-paths';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261207-published-paths';
 import { createLiveFeed } from './live.mjs?v=20261207-first-seed-precomputed';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
@@ -46,9 +46,6 @@ function estimateLabel(estimate) {
     'conditional-market-model': 'Kalshi-anchored scenario',
     'conditional-model': 'Scenario estimate', model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
 }
-function estimateInterval(estimate) {
-  return estimate?.interval && !estimate.exact ? formatPercentInterval(estimate.interval) : '';
-}
 function effectiveSamplesLabel(estimate) {
   if (!['conditional-market', 'market-calibrated'].includes(estimate?.source) || !validNumber(estimate.effectiveSamples)) return '';
   const effective = Math.max(estimate.effectiveSamples > 0 ? 1 : 0, Math.round(estimate.effectiveSamples));
@@ -69,7 +66,6 @@ function estimateCaption(estimate) {
   const pieces = [label];
   if ([anchor, ...(estimate.contributors || [])].some(quote => quote?.stale)) pieces.push('Last known quote · refresh delayed');
   if (anchor?.quoteAsOf) pieces.push(`Quote checked ${escapeHtml(dateLabel(anchor.quoteAsOf))}`);
-  if (estimate.interval) pieces.push(`95% range ${escapeHtml(estimateInterval(estimate))}`);
   const effective = effectiveSamplesLabel(estimate);
   if (effective) pieces.push(escapeHtml(effective));
   const warnings = (estimate.warnings || []).map(warning => typeof warning === 'string' ? warning : warning.message || '').filter(Boolean);
@@ -323,7 +319,7 @@ function renderGames() {
 function renderSummary() {
   const row = getRow(state.result), baseline = getRow(state.baseline);
   const conference = state.teams.get(state.team)?.conference || 'conference';
-  const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', 'First-round bye'], ['champion', 'Win the Super Bowl'],
+  const labels = [['playoff', 'Make the playoffs'], ['division', 'Win the division'], ['bye', '#1 seed'], ['champion', 'Win the Super Bowl'],
     ['hostConference', `Host the ${conference} title game`]];
   $('summary-cards').innerHTML = labels.map(([key, label]) => {
     const samples = state.rawResult?.iterations || 0;
@@ -332,8 +328,7 @@ function renderSummary() {
     const marketBase = key === 'bye' && firstSeedMarketAnchor(state.data, state.team);
     const difference = hasPicks() ? delta(value, baseEstimate?.probability,
       { reference: marketBase ? 'Kalshi baseline' : 'model baseline' }) : 'Unpicked baseline';
-    const differenceBounds = ready && hasPicks() ? estimateDifference(estimate, baseEstimate) : null;
-    const comparisonTitle = differenceBounds ? `Compared with ${marketBase ? 'the Kalshi No. 1 seed starting quote used to fit the game model' : 'the same game-odds model before your picks'}. Sampling range for this change: ${formatPointsInterval(differenceBounds)}.` : '';
+    const comparisonTitle = ready && hasPicks() ? `Compared with ${marketBase ? 'the Kalshi #1 seed starting quote used to fit the game model' : 'the same game-odds model before your picks'}.` : '';
     return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
   }).join('');
   $('expected-wins').textContent = state.rawResult?.iterations > 0 && row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
@@ -376,7 +371,7 @@ function renderRooting() {
   const goal = {
     playoff: { suffix: 'Playoff', label: 'making the playoffs' },
     division: { suffix: 'Division', label: 'winning the division' },
-    bye: { suffix: 'Bye', label: 'earning the No. 1 seed' },
+    bye: { suffix: 'Bye', label: 'earning the #1 seed' },
     champion: { suffix: 'Champion', label: 'winning the Super Bowl' },
   }[state.rootingMetric];
   $('rooting-metric').value = state.rootingMetric;
@@ -417,17 +412,16 @@ function renderRooting() {
     const other = homeHelps ? impact.game.away : impact.game.home;
     const withWin = homeHelps ? impact.homeEstimate : impact.awayEstimate;
     const withLoss = homeHelps ? impact.awayEstimate : impact.homeEstimate;
-    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. Sampling range for the change: ${formatPointsInterval(impact.difference)}. ${estimateLabel(impact.homeEstimate)}. ${effectiveSamplesLabel(impact.homeEstimate)}.`;
+    const samples = `${impact.homeSamples.toLocaleString()} home wins and ${impact.awaySamples.toLocaleString()} away wins sampled. ${estimateLabel(impact.homeEstimate)}. ${effectiveSamplesLabel(impact.homeEstimate)}.`;
     return `<div class="rooting-item" title="${escapeHtml(samples)}"><img src="${teamLogo(winner)}" alt="" width="30" height="30" loading="lazy"><div class="rooting-item-main"><div class="rooting-team">Root for ${escapeHtml(teamName(winner))}</div><div class="rooting-matchup">${escapeHtml(impact.game.away)} at ${escapeHtml(impact.game.home)} · Week ${impact.game.week}</div><div class="rooting-detail">${escapeHtml(displayPercent(withWin))} with a ${escapeHtml(winner)} win · ${escapeHtml(displayPercent(withLoss))} with ${escapeHtml(other)}</div><div class="rooting-refinement"><span>${impact.direct ? `${impact.homeSamples.toLocaleString()} direct samples per winner` : `${Math.min(impact.homeSamples, impact.awaySamples).toLocaleString()}+ samples per winner`}</span><button type="button" data-refine-game="${escapeHtml(impact.gameId)}" ${state.refining.has(impact.gameId) ? 'disabled' : ''}>${state.refining.has(impact.gameId) ? 'Refining…' : impact.direct ? 'Refine more' : 'Refine'}</button></div></div><div class="rooting-swing">${escapeHtml(formatPoints(impact.swing, { signed: false, suffix: false }))}<small>pp swing</small></div></div>`;
   }).join('');
 }
 function renderDiagnostics() {
   const result = state.result;
   if (!result) return;
-  const estimate = estimateFor(getRow(result), state.rootingMetric, state.rawResult?.iterations || 0);
   const fallback = validNumber(result.deepTiebreakRate) ? formatPercent(result.deepTiebreakRate, { exact: true }) : 'an unreported share';
   const policy = samplingPolicy(state.precisionMode);
-  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Unquoted baseline outcomes may be inferred from those markets. Picked scenarios use the shared game-odds simulation, with futures-informed ratings for unpriced games when available. Direct quotes have no Monte Carlo interval. For modeled estimates, ${state.precisionMode === 'high' ? 'High' : 'Auto'} targets a nominal 95% sampling radius of ±${(policy.targetRadius * 100).toFixed(1)} pp, up to ${policy.max.toLocaleString()} automatic samples. ${estimate.interval ? `The selected goal’s range is ${estimateInterval(estimate)}. ` : ''}${effectiveSamplesLabel(estimate) ? `${effectiveSamplesLabel(estimate)} after calibration. ` : ''}Pause and Run more preserve all raw samples. Displayed percentages and ranges use whole numbers; range endpoints round outward. Sampling intervals do not include market mispricing, model error, or future injury uncertainty and are not anytime guarantees. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
+  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Picked scenarios and unquoted outcomes use the shared game-odds model. Adaptive sampling limits simulation noise internally, with up to ${policy.max.toLocaleString()} automatic samples in this mode. Pause and Run more preserve accumulated samples. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
 
 function renderResults() {
@@ -495,7 +489,7 @@ function setRunning(running) {
   $('more-simulations').disabled = !(state.rawResult?.iterations > 0);
 }
 function goalLabel() {
-  return { playoff: 'playoffs', division: 'division title', bye: 'No. 1 seed', champion: 'Super Bowl title' }[state.rootingMetric];
+  return { playoff: 'playoffs', division: 'division title', bye: '#1 seed', champion: 'Super Bowl title' }[state.rootingMetric];
 }
 function renderSampling() {
   $('precision-mode').value = state.precisionMode;
@@ -509,16 +503,14 @@ function renderSampling() {
     $('progress-bar').style.width = '0%'; return;
   }
   const status = state.running ? `refining ${goalLabel()}` : state.paused ? 'paused; samples saved'
-    : plan?.reason === 'mathematical' ? 'outcome mathematically settled' : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'precision target reached';
+    : plan?.reason === 'mathematical' ? 'outcome mathematically settled' : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'sampling complete';
   $('simulation-status').textContent = `${samples.toLocaleString()} valid ${hasPicks() ? 'conditional ' : ''}seasons · ${status}`;
-  const row = getRow(state.result), baseline = getRow(state.baseline);
-  const interval = estimateInterval(estimate);
-  let detail = `${goalLabel()}: ${estimateLabel(estimate)}${interval ? ` · 95% range ${interval}` : ''}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season.` : estimate.source === 'market' ? 'Simulations do not replace the market quote.' : 'Every season counts toward the estimate.'}`;
+  const baseline = getRow(state.baseline);
+  let detail = `${goalLabel()}: ${estimateLabel(estimate)}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season.` : estimate.source === 'market' ? 'Simulations do not replace the market quote.' : 'Every season counts toward the estimate.'}`;
   const effective = effectiveSamplesLabel(estimate);
   if (effective) detail += ` ${effective} after calibration; all ${samples.toLocaleString()} raw seasons are retained.`;
   if (hasPicks() && baseline) {
-    const bounds = estimateDifference(estimate, comparisonBaseline(state.rootingMetric));
-    detail += ` Baseline model: ${(state.rawBaseline?.iterations || 0).toLocaleString()} samples; change range ${bounds ? formatPointsInterval(bounds) : 'pending'}.`;
+    detail += ` Baseline model: ${(state.rawBaseline?.iterations || 0).toLocaleString()} samples.`;
   }
   $('sampling-detail').textContent = detail;
   const target = Math.max(samples, plan?.target || ITERATIONS);

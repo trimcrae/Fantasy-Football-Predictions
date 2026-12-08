@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTreeExplorer } from '../tree-ui.mjs';
-import { createTreeModel } from '../tree.mjs';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from '../tree.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { terminalPathNodes } from '../path-cache.mjs';
 
@@ -229,7 +229,7 @@ test('a matching complete scenario supplies its goal only to that combination', 
   view.explorer.updateScenario({ picks, iterations: 20000, row: scenarioRow() });
   await flushPaint();
   assert.equal(goal(view, 'WWWWWW'), '23%');
-  assert.equal(combination(view, 'WWWWWW').querySelector('[data-combination-goal-label]').textContent, 'No. 1 seed');
+  assert.equal(combination(view, 'WWWWWW').querySelector('[data-combination-goal-label]').textContent, '#1 seed');
   assert.equal(view.all('[data-combination-goal]').filter(label => label.textContent === '23%').length, 1);
   assert.equal(goal(view, 'LLLLLL'), '…');
   assert.equal(chance(view, 'WWWWWW'), '100%');
@@ -317,7 +317,7 @@ test('overall odds use current selections, publish completed estimates once, and
   view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .27 }) });
   await flushPaint(); assert.equal(label(), '27%');
   assert.equal(source(), 'Scenario model', 'an unavailable unpicked reference is omitted');
-  assert.equal(view.query('[data-overall-label]').textContent, 'Overall No. 1 seed');
+  assert.equal(view.query('[data-overall-label]').textContent, 'Overall #1 seed');
   view.explorer.updateScenario({ picks: view.picks, iterations: 40000, row: scenarioRow({ bye: .4 }) });
   await flushPaint(); assert.equal(label(), '27%');
   view.update({ picks: { g1: 'BUF', g2: 'MIA' } });
@@ -367,6 +367,66 @@ test('the largest available game swing chooses the relevant goal and keeps it st
   assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'progress does not make the goal label jump between objectives');
 });
 
+test('all 32 saved leaves open without a worker, survive quote changes, and accept a newer publication', t => {
+  const previousWorker = globalThis.Worker, workers = [];
+  globalThis.Worker = class {
+    constructor() { workers.push(this); this.messages = []; }
+    postMessage(message) { this.messages.push(message); }
+    terminate() {}
+  };
+  t.after(() => { if (previousWorker === undefined) delete globalThis.Worker; else globalThis.Worker = previousWorker; });
+  const data = seasonFixture([.79, .6, .7, .55, .65]);
+  const model = createTreeModel(data, { team: 'BUF', overview: true }), samples = 20000;
+  const rawRow = bye => {
+    const jointCounts = Array(24).fill(0);
+    jointCounts[3] = Math.round(bye * samples);
+    jointCounts[6] = samples - jointCounts[3];
+    return { id: 'BUF', expectedWins: 3, playoff: 1, division: 1, bye, conference: 0, champion: 0,
+      seeds: [bye, 1 - bye, 0, 0, 0, 0, 0], jointCounts };
+  };
+  const publication = (generatedAt, asOf, win, loss) => ({
+    schemaVersion: 1, season: data.season, seed: 20261205, generatedAt, asOf,
+    snapshotKey: snapshotKey(data), structureKey: publishedPathStructureKey(data), iterationsPerPath: samples,
+    baseline: { iterations: samples, teams: [rawRow(.5)] },
+    teams: [{ teamId: 'BUF', gameIds: model.games.map(game => game.id), terminalInputKey: terminalPathInputKey(data, 'BUF'),
+      paths: terminalPathNodes(model).map(node => ({ nodeId: node.id,
+        row: rawRow(node.id.startsWith('W') ? win : loss), deepTiebreakCount: 0 })) }],
+  });
+  const precomputed = publication('2026-12-07T22:00:00Z', '2026-12-07T21:00:00Z', .8, .2);
+  const view = harness(t, data, {}, { precomputed });
+  const goals = () => view.all('[data-combination-goal]').map(label => label.textContent);
+  const expected = [...Array(16).fill('80%'), ...Array(16).fill('20%')];
+  assert.equal(view.all('[data-combination]').length, 32);
+  assert.deepEqual(goals(), expected, 'every endpoint has its saved estimate on the first render');
+  view.explorer.setViewport(true);
+  assert.equal(workers.length, 0, 'opening a fully saved tree does not start simulation work');
+  view.click('[data-tree-row][data-game="g1"]');
+  assert.deepEqual(goals(), expected, 'own picks only filter the already-computed alternatives');
+  assert.equal(chance(view, 'LWWWW'), '0%');
+  assert.equal(workers.length, 0);
+
+  const live = { ...data, games: data.games.map(game => game.id === 'external'
+    ? { ...game, homeWinProbability: game.homeWinProbability + .003 } : game) };
+  view.update({ data: live });
+  assert.deepEqual(goals(), expected, 'an unrelated price tick keeps the published estimates visible');
+  assert.equal(workers.length, 0, 'the price refresh does not trigger 32 new branch simulations');
+  assert.match(combination(view, 'WWWWW').getAttribute('aria-label'), /Saved forecast from/);
+  view.update({ picks: ownPicks(live) });
+  assert.equal(view.query('[data-overall-value]').textContent, '80%');
+  const savedTime = date => new Date(date).toLocaleString([], { hour: 'numeric', minute: '2-digit' });
+  assert.equal(view.query('[data-tree-status]').textContent, `Saved · ${savedTime(precomputed.asOf)}`);
+  assert.match(view.query('[data-overall-source]').textContent, /Saved forecast/);
+
+  const newer = publication('2026-12-07T23:00:00Z', '2026-12-07T22:00:00Z', .67, .13);
+  view.explorer.updatePrecomputed(newer);
+  assert.equal(newer.iterationsPerPath, precomputed.iterationsPerPath);
+  assert.deepEqual(goals(), [...Array(16).fill('67%'), ...Array(16).fill('13%')],
+    'a newer saved forecast replaces the older preview even with the same sample count');
+  assert.equal(view.query('[data-overall-value]').textContent, '67%');
+  assert.equal(view.query('[data-tree-status]').textContent, `Saved · ${savedTime(newer.asOf)}`);
+  assert.equal(workers.length, 0);
+});
+
 test('saved path goals yield once to current scenario impacts and then remain stable', async t => {
   const data = seasonFixture(), picks = ownPicks(data, 'MIA');
   const model = createTreeModel(data, { team: 'BUF', overview: true });
@@ -385,7 +445,7 @@ test('saved path goals yield once to current scenario impacts and then remain st
       paths: terminalPathNodes(model).map(node => ({ nodeId: node.id,
         row: rawRow(node.id.startsWith('W') ? .9 : .1), deepTiebreakCount: 0 })) }] };
   const view = harness(t, data, picks, { precomputed });
-  assert.equal(view.query('[data-path-goal]').textContent, 'No. 1 seed');
+  assert.equal(view.query('[data-path-goal]').textContent, '#1 seed');
   assert.match(view.query('[data-overall-source]').textContent, /Unpicked model 50%/, 'saved paths supply their raw unpicked reference immediately');
   const row = scenarioRow({ playoff: .99, division: .75, bye: 0 });
   const impact = { gameId: 'external', homeSamples: 1000, awaySamples: 1000,
@@ -393,7 +453,7 @@ test('saved path goals yield once to current scenario impacts and then remain st
     homeBye: 0, awayBye: 0 };
   view.explorer.updateScenario({ picks, row, result: { teams: [row], impacts: [impact] }, iterations: 2000 });
   await flushPaint();
-  assert.equal(view.query('[data-path-goal]').textContent, 'No. 1 seed', 'partial batches do not replace the immediate cached goal');
+  assert.equal(view.query('[data-path-goal]').textContent, '#1 seed', 'partial batches do not replace the immediate cached goal');
   view.explorer.updateScenario({ picks, row, result: { teams: [row], impacts: [impact] }, iterations: 20000 });
   await flushPaint();
   assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'current external-game impacts can replace a cached unconditional goal');

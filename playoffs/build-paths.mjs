@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
-import { createTreeModel } from './tree.mjs?v=20261207-first-seed-precomputed';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261207-published-paths';
 import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
@@ -19,7 +19,8 @@ function buildTeam(data, teamId, samples, seed) {
     const raw = createSimulator(data, { picks: node.picks, focusTeam: teamId, seed, trackImpacts: false }).run(samples);
     return { nodeId: node.id, row: raw.teams.find(row => row.id === teamId), deepTiebreakCount: raw.deepTiebreakCount };
   });
-  return { teamId, gameIds: model.games.map(game => game.id), paths };
+  return { teamId, terminalInputKey: terminalPathInputKey(data, teamId),
+    gameIds: model.games.map(game => game.id), paths };
 }
 
 if (!isMainThread) {
@@ -76,6 +77,7 @@ if (!isMainThread) {
     teams.sort((a, b) => a.teamId.localeCompare(b.teamId));
     const payload = { schemaVersion: PATH_CACHE_SCHEMA_VERSION, season: data.season,
       generatedAt: new Date().toISOString(), asOf: data.generatedAt, snapshotKey: identity,
+      structureKey: publishedPathStructureKey(data),
       seed, iterationsPerPath: samples, samplingMethod: 'direct complete forced W/L paths',
       baseline: { iterations: samples, teams: baseline.teams, deepTiebreakCount: baseline.deepTiebreakCount,
         deepTiebreakRate: baseline.deepTiebreakRate }, teams };

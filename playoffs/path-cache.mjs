@@ -1,5 +1,6 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
-import { createTreeModel, summarizeSeeds, TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261207-first-seed-precomputed';
+import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStructureKey,
+  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261207-published-paths';
 import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { relevantPathGoal } from './path-probability.mjs?v=20261207-first-seed-precomputed';
@@ -76,12 +77,13 @@ function fittedLeafSnapshotMatches(data, payload, model, seed) {
 /**
  * A Map keyed exactly like createTreeSampler results, or null if it cannot be used.
  * Own-team picks select already-forced paths; other-team picks change their samples.
- * The full simulation fingerprint includes game prices and confirmed results.
- * The only input exception is a validated own-game No. 1 fit: all changed games
- * are forced in every complete leaf, and the old unpicked baseline is discarded.
+ * Per-team fingerprints allow current own-game prices to change because every
+ * complete leaf forces those outcomes. The old unpicked baseline is discarded.
+ * Opt-in published previews also survive other unfinished game-price changes,
+ * clearly dated and never presented as a newly calculated conditional forecast.
  */
 export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {}, seed = 20261205,
-  metric = 'playoff' } = {}) {
+  metric = 'playoff', allowPublished = false } = {}) {
   try {
     if (!payload || payload.schemaVersion !== PATH_CACHE_SCHEMA_VERSION || payload.season !== data?.season
       || payload.seed !== ((Number(seed) || 0) >>> 0)
@@ -89,12 +91,18 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
       || !Number.isFinite(Date.parse(payload.generatedAt)) || !Array.isArray(payload.teams)) return null;
     const model = createTreeModel(data, { team, picks, seed, overview: true });
     if (Object.keys(model.basePicks).length || model.games.length > PATH_CACHE_MAX_GAMES) return null;
-    const baselineMatches = payload.snapshotKey === snapshotKey(data);
-    if (!baselineMatches && !fittedLeafSnapshotMatches(data, payload, model, seed)) return null;
     const entry = payload.teams.find(candidate => candidate.teamId === team);
     if (!entry || !Array.isArray(entry.gameIds) || entry.gameIds.length !== model.games.length
       || entry.gameIds.some((id, index) => id !== model.games[index].id)
       || !Array.isArray(entry.paths) || entry.paths.length !== 2 ** model.games.length) return null;
+    const baselineMatches = payload.snapshotKey === snapshotKey(data);
+    const leavesMatch = baselineMatches || entry.terminalInputKey === terminalPathInputKey(data, team)
+      || fittedLeafSnapshotMatches(data, payload, model, seed);
+    const publishedPreview = !leavesMatch && allowPublished === true
+      && payload.structureKey === publishedPathStructureKey(data);
+    if (!leavesMatch && !publishedPreview) return null;
+    const freshness = publishedPreview ? 'published' : 'current';
+    const asOf = Number.isFinite(Date.parse(payload.asOf)) ? payload.asOf : payload.generatedAt;
     const samples = payload.iterationsPerPath, baseline = payload.baseline;
     if (!baseline || baseline.iterations !== samples || !Array.isArray(baseline.teams)
       || !validRow(baseline.teams.find(row => row.id === team), team, samples)) return null;
@@ -102,20 +110,32 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
     if (saved.size !== nodes.length || nodes.some(node => !validRow(saved.get(node.id)?.row, team, samples))) return null;
     const goal = TREE_GOALS.includes(metric) ? metric : 'playoff';
     const marketKey = futuresKey(data);
-    const projectionKey = `${model.key}:${marketKey}:${goal}:${baselineMatches ? 'full' : 'leaves'}`;
+    const projectionKey = `${model.key}:${marketKey}:${goal}:${baselineMatches ? 'full' : freshness}`;
     let cachedProjections = projectedCache.get(payload);
     if (!cachedProjections) { cachedProjections = new Map(); projectedCache.set(payload, cachedProjections); }
     const known = cachedProjections.get(projectionKey);
     if (known) return chooseGoal(known.results, model, known.baselineRow);
     const results = new Map();
+    // Saved samples describe their published game model. New quotes must not
+    // attach current-market calibration claims to those older conditional rows.
+    const projectionData = publishedPreview ? { ...data, futures: undefined,
+      model: { ...data.model, firstSeedCalibration: undefined } } : data;
     for (const node of nodes) {
       const cached = saved.get(node.id);
       const raw = { iterations: samples, teams: [cached.row], impacts: [],
         deepTiebreakCount: cached.deepTiebreakCount || 0,
         deepTiebreakRate: (cached.deepTiebreakCount || 0) / samples };
-      const row = projectResult(data, raw, { baseline: baselineMatches ? baseline : null,
+      const row = projectResult(projectionData, raw, { baseline: baselineMatches ? baseline : null,
         picks: node.picks, focusTeam: team }).teams[0];
+      if (publishedPreview && row.estimates) {
+        row.estimates = Object.fromEntries(Object.entries(row.estimates).map(([name, estimate]) =>
+          [name, estimate.exact ? estimate : { ...estimate, source: 'published-model' }]));
+        if (row.coherentEstimates) row.coherentEstimates = row.estimates;
+      }
       const estimates = Object.fromEntries(TREE_GOALS.map(name => [name, estimateFor(row, name, samples)]));
+      if (publishedPreview) for (const estimate of Object.values(estimates)) {
+        if (!estimate.exact) estimate.source = 'published-model';
+      }
       const estimate = estimates[goal], seeds = row.coherentSeeds || row.seeds;
       results.set(node.key, { nodeId: node.id, nodeKey: node.key, iterations: samples,
         probability: estimate.probability, estimate, estimates, interval: estimate.interval,
@@ -126,7 +146,8 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
         calibration: row.calibration || null, expectedWins: row.expectedWins,
         deepTiebreakRate: raw.deepTiebreakRate,
         branchProbability: node.branchProbability, cumulativeProbability: node.cumulativeProbability,
-        precomputed: true, generatedAt: payload.generatedAt, marketKey });
+        precomputed: true, publishedPreview, freshness, asOf,
+        sourceSnapshotKey: payload.snapshotKey, generatedAt: payload.generatedAt, marketKey });
     }
     const baselineRow = baselineMatches ? projectResult(data, { ...baseline, teams: baseline.teams.filter(row => row.id === team) },
       { baseline, picks: {}, focusTeam: team }).teams[0] : null;
@@ -144,8 +165,12 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
         estimates: baselineRow.coherentEstimates || null, warnings: baselineRow.calibration?.warnings || [] },
       calibration: baselineRow.calibration || null, deepTiebreakRate: baseline.deepTiebreakRate,
       expectedWins: baselineRow.expectedWins, branchProbability: 1, cumulativeProbability: 1,
-      precomputed: true, generatedAt: payload.generatedAt, marketKey } : null;
+      precomputed: true, publishedPreview: false, freshness: 'current', asOf,
+      sourceSnapshotKey: payload.snapshotKey, generatedAt: payload.generatedAt, marketKey } : null;
     results.generatedAt = payload.generatedAt;
+    results.freshness = freshness;
+    results.asOf = asOf;
+    results.sourceSnapshotKey = payload.snapshotKey;
     cachedProjections.set(projectionKey, { results, baselineRow });
     while (cachedProjections.size > 12) cachedProjections.delete(cachedProjections.keys().next().value);
     return chooseGoal(results, model, baselineRow);
