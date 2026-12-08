@@ -1,3 +1,5 @@
+import { normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+export { normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
 /**
  * Seeded NFL season simulation for both the browser worker and Node.
  *
@@ -22,17 +24,6 @@ function probability(value, fallback) {
   return Math.max(0, Math.min(1, finite(value, fallback)));
 }
 
-/** Normal CDF; maximum absolute approximation error is below 8e-8. */
-export function normalCDF(value) {
-  if (value === Infinity) return 1;
-  if (value === -Infinity) return 0;
-  const x = Math.abs(value);
-  const t = 1 / (1 + 0.2316419 * x);
-  const tail = Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI) * t
-    * (0.319381530 + t * (-0.356563782 + t * (1.781477937
-      + t * (-1.821255978 + t * 1.330274429))));
-  return value >= 0 ? 1 - tail : tail;
-}
 
 /** Stateless draws keep each iteration/game aligned after a scenario changes. */
 export function randomAt(seed, iteration, slot) {

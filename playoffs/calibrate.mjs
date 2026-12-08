@@ -12,7 +12,7 @@
  * https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF
  * https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_An_Overview.PDF
  */
-import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261207-first-seed-anchor';
+import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261207-first-seed-precomputed';
 
 export const CALIBRATION_DEFAULTS = Object.freeze({
   steps: 60, samples: 4000, validationSamples: 30000,

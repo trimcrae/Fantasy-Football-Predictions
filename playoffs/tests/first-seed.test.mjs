@@ -1,6 +1,7 @@
+import { fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitFirstSeedSnapshot, firstSeedCalibrationKey, sourceFirstSeedSnapshot, applyFirstSeedCalibration } from '../first-seed.mjs';
+import { firstSeedCalibrationKey, sourceFirstSeedSnapshot, applyFirstSeedCalibration } from '../first-seed.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { createSimulator } from '../engine.mjs';
 

@@ -1,27 +1,18 @@
-/**
- * Fit one shared season model to the followed team's actual No. 1 seed quote.
- * Only that team's unquoted regular-season games can change. Team ratings,
- * postseason strength, quoted games, results, and the general futures fit stay
- * intact. Every subsequent scenario uses the same fitted game probabilities.
- */
-import { createSimulator, normalCDF } from './engine.mjs?v=20261207-first-seed-anchor';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-anchor';
-import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-anchor';
-import { probabilityInterval } from './precision.mjs?v=20261207-first-seed-anchor';
+/** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
+import { snapshotKey, normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
 
 export const FIRST_SEED_CALIBRATION_VERSION = 1;
-const TRAINING_SAMPLES = 20000, VALIDATION_INITIAL = 30000, VALIDATION_MAX = 50000;
-const TRAINING_TOLERANCE = .0015, VALIDATION_FLOOR = .002, MAX_OFFSET = 5, MAX_EVALUATIONS = 8;
-const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;
+export const FIRST_SEED_PROFILE_VERSION = 1;
+const MAX_OFFSET = 5;
+const DEFAULT_SEED = 20261205;
 const INFERRED = new Set(['rating', 'market-calibrated-rating']);
 const STATUSES = new Set(['accepted', 'aligned', 'no-quote', 'no-eligible-games', 'mathematical', 'bounded', 'validation-failed']);
 const FIELDS = ['homeWinProbability', 'homeMargin'];
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const probability = value => finite(value) && value >= 0 && value <= 1;
 const seedValue = seed => (Number(seed) || 0) >>> 0;
-const now = () => globalThis.performance?.now?.() ?? Date.now();
 
-function firstSeedQuote(data, team) {
+export function firstSeedQuote(data, team) {
   const futures = data?.futures;
   if (futures?.schemaVersion !== 1 || futures.season !== data.season || !Array.isArray(futures.quotes)) return null;
   const metrics = ['bye', 'seed1', 'seedLe1'];
@@ -92,7 +83,7 @@ function impliedMargin(game, sigma) {
   return (low + high) / 2 * sigma;
 }
 
-function candidateFactory(source, team) {
+export function firstSeedCandidates(source, team) {
   const sigma = Math.max(.1, source.model?.spreadSigma || 13.5);
   const games = source.games.filter(game => eligible(game, team) && game.homeWinProbability > 0 && game.homeWinProbability < 1);
   const margins = new Map(games.map(game => [game.id, impliedMargin(game, sigma)]));
@@ -137,7 +128,7 @@ export function applyFirstSeedCalibration(data, calibration) {
   if (calibration.target !== (quote?.probability ?? null)) return null;
   const applied = calibration.status === 'accepted';
   if (!applied && calibration.pointOffset !== 0) return null;
-  const candidate = candidateFactory(source, calibration.focusTeam).at(applied ? calibration.pointOffset : 0);
+  const candidate = firstSeedCandidates(source, calibration.focusTeam).at(applied ? calibration.pointOffset : 0);
   if (!sameAdjustments(calibration.gameAdjustments, candidate.gameAdjustments)
     || !Array.isArray(calibration.changedGameIds)
     || JSON.stringify([...calibration.changedGameIds].sort()) !== JSON.stringify(candidate.gameAdjustments.map(entry => entry.gameId).sort())) return null;
@@ -146,100 +137,103 @@ export function applyFirstSeedCalibration(data, calibration) {
   } } };
 }
 
-function rawBye(result, team) {
-  const row = result?.teams?.find(candidate => candidate.id === team), counts = row?.jointCounts;
-  if (!Number.isInteger(result?.iterations) || result.iterations <= 0 || !Array.isArray(counts) || counts.length !== 24
-    || counts.some(value => !Number.isSafeInteger(value) || value < 0) || counts[1] || counts[2]
-    || counts.reduce((sum, value) => sum + value, 0) !== result.iterations) return null;
-  return (counts[3] + counts[4] + counts[5]) / result.iterations;
+/** Validate actual raw samples, never synthesize counts from an interpolated forecast. */
+export function validateFirstSeedBaseline(data, baseline, { seed = DEFAULT_SEED } = {}) {
+  const result = baseline?.result, samples = result?.iterations;
+  if (baseline?.sourceKey !== snapshotKey(data) || baseline.seed !== seedValue(seed)
+    || !Number.isSafeInteger(samples) || samples < 20000 || !Array.isArray(result?.teams)
+    || result.teams.length !== data.teams.length) return null;
+  const known = new Map(data.teams.map(team => [team.id, team])), seen = new Set();
+  for (const row of result.teams) {
+    const team = known.get(row?.id), counts = row?.jointCounts;
+    if (!team || seen.has(row.id) || !Array.isArray(counts) || counts.length !== 24
+      || counts.some(value => !Number.isSafeInteger(value) || value < 0) || counts[1] || counts[2]
+      || counts.reduce((sum, value) => sum + value, 0) !== samples
+      || !Array.isArray(row.seeds) || row.seeds.length !== 7 || !row.seeds.every(probability)
+      || !finite(row.expectedWins)) return null;
+    seen.add(row.id);
+    const seeds = Array.from({ length: 7 }, (_, index) => counts.slice((index + 1) * 3, (index + 2) * 3).reduce((sum, value) => sum + value, 0) / samples);
+    const divisions = new Set(data.teams.filter(other => other.conference === team.conference).map(other => other.division)).size;
+    const expected = { bye: seeds[0], playoff: seeds.reduce((sum, value) => sum + value, 0),
+      division: seeds.slice(0, divisions).reduce((sum, value) => sum + value, 0),
+      conference: counts.reduce((sum, value, cell) => sum + (cell % 3 > 0 ? value : 0), 0) / samples,
+      champion: counts.reduce((sum, value, cell) => sum + (cell % 3 === 2 ? value : 0), 0) / samples };
+    if (seeds.some((value, index) => Math.abs(value - row.seeds[index]) > 1e-9)
+      || Object.entries(expected).some(([metric, value]) => !probability(row[metric]) || Math.abs(row[metric] - value) > 1e-9)) return null;
+    if (row.hostConference !== undefined && (!probability(row.hostConference)
+      || !Number.isSafeInteger(row.hostConferenceCount) || row.hostConferenceCount < 0 || row.hostConferenceCount > samples
+      || Math.abs(row.hostConference - row.hostConferenceCount / samples) > 1e-9)) return null;
+  }
+  return baseline;
 }
 
-/**
- * Small monotone, common-random-number fit; never fit again to selected outcomes.
- * baselineResult may be {sourceKey, seed, result}; untagged or projected counts
- * are not trusted as a source-model reference. The optional result must contain
- * exactly 20,000 seasons.
- */
-export function fitFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED, baselineResult, onProgress = () => {} } = {}) {
-  const started = now(), source = sourceFirstSeedSnapshot(data), numericSeed = seedValue(seed);
-  if (!source.teams.some(candidate => candidate.id === team)) throw new Error(`Unknown first-seed team ${team}.`);
-  const sourceKey = snapshotKey(source), quote = firstSeedQuote(source, team);
-  const diagnostic = { version: FIRST_SEED_CALIBRATION_VERSION,
-    key: firstSeedCalibrationKey(source, { team, seed: numericSeed }), sourceKey, focusTeam: team, seed: numericSeed,
-    target: quote?.probability ?? null, quote: quote ? { ...quote } : null, pointOffset: 0, status: 'no-quote',
-    training: null, validation: null, changedGameIds: [], gameAdjustments: [] };
-  const finish = (status, candidate = { data: source, gameAdjustments: [] }) => {
-    diagnostic.status = status; diagnostic.elapsedMilliseconds = Math.round(now() - started);
-    diagnostic.gameAdjustments = candidate.gameAdjustments;
-    diagnostic.changedGameIds = candidate.gameAdjustments.map(entry => entry.gameId);
-    return { ...candidate.data, model: { ...source.model, firstSeedCalibration: diagnostic } };
-  };
-  const certainty = clinchedOutcomes(source, {})[team]?.bye;
-  if (certainty?.exact) { diagnostic.mathematicalProbability = certainty.probability; return finish('mathematical'); }
-  if (!quote) return finish('no-quote');
-  const candidates = candidateFactory(source, team);
-  if (!candidates.games.length) return finish('no-eligible-games');
+/** A conservative linear-interpolation bound, separate from Monte Carlo uncertainty. */
+export function firstSeedResponseSpan(data, team) {
+  const count = data.games.filter(game => eligible(game, team) && game.homeWinProbability > 0 && game.homeWinProbability < 1).length;
+  const sigma = Math.max(.1, data.model?.spreadSigma || 13.5);
+  // For any bounded outcome of independent games: |dP/dp_i|<=1 and
+  // |d²P/dp_i dp_j|<=2. Gaussian derivatives are bounded by.4/sigma
+  // and.25/sigma². Linear interpolation adds at most max|f''| h²/8.
+  const curvature = (.25 * count + .32 * count * Math.max(0, count - 1)) / sigma ** 2;
+  return { span: curvature ? Math.min(1, Math.sqrt(8 * .0015 / curvature)) : 0,
+    curvature, interpolationTolerance: .0015 };
+}
 
-  const evaluations = new Map();
-  const certified = baselineResult?.sourceKey === sourceKey && baselineResult.seed === numericSeed
-    && baselineResult.result?.iterations === TRAINING_SAMPLES ? rawBye(baselineResult.result, team) : null;
-  function evaluate(pointOffset) {
-    if (evaluations.has(pointOffset)) return evaluations.get(pointOffset);
-    const candidate = candidates.at(pointOffset);
-    const p = pointOffset === 0 && certified !== null ? certified
-      : rawBye(createSimulator(candidate.data, { seed: numericSeed, focusTeam: team, trackImpacts: false }).run(TRAINING_SAMPLES), team);
-    if (p === null) throw new Error('The first-seed fit requires valid raw season counts.');
-    const result = { ...candidate, pointOffset, probability: p };
-    evaluations.set(pointOffset, result);
-    onProgress({ stage: 'training', evaluations: evaluations.size, maxEvaluations: MAX_EVALUATIONS,
-      samples: TRAINING_SAMPLES, pointOffset, probability: p, target: quote.probability });
-    return result;
-  }
-  const original = evaluate(0), target = quote.probability;
-  let best = original;
-  const error = candidate => Math.abs(candidate.probability - target);
-  if (error(best) > TRAINING_TOLERANCE) {
-    const direction = Math.sign(target - original.probability);
-    let edge = original, amount = 1;
-    while (evaluations.size < MAX_EVALUATIONS) {
-      edge = evaluate(direction * amount);
-      if (error(edge) < error(best)) best = edge;
-      if ((original.probability - target) * (edge.probability - target) <= 0 || amount === MAX_OFFSET) break;
-      amount = Math.min(MAX_OFFSET, amount * 2);
-    }
-    let low = original.probability <= edge.probability ? original : edge;
-    let high = original.probability <= edge.probability ? edge : original;
-    while (error(best) > TRAINING_TOLERANCE && evaluations.size < MAX_EVALUATIONS
-      && low.probability <= target && high.probability >= target && high.probability > low.probability) {
-      const fraction = Math.max(.05, Math.min(.95, (target - low.probability) / (high.probability - low.probability)));
-      const pointOffset = low.pointOffset + fraction * (high.pointOffset - low.pointOffset);
-      if (pointOffset === low.pointOffset || pointOffset === high.pointOffset) break;
-      const next = evaluate(pointOffset);
-      if (error(next) < error(best)) best = next;
-      if (next.probability < target) low = next; else high = next;
-    }
-  }
-  diagnostic.training = { seed: numericSeed, samples: TRAINING_SAMPLES, sourceProbability: original.probability,
-    probability: best.probability, residual: best.probability - target, tolerance: TRAINING_TOLERANCE,
-    evaluations: evaluations.size, usedProvidedBaseline: certified !== null,
-    points: [...evaluations.values()].map(({ pointOffset, probability }) => ({ pointOffset, probability })) };
-  diagnostic.attemptedPointOffset = best.pointOffset;
-  if (error(best) > TRAINING_TOLERANCE) return finish('bounded');
+function responseCalibration(source, profile, team, seed) {
+  const previous = profile.calibration, response = profile.response, quote = firstSeedQuote(source, team);
+  if (!quote || !['accepted', 'aligned'].includes(previous?.status) || !previous.validation?.passed
+    || response?.version !== FIRST_SEED_PROFILE_VERSION || response.sourceKey !== snapshotKey(source)
+    || response.focusTeam !== team || response.seed !== seed || response.anchorKey !== previous.key
+    || !Array.isArray(response.points) || response.points.length < 2 || response.points.length > 12) return null;
+  // Reconstruct the original quote identity to verify eligibility as well as
+  // probabilities. A newly posted direct quote must never inherit an old fit.
+  const priorQuoteSource = { ...source, futures: { ...source.futures,
+    quotes: source.futures.quotes.filter(row => row.teamId !== team || !['bye', 'seed1', 'seedLe1'].includes(row.metric))
+      .concat(previous.quote ? [previous.quote] : []) } };
+  if (!applyFirstSeedCalibration(priorQuoteSource, previous)) return null;
+  const limits = firstSeedResponseSpan(source, team), points = response.points;
+  if (points.some((point, index) => !finite(point.pointOffset) || Math.abs(point.pointOffset) > MAX_OFFSET
+    || !probability(point.probability) || point.samples !== 20000
+    || index && (point.pointOffset <= points[index - 1].pointOffset || point.probability < points[index - 1].probability
+      || point.pointOffset - points[index - 1].pointOffset > limits.span + 1e-9))) return null;
+  const target = quote.probability;
+  if (target < points[0].probability || target > points.at(-1).probability) return null;
+  const upperIndex = points.findIndex(point => point.probability >= target);
+  const upper = points[upperIndex], lower = points[Math.max(0, upperIndex - 1)];
+  const fraction = upper.probability === lower.probability ? 0 : (target - lower.probability) / (upper.probability - lower.probability);
+  const pointOffset = lower.pointOffset + fraction * (upper.pointOffset - lower.pointOffset);
+  const candidate = firstSeedCandidates(source, team).at(pointOffset);
+  return { ...previous, key: firstSeedCalibrationKey(source, { team, seed }), target, quote: { ...quote },
+    pointOffset, status: pointOffset === 0 ? 'aligned' : 'accepted', method: 'published-interpolation',
+    training: null, validation: null,
+    publishedValidation: previous.validation,
+    responseInterpolation: { lower, upper, interpolationTolerance: limits.interpolationTolerance,
+      samplingMethod: 'Published common-random-number response; no new simulation validation.' },
+    gameAdjustments: candidate.gameAdjustments, changedGameIds: candidate.gameAdjustments.map(entry => entry.gameId) };
+}
 
-  const validationSeed = (numericSeed ^ DEFAULT_SEED ^ VALIDATION_SEED) >>> 0;
-  const validation = createSimulator(best.data, { seed: validationSeed, focusTeam: team, trackImpacts: false });
-  let checked = validation.run(VALIDATION_INITIAL), p = rawBye(checked, team);
-  if (Math.abs(p - target) > VALIDATION_FLOOR) { checked = validation.run(VALIDATION_MAX - VALIDATION_INITIAL); p = rawBye(checked, team); }
-  const sourceValidation = best.pointOffset === 0 ? checked
-    : createSimulator(source, { seed: validationSeed, focusTeam: team, trackImpacts: false }).run(checked.iterations);
-  const sourceProbability = rawBye(sourceValidation, team), interval = probabilityInterval(p, checked.iterations);
-  const tolerance = Math.max(VALIDATION_FLOOR, interval.radius);
-  const passed = Math.abs(p - target) <= tolerance
-    && (best.pointOffset === 0 || Math.abs(p - target) <= Math.abs(sourceProbability - target) + TRAINING_TOLERANCE);
-  diagnostic.validation = { seed: validationSeed, samples: checked.iterations, sourceProbability, probability: p,
-    residual: p - target, tolerance, interval, passed };
-  onProgress({ stage: 'validation', samples: checked.iterations, probability: p, target, passed });
-  if (!passed) return finish('validation-failed');
-  diagnostic.pointOffset = best.pointOffset;
-  return finish(best.pointOffset === 0 ? 'aligned' : 'accepted', best);
+/** Instant exact-plan replay or interpolation strictly within a published curve. */
+export function publishedFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
+  const source = sourceFirstSeedSnapshot(data), numericSeed = seedValue(seed), collection = source.model?.firstSeedProfiles;
+  const unavailable = reason => ({ data: source, baseline: null, matched: false, reason });
+  if (!collection || collection.version !== FIRST_SEED_PROFILE_VERSION || collection.seed !== numericSeed
+    || !Array.isArray(collection.teams)) return unavailable('missing-profile');
+  if (collection.sourceKey !== snapshotKey(source)) return unavailable('source-changed');
+  const profiles = collection.teams.filter(entry => entry?.teamId === team);
+  if (profiles.length !== 1) return unavailable('missing-profile');
+  const profile = profiles[0];
+  if (profile.calibration?.focusTeam !== team || profile.calibration.seed !== numericSeed
+    || profile.calibration.sourceKey !== collection.sourceKey) return unavailable('invalid-profile');
+  let effective = applyFirstSeedCalibration(source, profile.calibration), reason = 'published';
+  if (!effective) {
+    const calibration = responseCalibration(source, profile, team, numericSeed);
+    if (!calibration) return unavailable('outside-published-response');
+    effective = applyFirstSeedCalibration(source, calibration); reason = 'interpolated';
+  }
+  if (!effective) return unavailable('invalid-profile');
+  let wrapper = profile.baseline;
+  if (wrapper?.shared === true) wrapper = wrapper.sourceKey === collection.baseline?.sourceKey
+    && wrapper.seed === collection.baseline?.seed ? collection.baseline : null;
+  const baseline = validateFirstSeedBaseline(effective, wrapper, { seed: numericSeed });
+  return { data: effective, baseline, matched: true, reason };
 }
