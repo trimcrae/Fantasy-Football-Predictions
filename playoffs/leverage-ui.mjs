@@ -1,10 +1,10 @@
 import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { futuresKey } from './anchors.mjs?v=20261207-first-seed-precomputed';
-import { formatPercent, formatPoints, formatPointsInterval } from './format.mjs?v=20261205-scenario-audit';
+import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
 
-const GOALS = { playoff: 'Make the playoffs', division: 'Win the division', bye: 'No. 1 seed' };
+const GOALS = { playoff: 'Make the playoffs', division: 'Win the division', bye: '#1 seed' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clamp = value => Math.min(1, Math.max(0, Number(value) || 0));
 const pp = value => formatPoints(value, { suffix: false });
@@ -32,7 +32,7 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     <div class="leverage-toolbar"><div class="segmented leverage-view" role="group" aria-label="Leverage chart view"><button type="button" data-view="week" class="active" aria-pressed="true">By week</button><button type="button" data-view="team" aria-pressed="false">By team</button></div>
     <label class="leverage-control" data-week-control>Week<select data-week></select></label><label class="leverage-control" data-conference-control>Conference<select data-conference><option value="AFC">AFC</option><option value="NFC">NFC</option><option value="all">Both</option></select></label>
     <label class="leverage-control" data-team-control hidden>Team<select data-team></select></label></div>
-    <div class="leverage-options"><label class="leverage-control">Show<select data-goal><option value="all">All three goals</option><option value="playoff">Playoffs</option><option value="division">Division</option><option value="bye">No. 1 seed</option></select></label><label class="leverage-control">Minimum swing<select data-minimum><option value="10">10 pp</option><option value="5">5 pp</option><option value="0">All swings</option></select></label></div>
+    <div class="leverage-options"><label class="leverage-control">Show<select data-goal><option value="all">All three goals</option><option value="playoff">Playoffs</option><option value="division">Division</option><option value="bye">#1 seed</option></select></label><label class="leverage-control">Minimum swing<select data-minimum><option value="10">10 pp</option><option value="5">5 pp</option><option value="0">All swings</option></select></label></div>
     <div class="leverage-progress" data-progress role="status" aria-live="polite">Loading matchup comparisons…</div>
     <div class="leverage-chart" data-chart></div>
     <div class="leverage-actions"><button type="button" class="button button-light" data-refine>Refine chart</button><button type="button" class="button button-light" data-svg>Download SVG</button><button type="button" class="button" data-png>Save image</button></div>
@@ -132,12 +132,11 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
         const win = formatPercent(row.ifWin, { samples: row.winSamples || row.samples, interval: row.winEstimate?.interval, exact: row.winEstimate?.exact === true });
         const loX = plotX(row.ifLose), hiX = plotX(row.ifWin);
         const lineY = y + (mobile ? 37 : 22);
-        const intervalText = row.swingInterval ? `Sampling range for swing: ${formatPointsInterval(row.swingInterval)}.` : '';
         const estimateSource = row.winEstimate?.source === 'model-fallback' || row.loseEstimate?.source === 'model-fallback' ? 'Model fallback.'
           : row.winEstimate?.source?.includes('market') ? 'Kalshi-calibrated scenario.' : 'Model estimate.';
         const effective = Number.isFinite(row.winEstimate?.effectiveSamples) && Number.isFinite(row.loseEstimate?.effectiveSamples)
           ? ` ${Math.round(row.loseEstimate.effectiveSamples).toLocaleString()} effective samples if lose; ${Math.round(row.winEstimate.effectiveSamples).toLocaleString()} if win.` : '';
-        svg += `<g><title>${esc(`${nickname}, week ${row.week}, ${group.title}. If lose ${lose}; if win ${win}; swing ${pp(row.swing)} pp. ${row.samples.toLocaleString()} simulations per outcome. ${estimateSource}${effective} ${intervalText}`)}</title>`;
+        svg += `<g><title>${esc(`${nickname}, week ${row.week}, ${group.title}. If lose ${lose}; if win ${win}; swing ${pp(row.swing)} pp. ${row.samples.toLocaleString()} simulations per outcome. ${estimateSource}${effective}`)}</title>`;
         if (mobile) {
           svg += `<text x="23" y="${y + 15}" font-size="14" font-weight="700">${esc(matchup)}<tspan font-size="12" font-weight="400" fill="${palette.muted}"> · W${row.week}</tspan></text><text x="${right}" y="${y + 15}" text-anchor="end" font-size="14" font-weight="700" fill="${row.swing < 0 ? palette.secondaryText : palette.primaryText}">${esc(pp(row.swing))} pp</text>`;
         } else {
