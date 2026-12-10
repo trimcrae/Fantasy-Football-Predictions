@@ -3,10 +3,11 @@ import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=2
 import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261207-published-paths';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261210-current-week';
 import { createTreeExplorer } from './tree-ui.mjs?v=20261207-published-paths';
 import { createLiveFeed } from './live.mjs?v=20261207-first-seed-precomputed';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
+import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
 import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261207-first-seed-precomputed';
 const ITERATIONS = 20000;
@@ -213,13 +214,12 @@ function restoreSelections() {
   if (!saved) return;
   if (saved.season !== state.data.season) {
     state.picks = Object.create(null);
-    const pendingWeeks = state.data.games.filter(g => g.status !== 'final').map(g => g.week);
-    state.week = pendingWeeks.length ? Math.min(...pendingWeeks) : state.data.currentWeek || 18;
+    state.week = selectedWeek(state.data);
     showToast('This link is for another season. Showing the current season without its picks.');
     return;
   }
   if (state.teams.has(saved.team)) state.team = saved.team;
-  if (state.data.games.some(g => g.week === saved.week)) state.week = saved.week;
+  state.week = selectedWeek(state.data, saved.week);
   state.picks = validPicks(saved.picks);
   const discarded = Object.keys(saved.picks || {}).length - Object.keys(state.picks).length;
   if (discarded > 0) showToast('Outdated or completed-game picks were removed from this scenario.');
@@ -228,9 +228,9 @@ function scenarioUrl(view = state.pathsViewport?.isOpen() || pathsRequested(loca
   return scenarioLocation(location.href, { season: state.data.season, team: state.team,
     week: state.week, picks: state.picks, view });
 }
-function saveSelections() {
+function saveSelections({ updateUrl = true } = {}) {
   try { localStorage.setItem(`playoff-lab:${state.data.season}`, JSON.stringify({ season: state.data.season, team: state.team, week: state.week, picks: state.picks })); } catch { /* Saving is optional; simulations still work. */ }
-  try { history.replaceState(history.state, '', scenarioUrl()); } catch { /* Some embedded contexts restrict history. */ }
+  if (updateUrl) try { history.replaceState(history.state, '', scenarioUrl()); } catch { /* Some embedded contexts restrict history. */ }
 }
 
 function renderIdentity() {
@@ -266,8 +266,7 @@ function renderWeekTabs() {
     $('week-tabs').innerHTML = '<span class="all-weeks-label">All remaining weeks · your team’s run-in</span>';
     return;
   }
-  const earliest = Math.min(...state.data.games.filter(g => g.status !== 'final').map(g => g.week));
-  const weeks = [...new Set(state.data.games.map(g => g.week))].filter(w => w >= (Number.isFinite(earliest) ? earliest : 18) || w === state.week).sort((a, b) => a - b);
+  const weeks = selectableWeeks(state.data);
   $('week-tabs').innerHTML = weeks.map(week => `<button type="button" data-week="${week}" class="${week === state.week ? 'active' : ''}" aria-pressed="${week === state.week}">Week ${week}</button>`).join('');
 }
 function sourcePresentation(game) {
@@ -757,6 +756,8 @@ function applyLiveUpdate(update) {
   state.data = !requiresModel && fitted ? applyFirstSeedCalibration(state.sourceData, fitted) || state.sourceData : state.sourceData;
   state.teams = new Map(state.data.teams.map(team => [team.id, team]));
   state.games = new Map(state.data.games.map(game => [game.id, game]));
+  const nextWeek = selectedWeek(state.data, state.week), weekChanged = nextWeek !== state.week;
+  state.week = nextWeek;
   if (requiresModel) {
     if (publishedChanged) {
       state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
@@ -771,10 +772,11 @@ function applyLiveUpdate(update) {
     state.refined.clear();
     reprojectResults(); renderResults(); renderSampling();
     renderGames(); renderSources(); updateExplorers();
-  } else if (update.displayChanged) {
+  } else if (update.displayChanged || weekChanged) {
     reprojectResults(); renderResults(); renderSampling();
     renderGames(); renderSources(); updateExplorers();
   }
+  if (weekChanged && !requiresModel) saveSelections();
   if (update.snapshotChanged) {
     const generation = state.data.generatedAt;
     fetch(new URL('./data/paths.json', import.meta.url), { cache: 'no-cache' })
@@ -801,7 +803,7 @@ function installEvents() {
     event.preventDefault(); state.pathsViewport.open(link);
   }));
   $('game-board').addEventListener('click', event => { const button = event.target.closest('[data-game][data-pick]'); if (button) pickGame(button.dataset.game, button.dataset.pick); });
-  $('week-tabs').addEventListener('click', event => { const button = event.target.closest('[data-week]'); if (!button) return; state.week = Number(button.dataset.week); saveSelections(); renderGames(); });
+  $('week-tabs').addEventListener('click', event => { const button = event.target.closest('[data-week]'); if (!button) return; state.week = selectedWeek(state.data, Number(button.dataset.week)); saveSelections(); renderGames(); });
   $('all-games-button').addEventListener('click', () => { state.filter = 'all'; renderGames(); });
   $('team-games-button').addEventListener('click', () => { state.filter = 'team'; renderGames(); });
   $('win-out-button').addEventListener('click', () => teamRun(true));
@@ -828,6 +830,7 @@ function installEvents() {
     if (!decodeHash()) return;
     const before = selectionSignature(state);
     restoreSelections(); state.conference = state.teams.get(state.team).conference;
+    saveSelections();
     if (selectionSignature(state) === before) return;
     renderIdentity(); renderGames(); startSimulation();
   };
@@ -852,9 +855,9 @@ async function init() {
     state.teams = new Map(data.teams.map(team => [team.id, team]));
     state.games = new Map(data.games.map(game => [game.id, game]));
     calculateRecords();
-    const remainingWeeks = data.games.filter(game => game.status !== 'final').map(game => game.week);
-    state.week = remainingWeeks.length ? Math.min(...remainingWeeks) : data.currentWeek || 18;
+    state.week = selectedWeek(data);
     restoreSelections();
+    saveSelections({ updateUrl: !location.hash || Boolean(decodeHash()) || pathsRequested(location.hash) });
     state.conference = state.teams.get(state.team).conference;
     $('team-select').innerHTML = [...data.teams].sort((a, b) => a.name.localeCompare(b.name)).map(team => `<option value="${escapeHtml(team.id)}">${escapeHtml(team.name)}</option>`).join('');
     $('paths-team-select').innerHTML = $('team-select').innerHTML;

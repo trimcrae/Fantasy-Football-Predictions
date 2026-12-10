@@ -3,6 +3,7 @@ import { futuresKey } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
+import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
 
 const GOALS = { playoff: 'Make the playoffs', division: 'Win the division', bye: '#1 seed' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -22,7 +23,7 @@ function wrapText(text, fontSize, width) {
 export function createLeverageExplorer(container, { onRequest, onCancel, onSelectTeam } = {}) {
   let context = null, contextKey = '', scenarioContextKey = '', requestId = '', serial = 0, initialized = false;
   let baselinePromise = null, baselineData = null, results = new Map();
-  let view = 'week', week = 13, conference = 'AFC', minimum = 10, goal = 'all';
+  let view = 'week', week = null, conference = 'AFC', minimum = 10, goal = 'all';
   let target = 20000, completed = 0, total = 0, busy = false, lastSvg = '';
   let displayedGames = [], statusMessage = '', destroyed = false;
   let visible = typeof IntersectionObserver !== 'function';
@@ -234,7 +235,7 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     else if (button.hasAttribute('data-png')) savePng();
   });
   container.addEventListener('change', event => {
-    if (event.target.hasAttribute('data-week')) week = Number(event.target.value);
+    if (event.target.hasAttribute('data-week')) week = selectedWeek(context.data, Number(event.target.value));
     else if (event.target.hasAttribute('data-conference')) conference = event.target.value;
     else if (event.target.hasAttribute('data-team')) { onSelectTeam?.(event.target.value); return; }
     else if (event.target.hasAttribute('data-goal')) goal = event.target.value;
@@ -260,12 +261,11 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
       const onlyFuturesChanged = changed && nextScenarioKey === scenarioContextKey;
       const previousTeam = context?.team;
       context = { ...next, picks: { ...(next.picks || {}) } };
+      week = selectedWeek(next.data, week);
+      find('[data-week]').innerHTML = selectableWeeks(next.data).map(w => `<option value="${w}">Week ${w}</option>`).join('');
       if (!initialized) {
         initialized = true;
-        const remainingWeeks = next.data.games.filter(g => g.status !== 'final').map(g => g.week);
-        week = remainingWeeks.length ? Math.min(...remainingWeeks) : next.data.currentWeek || 18;
         conference = team(next.team)?.conference || 'AFC';
-        find('[data-week]').innerHTML = [...new Set(next.data.games.map(g => g.week))].sort((a, b) => a - b).map(w => `<option value="${w}">Week ${w}</option>`).join('');
         find('[data-team]').innerHTML = [...next.data.teams].sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
       }
       syncControls();
