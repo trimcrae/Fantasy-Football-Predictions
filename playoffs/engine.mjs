@@ -248,7 +248,8 @@ function randomWinner(ids, context) {
   // determined standings uncertain. Keep the global flag for existing callers.
   context.deepTiebreakConferences ??= new Set();
   for (const id of ids) context.deepTiebreakConferences.add(context.teams[id].conference);
-  return ids.reduce((winner, id) => context.priorities[id] < context.priorities[winner] ? id : winner);
+  const priority = id => randomAt(context.seed ^ 0x6a09e667, context.iteration, id);
+  return ids.reduce((winner, id) => priority(id) < priority(winner) ? id : winner);
 }
 
 function combinedScoringRank(prepared, state, id, conferenceOnly) {
@@ -354,12 +355,15 @@ function ordered(prepared, state, ids, context, type, limit = ids.length) {
   return order;
 }
 
-function rank(prepared, state, seed, iteration) {
-  const context = {
+function rankingContext(prepared, seed, iteration) {
+  return {
     teams: prepared.teams, divisionRanks: new Uint8Array(prepared.n), deepTiebreak: false,
-    useScores: prepared.future.length === 0,
-    priorities: Array.from({ length: prepared.n }, (_, id) => randomAt(seed ^ 0x6a09e667, iteration, id)),
+    useScores: prepared.future.length === 0, seed, iteration,
   };
+}
+
+function rank(prepared, state, seed, iteration) {
+  const context = rankingContext(prepared, seed, iteration);
   const divisions = new Map();
   for (const [name, ids] of prepared.divisions) {
     const order = ordered(prepared, state, ids, context, 'division');
@@ -466,6 +470,80 @@ function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, h
   return alive[0];
 }
 
+function sampleGame(game, seed, iteration) {
+  const draw = randomAt(seed, iteration, game.index);
+  return draw < game.tieProbability ? 0
+    : draw < game.tieProbability + (1 - game.tieProbability) * game.homeProbability ? 1 : -1;
+}
+
+/**
+ * Cumulative unpicked No. 1 frequency for the same draws as createSimulator.
+ * Only a tie for the conference's best record needs full tiebreak statistics.
+ * Lower-ranked teams can affect strength of victory/schedule but cannot win
+ * the bye, so there is no need to order them or simulate postseason games.
+ */
+export function createFirstSeedCounter(data, { focusTeam = 'BUF', seed = 20261205 } = {}) {
+  const prepared = prepare(data);
+  const { teams, base, future } = prepared;
+  const focus = prepared.indexes.get(focusTeam);
+  if (focus === undefined) throw new Error(`Unknown team ${focusTeam}.`);
+  const conference = prepared.conferences.get(teams[focus].conference);
+  const numericSeed = (Number(seed) || 0) >>> 0;
+  const games = base.games.slice(), units = base.units.slice();
+  for (const game of future) { games[game.home]++; games[game.away]++; }
+  const outcomes = new Int8Array(prepared.games.length);
+  const state = emptyState(prepared.n);
+  const fields = Object.keys(state);
+  let iterations = 0, successes = 0;
+
+  function winsTiebreak() {
+    // Replay all games, including the opposite conference, in the original order.
+    for (const key of fields) state[key].set(base[key]);
+    for (const game of future) applyResult(prepared, state, game, outcomes[game.index]);
+    const context = rankingContext(prepared, numericSeed, iterations);
+    const leaders = best(conference, id => ratio(units[id], games[id]));
+    const divisions = new Map();
+    for (const id of leaders) {
+      const division = teams[id].division;
+      if (!divisions.has(division)) divisions.set(division, []);
+      divisions.get(division).push(id);
+    }
+    for (const ids of divisions.values()) {
+      context.divisionRanks[divisionWinner(prepared, state, ids, context)] = 1;
+    }
+    const champions = leaders.filter(id => context.divisionRanks[id] === 1);
+    return conferenceWinner(prepared, state, champions, context) === focus;
+  }
+
+  function winsBye() {
+    units.set(base.units);
+    for (const game of future) {
+      const result = sampleGame(game, numericSeed, iterations);
+      outcomes[game.index] = result;
+      units[game.home] += 1 + result;
+      units[game.away] += 1 - result;
+    }
+    const record = ratio(units[focus], games[focus]);
+    let tied = false;
+    for (const id of conference) {
+      if (id === focus) continue;
+      const other = ratio(units[id], games[id]);
+      if (other > record + EPSILON) return false;
+      if (Math.abs(other - record) <= EPSILON) tied = true;
+    }
+    return !tied || winsTiebreak();
+  }
+
+  return {
+    run(count) {
+      if (!Number.isInteger(count) || count < 0) throw new Error('Simulation count must be a nonnegative integer.');
+      const target = iterations + count;
+      for (; iterations < target; iterations++) if (winsBye()) successes++;
+      return successes / (iterations || 1);
+    },
+  };
+}
+
 /**
  * createSimulator(data, { picks, focusTeam, seed }).run(count)
  *
@@ -548,10 +626,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
       for (; iterations < target; iterations++) {
         const state = cloneState(prepared.base);
         for (const game of prepared.future) {
-          const draw = randomAt(numericSeed, iterations, game.index);
-          const generated = draw < game.tieProbability ? 0
-            : draw < game.tieProbability + (1 - game.tieProbability) * game.homeProbability ? 1 : -1;
-          const outcome = forced.has(game.index) ? forced.get(game.index) : generated;
+          const outcome = forced.has(game.index) ? forced.get(game.index) : sampleGame(game, numericSeed, iterations);
           futureResults[game.index] = outcome;
           applyResult(prepared, state, game, outcome);
         }

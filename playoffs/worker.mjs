@@ -1,9 +1,10 @@
-import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
+import { createSimulator } from './engine.mjs?v=20261213-live-first-seed';
+import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261213-live-first-seed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
 import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261207-first-seed-precomputed';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { firstSeedCalibrationKey, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261207-first-seed-precomputed';
+import { firstSeedCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261207-first-seed-precomputed';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
@@ -50,10 +51,15 @@ function prepareSnapshot(message) {
   }
   const sourceKey = snapshotKey(source);
   const calibrationKey = firstSeedCalibrationKey(source, { team: focusTeam, seed: nextSeed });
-  // This is a pure application of published inputs. Missing/invalid profiles or
-  // new quotes never trigger an optimization or any calibration simulations.
-  const published = publishedFirstSeedSnapshot(source, { team: focusTeam, seed: nextSeed });
-  const effective = published.data;
+  // Reuse an exact plan or covered interpolation first. A live change can
+  // invalidate both. Fit the new unpicked inputs once, before any scenario,
+  // path or leverage worker can use them. Never carry over a previous offset.
+  const options = { team: focusTeam, seed: nextSeed };
+  const published = publishedFirstSeedSnapshot(source, options);
+  const refit = !published.matched && firstSeedQuote(published.data, focusTeam);
+  const effective = refit
+    ? fitFirstSeedSnapshot(published.data, { ...options, baselineResult: message.baseline })
+    : published.data;
   const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed }) || published.baseline;
   initialize(effective, nextSeed, { focusTeam, savedBaseline: saved?.result || null });
   self.postMessage({ type: 'prepared', generation: message.generation, focusTeam, sourceKey,

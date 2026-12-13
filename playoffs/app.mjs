@@ -341,7 +341,7 @@ function renderStandings() {
     const cells = ['playoff', 'division', 'bye', 'champion'].map(key => {
       const estimate = estimateFor(row, key, state.rawResult?.iterations || 0);
       const source = estimate?.source === 'mathematical' ? estimate.probability === 1 ? 'Clinched' : 'Ruled out'
-        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', 'conditional-model': 'Scenario', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
+        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', 'conditional-market-model': 'Anchored', 'conditional-model': 'Scenario', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
       const base = comparisonBaseline(key, team.id);
       return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(estimate.probability, base.probability)}" title="Change from the model baseline">${escapeHtml(delta(estimate.probability, base.probability, { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
     }).join('');
@@ -546,17 +546,27 @@ function setupExplorers() {
     onResize: () => state.treeExplorer?.resize?.(),
   });
 }
+// While a live fit runs, the explorers still hold the previous games and picks.
+// Keep the schedule usable and submit its latest selections once the fit arrives.
+function setPreparing(pending) {
+  if (state.preparing === pending) return;
+  state.preparing = pending;
+  for (const id of ['tree-explorer', 'leverage-explorer']) {
+    $(id).inert = pending;
+    $(id).setAttribute('aria-busy', String(pending));
+  }
+}
 function handleWorkerMessage(message) {
   if (message.type === 'prepared') {
     if (!state.preparing || message.generation !== state.preparationGeneration || message.focusTeam !== state.team
         || message.sourceKey !== snapshotKey(state.sourceData)
         || message.calibrationKey !== firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED })) return;
-    // The worker only reads a published profile. Preserve an identical-price
-    // metadata refresh that arrived during that short initialization boundary.
+    // Replay against current metadata, including identical-price refreshes
+    // that arrived while the worker was fitting live game inputs.
     const fitted = message.data?.model?.firstSeedCalibration;
     const effective = fitted ? applyFirstSeedCalibration(state.sourceData, fitted) : state.sourceData;
     if (!effective) {
-      state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
+      setPreparing(false); state.pendingModelKey = null; state.preparedModelKey = null;
       startSimulation({ paused: state.paused }); return;
     }
     state.data = effective;
@@ -566,15 +576,15 @@ function handleWorkerMessage(message) {
     state.rawBaseline = message.baseline || null;
     if (!hasPicks() && message.baseline) state.rawResult = message.baseline;
     renderSources(); renderGames(); reprojectResults(); renderResults();
-    state.preparing = false;
+    setPreparing(false);
     state.worker?.postMessage({ type: 'futures', futures: state.data.futures });
     submitScenario(); updateExplorers(); renderSampling();
     return;
   }
   if (message.type === 'error' && message.generation !== undefined) {
     if (message.generation !== state.preparationGeneration) return;
-    state.preparing = false; state.pendingModelKey = null;
-    showError(`The saved scenario model could not load: ${message.message}`); return;
+    setPreparing(false); state.pendingModelKey = null;
+    showError(`Could not prepare the scenario model: ${message.message}`); return;
   }
   if (message.type.startsWith('leverage') || message.requestId) {
     state.leverageExplorer?.receive(message);
@@ -610,14 +620,14 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261207-first-seed-precomputed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261213-live-first-seed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
-      state.worker = null; state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
+      state.worker = null; setPreparing(false); state.pendingModelKey = null; state.preparedModelKey = null;
       showError('Background calculations could not start. Reload the page, or open this page directly in Safari or another current browser. Your picks are saved.');
     };
-    state.preparedModelKey = null; state.preparing = false; state.pendingModelKey = null;
+    state.preparedModelKey = null; setPreparing(false); state.pendingModelKey = null;
     state.worker = worker; return worker;
   } catch (error) { showError(`Background calculation is unavailable: ${error.message || error}`); return null; }
 }
@@ -631,20 +641,21 @@ function startSimulation({ paused = false } = {}) {
   if (!state.data) return;
   ++state.runId;
   state.rawResult = null; state.plan = null; state.paused = paused;
-  reprojectResults();
   state.refined.clear(); state.refining.clear(); state.branchRequests.clear();
   $('error-panel').hidden = true;
-  renderResults(); setRunning(!paused); renderSampling();
   const worker = ensureWorker();
   if (!worker) return;
   const key = firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
-  if (state.preparedModelKey === key && !state.preparing) {
+  if (state.preparedModelKey !== key) {
+    setPreparing(true);
+    state.rawBaseline = null;
+  }
+  reprojectResults(); renderResults(); setRunning(!paused); renderSampling();
+  if (!state.preparing) {
     submitScenario(); updateExplorers(); return;
   }
-  if (state.preparing && state.pendingModelKey === key) return;
-  state.preparing = true; state.pendingModelKey = key; state.preparedModelKey = null;
-  state.rawBaseline = null; state.rawResult = null;
-  reprojectResults(); renderResults();
+  if (state.pendingModelKey === key) return;
+  state.pendingModelKey = key; state.preparedModelKey = null;
   const sourceKey = snapshotKey(state.sourceData);
   const saved = state.precomputedPaths;
   const baseline = saved?.snapshotKey === sourceKey && saved.seed === SEED
@@ -760,7 +771,7 @@ function applyLiveUpdate(update) {
   state.week = nextWeek;
   if (requiresModel) {
     if (publishedChanged) {
-      state.preparing = false; state.pendingModelKey = null; state.preparedModelKey = null;
+      setPreparing(false); state.pendingModelKey = null; state.preparedModelKey = null;
     }
     state.picks = validPicks(state.picks); calculateRecords(); saveSelections();
     state.rawBaseline = null; state.rawResult = null;

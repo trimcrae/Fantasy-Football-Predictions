@@ -1,24 +1,15 @@
-/** Offline only: generate and independently validate No. 1 model plans before publication. */
-import { createSimulator } from './engine.mjs';
-import { snapshotKey } from './simulation-inputs.mjs';
-import { clinchedOutcomes } from './clinch.mjs';
-import { probabilityInterval } from './precision.mjs';
+/** Shared by the publisher and the scenario worker. Only publication builds full baseline rows. */
+import { createFirstSeedCounter, createSimulator } from './engine.mjs?v=20261213-live-first-seed';
+import { snapshotKey } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
+import { probabilityInterval } from './precision.mjs?v=20261205-scenario-audit';
 import { FIRST_SEED_CALIBRATION_VERSION, FIRST_SEED_PROFILE_VERSION, firstSeedQuote, firstSeedCandidates, firstSeedResponseSpan,
-  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
+  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261207-first-seed-precomputed';
 const TRAINING_SAMPLES = 20000, VALIDATION_INITIAL = 30000, VALIDATION_MAX = 50000;
 const TRAINING_TOLERANCE = .0015, VALIDATION_FLOOR = .002, MAX_OFFSET = 5, MAX_EVALUATIONS = 8;
 const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;
 const seedValue = seed => (Number(seed) || 0) >>> 0;
 const now = () => globalThis.performance?.now?.() ?? Date.now();
-const rawBaselines = new WeakMap();
-
-function rawBye(result, team) {
-  const row = result?.teams?.find(candidate => candidate.id === team), counts = row?.jointCounts;
-  if (!Number.isInteger(result?.iterations) || result.iterations <= 0 || !Array.isArray(counts) || counts.length !== 24
-    || counts.some(value => !Number.isSafeInteger(value) || value < 0) || counts[1] || counts[2]
-    || counts.reduce((sum, value) => sum + value, 0) !== result.iterations) return null;
-  return (counts[3] + counts[4] + counts[5]) / result.iterations;
-}
 
 /**
  * Small monotone, common-random-number fit; never fit again to selected outcomes.
@@ -38,9 +29,7 @@ export function fitFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED, 
     diagnostic.status = status; diagnostic.elapsedMilliseconds = Math.round(now() - started);
     diagnostic.gameAdjustments = candidate.gameAdjustments;
     diagnostic.changedGameIds = candidate.gameAdjustments.map(entry => entry.gameId);
-    const effective = { ...candidate.data, model: { ...source.model, firstSeedCalibration: diagnostic } };
-    if (candidate.rawResult) rawBaselines.set(effective, candidate.rawResult);
-    return effective;
+    return { ...candidate.data, model: { ...source.model, firstSeedCalibration: diagnostic } };
   };
   const certainty = clinchedOutcomes(source, {})[team]?.bye;
   if (certainty?.exact) { diagnostic.mathematicalProbability = certainty.probability; return finish('mathematical'); }
@@ -49,16 +38,15 @@ export function fitFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED, 
   if (!candidates.games.length) return finish('no-eligible-games');
 
   const evaluations = new Map();
-  const certified = baselineResult?.sourceKey === sourceKey && baselineResult.seed === numericSeed
-    && baselineResult.result?.iterations === TRAINING_SAMPLES ? rawBye(baselineResult.result, team) : null;
+  const supplied = validateFirstSeedBaseline(source, baselineResult, { seed: numericSeed });
+  const certified = supplied?.result.iterations === TRAINING_SAMPLES
+    ? supplied.result.teams.find(row => row.id === team).bye : null;
   function evaluate(pointOffset) {
     if (evaluations.has(pointOffset)) return evaluations.get(pointOffset);
     const candidate = candidates.at(pointOffset);
-    const rawResult = pointOffset === 0 && certified !== null ? baselineResult.result
-      : createSimulator(candidate.data, { seed: numericSeed, focusTeam: team, trackImpacts: false }).run(TRAINING_SAMPLES);
-    const p = rawBye(rawResult, team);
-    if (p === null) throw new Error('The first-seed fit requires valid raw season counts.');
-    const result = { ...candidate, rawResult, pointOffset, probability: p };
+    const p = pointOffset === 0 && certified !== null ? certified
+      : createFirstSeedCounter(candidate.data, { seed: numericSeed, focusTeam: team }).run(TRAINING_SAMPLES);
+    const result = { ...candidate, pointOffset, probability: p };
     evaluations.set(pointOffset, result);
     onProgress({ stage: 'training', evaluations: evaluations.size, maxEvaluations: MAX_EVALUATIONS,
       samples: TRAINING_SAMPLES, pointOffset, probability: p, target: quote.probability });
@@ -96,18 +84,21 @@ export function fitFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED, 
   if (error(best) > TRAINING_TOLERANCE) return finish('bounded');
 
   const validationSeed = (numericSeed ^ DEFAULT_SEED ^ VALIDATION_SEED) >>> 0;
-  const validation = createSimulator(best.data, { seed: validationSeed, focusTeam: team, trackImpacts: false });
-  let checked = validation.run(VALIDATION_INITIAL), p = rawBye(checked, team);
-  if (Math.abs(p - target) > VALIDATION_FLOOR) { checked = validation.run(VALIDATION_MAX - VALIDATION_INITIAL); p = rawBye(checked, team); }
-  const sourceValidation = best.pointOffset === 0 ? checked
-    : createSimulator(source, { seed: validationSeed, focusTeam: team, trackImpacts: false }).run(checked.iterations);
-  const sourceProbability = rawBye(sourceValidation, team), interval = probabilityInterval(p, checked.iterations);
+  const validation = createFirstSeedCounter(best.data, { seed: validationSeed, focusTeam: team });
+  let samples = VALIDATION_INITIAL, p = validation.run(samples);
+  if (Math.abs(p - target) > VALIDATION_FLOOR) {
+    p = validation.run(VALIDATION_MAX - samples);
+    samples = VALIDATION_MAX;
+  }
+  const sourceProbability = best.pointOffset === 0 ? p
+    : createFirstSeedCounter(source, { seed: validationSeed, focusTeam: team }).run(samples);
+  const interval = probabilityInterval(p, samples);
   const tolerance = Math.max(VALIDATION_FLOOR, interval.radius);
   const passed = Math.abs(p - target) <= tolerance
     && (best.pointOffset === 0 || Math.abs(p - target) <= Math.abs(sourceProbability - target) + TRAINING_TOLERANCE);
-  diagnostic.validation = { seed: validationSeed, samples: checked.iterations, sourceProbability, probability: p,
+  diagnostic.validation = { seed: validationSeed, samples, sourceProbability, probability: p,
     residual: p - target, tolerance, interval, passed };
-  onProgress({ stage: 'validation', samples: checked.iterations, probability: p, target, passed });
+  onProgress({ stage: 'validation', samples, probability: p, target, passed });
   if (!passed) return finish('validation-failed');
   diagnostic.pointOffset = best.pointOffset;
   return finish(best.pointOffset === 0 ? 'aligned' : 'accepted', best);
@@ -119,8 +110,8 @@ export function buildFirstSeedProfile(data, { team = 'BUF', seed = DEFAULT_SEED,
   const effective = fitFirstSeedSnapshot(source, { team, seed: numericSeed, baselineResult, onProgress });
   const calibration = effective.model.firstSeedCalibration, effectiveKey = snapshotKey(effective);
   const supplied = validateFirstSeedBaseline(effective, baselineResult, { seed: numericSeed });
-  const result = rawBaselines.get(effective) || supplied?.result
-    || createSimulator(effective, { seed: numericSeed, focusTeam: team, trackImpacts: false }).run(TRAINING_SAMPLES);
+  const result = supplied?.result.iterations === TRAINING_SAMPLES ? supplied.result
+    : createSimulator(effective, { seed: numericSeed, focusTeam: team, trackImpacts: false }).run(TRAINING_SAMPLES);
   const baseline = { sourceKey: effectiveKey, seed: numericSeed, result };
   if (!validateFirstSeedBaseline(effective, baseline, { seed: numericSeed })) throw new Error('Invalid published first-seed baseline.');
   let response = null;
@@ -131,8 +122,8 @@ export function buildFirstSeedProfile(data, { team = 'BUF', seed = DEFAULT_SEED,
     const points = new Map(calibration.training.points.filter(point => point.pointOffset >= low && point.pointOffset <= high)
       .map(point => [point.pointOffset, { ...point, samples: TRAINING_SAMPLES }]));
     for (const pointOffset of [low, high]) if (!points.has(pointOffset)) {
-      const raw = createSimulator(candidates.at(pointOffset).data, { seed: numericSeed, focusTeam: team, trackImpacts: false }).run(TRAINING_SAMPLES);
-      const probability = rawBye(raw, team);
+      const probability = createFirstSeedCounter(candidates.at(pointOffset).data,
+        { seed: numericSeed, focusTeam: team }).run(TRAINING_SAMPLES);
       points.set(pointOffset, { pointOffset, probability, samples: TRAINING_SAMPLES });
       onProgress({ stage: 'response', pointOffset, probability, samples: TRAINING_SAMPLES });
     }

@@ -264,7 +264,7 @@ test('prepare applies a published plan and returns its saved baseline without fi
   assert.equal(h.messages.filter(message => message.type === 'prepared').length, 1);
 });
 
-test('published preparation cancels old work and refreshes metadata without fitting a new quote', async t => {
+test('preparation cancels old work, reuses metadata-only updates and refuses an unreachable quote', async t => {
   const h = harness(t), seed = 42, { source } = publishedData(seed);
   const first = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 1);
@@ -301,7 +301,8 @@ test('published preparation cancels old work and refreshes metadata without fitt
   assert.equal(repriced.baseline, null);
   assert.notEqual(repriced.calibrationKey, refreshed.calibrationKey);
   assert.deepEqual(repriced.data.games, repricedSource.games);
-  assert.equal(repriced.data.model.firstSeedCalibration, undefined);
+  assert.equal(repriced.data.model.firstSeedCalibration.status, 'bounded');
+  assert.equal(repriced.data.model.firstSeedCalibration.pointOffset, 0);
   assert.deepEqual(repriced.data.games[2], source.games[2]);
   const otherTeam = await h.send({ type: 'prepare', generation: 4, data: source, focusTeam: 'A', seed },
     message => message.type === 'prepared' && message.generation === 4);
@@ -311,7 +312,7 @@ test('published preparation cancels old work and refreshes metadata without fitt
   assert.equal(h.messages.some(message => message.type === 'preparing'), false);
 });
 
-test('missing or invalid published plans return current inputs immediately, with no fit progress', async t => {
+test('missing and mismatched publications fit current inputs without reusing stale baselines', async t => {
   const h = harness(t), source = firstSeedData();
   const invalid = publishedData().source;
   invalid.model.firstSeedProfiles.sourceKey = 'wrong-model';
@@ -320,11 +321,63 @@ test('missing or invalid published plans return current inputs immediately, with
       message => message.type === 'prepared' && message.generation === index + 1);
     assert.equal(prepared.published, false);
     assert.equal(prepared.baseline, null);
-    assert.deepEqual(prepared.data.games, data.games);
+    const fit = prepared.data.model.firstSeedCalibration;
+    assert.equal(fit.status, 'accepted');
+    assert.ok(fit.validation.passed);
+    assert.equal(fit.target, data.futures.quotes[0].probability);
+    assert.deepEqual(fit.changedGameIds, ['g1']);
+    assert.deepEqual(prepared.data.games.slice(1), data.games.slice(1));
     assert.deepEqual(prepared.data.teams, data.teams);
-    assert.equal(prepared.data.model.firstSeedCalibration, undefined);
   }
   assert.equal(h.messages.some(message => message.type === 'preparing'), false);
+});
+
+test('live 52% quote replaces a 62% unpicked model before scenarios and leverage', async t => {
+  const h = harness(t), seed = 20261205, { source, baseline } = publishedData(seed);
+  Object.assign(source.futures.quotes[0], { probability: .52, yesBid: .51, yesAsk: .53 });
+  const prepare = generation => h.send({ type: 'prepare', generation, data: source, focusTeam: 'BUF', seed, baseline },
+    message => message.type === 'prepared' && message.generation === generation);
+  const repriced = await prepare(1);
+  assert.equal(repriced.reason, 'outside-published-response');
+  assert.equal(repriced.data.model.firstSeedCalibration.status, 'accepted');
+  assert.equal(repriced.baseline, null);
+
+  // New estimates and a confirmed final invalidate even a matching quote.
+  source.games[0].homeWinProbability = .62;
+  Object.assign(source.games[1], { status: 'final', homeScore: 21, awayScore: 7 });
+  const prepared = await prepare(2), fit = prepared.data.model.firstSeedCalibration;
+  assert.equal(prepared.reason, 'source-changed');
+  assert.equal(prepared.baseline, null);
+  assert.equal(fit.status, 'accepted');
+  assert.ok(Math.abs(fit.training.sourceProbability - .62) < .005);
+  assert.ok(Math.abs(fit.training.probability - .52) <= .0015);
+  assert.ok(fit.validation.passed);
+  assert.deepEqual(fit.changedGameIds, ['g1']);
+  assert.deepEqual(prepared.data.games.slice(1), source.games.slice(1));
+  assert.deepEqual(applyFirstSeedCalibration(source, fit), prepared.data);
+
+  const unpicked = await h.send({ type: 'scenario', runId: 301, picks: {}, focusTeam: 'BUF', metric: 'bye' },
+    message => message.type === 'complete' && message.runId === 301);
+  assert.equal(unpicked.result.teams[0].bye, fit.training.probability);
+  const picks = { g3: 'BUF' };
+  const picked = await h.send({ type: 'scenario', runId: 302, picks, focusTeam: 'BUF', metric: 'bye' },
+    message => message.runId === 302 && message.result?.iterations === 20000);
+  assert.deepEqual(picked.baseline.teams, unpicked.result.teams);
+  assert.deepEqual(picked.result.teams, createSimulator(prepared.data, { seed, picks }).run(20000).teams);
+  const projected = projectResult(prepared.data, picked.result, { baseline: picked.baseline, picks, focusTeam: 'BUF' });
+  assert.equal(projected.teams[0].estimates.bye.source, 'conditional-market-model');
+  assert.equal(projected.teams[0].estimates.bye.anchor.probability, .52);
+  const branch = await h.send({ type: 'leverage', requestId: 'live', games: ['g3'], picks: {}, iterations: 20000 },
+    message => message.type === 'leverageProgress' && message.requestId === 'live');
+  assert.deepEqual(branch.result.raw.homeResult.teams,
+    createSimulator(prepared.data, { seed, picks }).run(branch.result.iterationsPerBranch).teams);
+  assert.equal(h.messages.filter(message => message.type === 'prepared').length, 2);
+
+  // A newly posted line removes the last eligible game, even at the same price.
+  source.games[0].probabilitySource = 'kalshi';
+  const locked = await prepare(3);
+  assert.equal(locked.data.model.firstSeedCalibration.status, 'no-eligible-games');
+  assert.deepEqual(locked.data.games, source.games);
 });
 
 test('a saved baseline must match the effective model, seed, and raw joint counts', async t => {

@@ -524,21 +524,27 @@ shared source baseline instead of duplicating it. The source snapshot fingerprin
 seed, selected team, and adjustable-game identities must match before a saved plan
 or baseline can be used.
 
-The browser's [`first-seed.mjs`](first-seed.mjs) only selects and applies these published
-inputs. It does not import or run the calibration optimizer, Monte Carlo search, or
-independent validation. A quote-only move within the response profile's supported
-range can select an interpolated adjustment; extrapolation is not permitted. A
-changed numeric game input or new direct game quote invalidates the old profile,
-even if the quoted game's probability happens to be unchanged. Missing or incompatible
-profiles use a disclosed fallback until the next matching publication.
+The browser first checks for a matching plan in [`first-seed.mjs`](first-seed.mjs).
+A quote-only move inside the published range can use interpolation. A larger
+move, a changed game input or a newly quoted game invalidates the old adjustment.
+When a No. 1 quote is available and no plan matches, [`worker.mjs`](worker.mjs)
+runs the same bounded fit and independent check for just the selected team.
+It starts with the latest unpicked game inputs. A failed check or an unreachable
+target leaves those inputs unchanged.
 
-The main worker adopts the prepared snapshot before creating scenario accumulators.
-The app rejects obsolete preparation replies. Its live feed retains separate source
-inputs so residual offsets cannot compound. Timestamp-only updates preserve useful
-plans. A profile has its own publication timestamp; the builder preserves the source
-snapshot date and every original quote observation time. Ordinary conditional
-scenario simulation remains available in the browser, using the shared prepared
-model rather than repeating any market calibration.
+To keep this practical during live games, `createFirstSeedCounter` draws the same
+regular-season results as the full simulator and compares the team's record
+with its conference. Only a tie for first requires replaying all the drawn results
+through the usual division and conference tiebreakers. The counter skips wild-card
+ordering and postseason games. The resulting frequency is used only to fit and
+validate the adjustment. The full simulator still generates the baseline and
+all conditional forecasts.
+
+The app rejects obsolete preparation replies and maintains separate source inputs
+so adjustments cannot compound. Clock-only updates reuse the fit. Picks made
+during preparation are applied afterward to the same model used by Paths and
+Leverage. The profile's publication time never changes the snapshot date or any
+quote observation time.
 
 Accepted No. 1 scenarios are labelled **Kalshi-anchored** and their main-page changes
 use the actual quote as the baseline. They remain ordinary, unweighted season
