@@ -1,3 +1,4 @@
+import { supplementListing } from './seed-listing.mjs?v=20261214-book-fallback';
 import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
 import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261214-seed-consensus';
 import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261214-seed-consensus';
@@ -416,12 +417,12 @@ export function livePollInterval(data, now = Date.now()) {
 export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => {},
   fetchImpl = globalThis.fetch, now = Date.now, documentRef = globalThis.document,
   windowRef = globalThis.window,
-  kalshiUrl = KALSHI_FEED_URL,
+  kalshiUrl = KALSHI_FEED_URL, sportsbookFallback = false,
   snapshotUrl = null, snapshotIntervalMs = IDLE_POLL_MS, validateSnapshot,
   timeoutMs = 10000, summaryConcurrency = 3, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout } = {}) {
   if (typeof getData !== 'function' || typeof fetchImpl !== 'function') throw new Error('Live checks need a data getter and fetch.');
   let active = false, timer = null, inFlight = null, generation = 0, rerun = false;
-  let lastSnapshotCheck = -Infinity, snapshotRequested = true;
+  let lastSnapshotCheck = -Infinity, lastBookCheck = -Infinity, snapshotRequested = true;
   const controllers = new Set(), summaryCache = new Map();
   const hidden = () => documentRef?.hidden === true;
   const clearTimer = () => { if (timer !== null) clearTimeoutImpl(timer); timer = null; };
@@ -429,9 +430,9 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     checkedAt: iso(now()), nextPollAt, diagnostic,
     liveGames: getData()?.games?.filter(game => game.status === 'in_progress').length || 0 });
   const nextCheck = () => active && !hidden() ? iso(now() + livePollInterval(getData(), now())) : null;
-  async function fetchJSON(url) {
+  async function fetchJSON(url, timeoutLimit = timeoutMs) {
     const controller = new AbortController(); controllers.add(controller);
-    const timeout = setTimeoutImpl(() => controller.abort('Live request timed out.'), timeoutMs);
+    const timeout = setTimeoutImpl(() => controller.abort('Live request timed out.'), timeoutLimit);
     let rejectAbort;
     const aborted = new Promise((_resolve, reject) => {
       rejectAbort = () => reject(new Error(typeof controller.signal.reason === 'string' ? controller.signal.reason : 'Live request cancelled.'));
@@ -439,7 +440,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     });
     try {
       return await Promise.race([aborted, (async () => {
-        const response = await fetchImpl(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal });
+        const response = await fetchImpl(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal });
         if (!response.ok) throw new Error(`Live-data request failed (${response.status}).`);
         return response.json();
       })()]);
@@ -461,6 +462,15 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     let kalshiError = null, snapshotError = null;
     const kalshiRequest = kalshiUrl ? fetchJSON(`${kalshiUrl}${kalshiUrl.includes('?') ? '&' : '?'}v=${Math.floor(now() / LIVE_POLL_MS)}`)
       .catch(error => { kalshiError = error instanceof Error ? error.message : String(error); return null; }) : Promise.resolve(null);
+    const marketRequest = kalshiRequest.then(async publication => {
+      if (!sportsbookFallback || token !== generation || hidden() || now() - lastBookCheck < IDLE_POLL_MS) return publication;
+      try {
+        return await supplementListing(publication, starting, now(), url => {
+          lastBookCheck = now();
+          return fetchJSON(url, Math.min(timeoutMs, 2500));
+        });
+      } catch { return publication; } // An optional listing cannot discard a valid exchange publication.
+    });
     const checkSnapshot = snapshotUrl && (snapshotRequested || now() - lastSnapshotCheck >= snapshotIntervalMs);
     if (checkSnapshot) { lastSnapshotCheck = now(); snapshotRequested = false; }
     const snapshotRequest = checkSnapshot
@@ -471,7 +481,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
       const payload = await fetchJSON(`${ESPN_SCOREBOARD_URL}?dates=${date}&seasontype=2&limit=100`);
       return parseScoreboard(payload, { season: starting.season, fetchedAt: iso(now()) });
     }));
-    if (token !== generation || hidden()) { await Promise.all([kalshiRequest, snapshotRequest]); return null; }
+    if (token !== generation || hidden()) { await Promise.all([marketRequest, snapshotRequest]); return null; }
     const events = boards.flatMap(result => result.status === 'fulfilled' ? result.value : []);
     const failures = boards.filter(result => result.status === 'rejected').length;
     const liveEvents = new Map();
@@ -503,7 +513,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
         } catch { failedEventIds.push(id); }
       }
     }));
-    const [kalshiPayload, snapshotPayload] = await Promise.all([kalshiRequest, snapshotRequest]);
+    const [kalshiPayload, snapshotPayload] = await Promise.all([marketRequest, snapshotRequest]);
     if (token !== generation || hidden()) return null;
     const latest = getData();
     if (latest.season !== starting.season) { rerun = true; return null; }

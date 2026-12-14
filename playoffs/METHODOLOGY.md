@@ -504,6 +504,12 @@ for finishing first in the conference enters this average.
   If the public grid fails to load, the collector checks Oddschecker's public JSON
   listing for the same 2026 market. Coverage can differ, so the two listings are
   never combined. An explicit suspension on the grid takes precedence.
+  When the publisher cannot retrieve a sportsbook listing, the browser also tries
+  the public 2026 JSON feed at most once every five minutes. The request covers
+  both conferences, omits credentials and referrer, and times out after 2.5 seconds.
+  The displayed time is when the browser checked the listing. The browser cannot
+  see this provider's HTTP cache headers. Source availability can vary by network,
+  so the latest browser average may differ from the saved forecast.
 * Kalshi and [Polymarket](seed_polymarket.py) each contribute one two-sided Yes
   midpoint. [The averaging code](seed-consensus.mjs) gives the sportsbook and
   exchanges with spreads up to 10¢ a weight of 1. A wider exchange gets 10¢ divided

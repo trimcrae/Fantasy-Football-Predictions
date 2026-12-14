@@ -5,7 +5,7 @@ import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261214-seed-consensus';
 import { createTreeExplorer } from './tree-ui.mjs?v=20261214-seed-consensus';
-import { createLiveFeed } from './live.mjs?v=20261214-seed-consensus';
+import { createLiveFeed } from './live.mjs?v=20261214-book-fallback';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
 import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
@@ -815,7 +815,7 @@ function applyLiveUpdate(update) {
 }
 function setupLiveFeed() {
   if (state.liveFeed) return;
-  state.liveFeed = createLiveFeed({ getData: () => state.sourceData, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus,
+  state.liveFeed = createLiveFeed({ sportsbookFallback: true, getData: () => state.sourceData, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus,
     snapshotUrl: new URL('./data/latest.json', import.meta.url), validateSnapshot: validateData });
   state.liveFeed.start();
 }
