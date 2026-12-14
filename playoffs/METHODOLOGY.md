@@ -501,6 +501,9 @@ for finishing first in the conference enters this average.
   totals outside 100–135%. To remove the margin, divide each team's reciprocal
   decimal odds by the sum of those reciprocals across the listed field. This
   assumes a proportional margin and can overstate chances if long shots are omitted.
+  If the public grid fails to load, the collector checks Oddschecker's public JSON
+  listing for the same 2026 market. Coverage can differ, so the two listings are
+  never combined. An explicit suspension on the grid takes precedence.
 * Kalshi and [Polymarket](seed_polymarket.py) each contribute one two-sided Yes
   midpoint. [The averaging code](seed-consensus.mjs) gives the sportsbook and
   exchanges with spreads up to 10¢ a weight of 1. A wider exchange gets 10¢ divided

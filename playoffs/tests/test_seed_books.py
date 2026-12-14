@@ -1,6 +1,7 @@
 """Offline fixtures use the public NFL 1st Seed table format."""
 import datetime as dt
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -28,7 +29,7 @@ def parse(page=PAGE, **headers):
     with mock.patch.object(books.urllib.request, "urlopen", return_value=response) as request, \
             mock.patch.object(books.dt, "datetime", wraps=dt.datetime) as clock:
         clock.now.return_value = NOW
-        result = books.fetch_books(2026, "AFC")
+        result = books._fetch_page(2026, "AFC")
         assert request.call_args.args[0].full_url == "https://www.oddschecker.com/american-football/nfl/afc/1st-seed"
         return result
 
@@ -71,3 +72,39 @@ class SeedBookTests(unittest.TestCase):
                        dict(page=PAGE.replace("currentDateTime", "invalidClock"))]:
             with self.subTest(params=params), self.assertRaises(ValueError):
                 parse(**params)
+
+    def test_official_json_listing_is_a_whole_book_fallback(self):
+        market_id = books.MARKET_IDS[2026, "AFC"]
+        row = {"eventName": "NFL", "marketName": "AFC#1st Seed", "marketId": market_id,
+               "subeventType": "OUTRIGHT", "subeventName": "AFC", "marketTypeName": "1st Seed",
+               "subeventStartTime": "2027-02-17T00:00:00Z",
+               "bets": [{"betId": i, "marketId": market_id, "betName": team}
+                        for i, team in enumerate(["Buffalo Bills", "Denver Broncos", "Cleveland Browns"])],
+               "odds": [{"betId": i, "bookmakerCode": "PP", "status": status, "oddsDecimal": odds,
+                         "oddsFractional": frac}
+                        for i, (status, odds, frac) in enumerate([("ACTIVE", 1.5, "1/2"),
+                                                                 ("ACTIVE", 2.5, "3/2"),
+                                                                 ("FAILED", 101, "100/1")])]}
+        response = mock.MagicMock(status=200, headers={"Content-Type": "application/json",
+                                  "Date": "Mon, 14 Dec 2026 00:09:55 GMT"})
+        response.__enter__.return_value = response
+        with mock.patch.object(books, "_fetch_page", side_effect=TimeoutError), \
+                mock.patch.object(books.urllib.request, "urlopen", return_value=response), \
+                mock.patch.object(books.dt, "datetime", wraps=dt.datetime) as clock:
+            clock.now.return_value = NOW
+            response.read.return_value = json.dumps([row]).encode()
+            book, = books.fetch_books(2026, "AFC")
+            self.assertEqual(book["odds"], {"Buffalo Bills": 1.5, "Denver Broncos": 2.5})
+            self.assertEqual(book["observedAt"], "2026-12-14T00:09:55Z")
+            for changes in [{"marketName": "AFC#Winner"}, {"subeventName": "NFC"}, {"marketId": 1},
+                            {"subeventStartTime": "2026-02-02T00:00:00Z"}, {"odds": row["odds"] * 2}]:
+                response.read.return_value = json.dumps([{**row, **changes}]).encode()
+                with self.assertRaises(ValueError):
+                    books.fetch_books(2026, "AFC")
+            with self.assertRaises(TimeoutError):
+                books.fetch_books(2027, "AFC")
+
+    def test_valid_withdrawal_never_uses_an_alternate_listing(self):
+        with mock.patch.object(books, "_fetch_page", return_value=[]), mock.patch.object(books, "_fetch_api") as api:
+            self.assertEqual(books.fetch_books(2026, "AFC"), [])
+            api.assert_not_called()

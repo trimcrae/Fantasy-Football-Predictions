@@ -224,6 +224,9 @@ def main(argv=None) -> int:
             if full_futures:
                 if schedule.get("teams"):
                     payload["seedMarkets"] = fetch_seed_markets(schedule["season"], schedule["teams"])
+                    active = [key for key, book in payload["seedMarkets"]["books"].items()
+                              if book.get("prices") or book.get("odds")]
+                    print("Additional first-seed markets: " + (", ".join(active) or "none"), flush=True)
                 next_full_futures = started + arguments.idle_interval
             if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
                 raise ValueError("Kalshi exporter returned a mismatched schema or season")

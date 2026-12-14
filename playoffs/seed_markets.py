@@ -35,7 +35,9 @@ def fetch_seed_markets(season, teams):
             try:
                 books[key] = job.result()
             except Exception as error:
-                print(f"First-seed odds unavailable for {key} ({type(error).__name__})", flush=True)
+                code = getattr(error, "code", None)
+                reason = f"HTTP {code}" if isinstance(code, int) else type(error).__name__
+                print(f"First-seed odds unavailable for {key} ({reason})", flush=True)
     return {"version": 1, "season": season, "books": books}
 
 
