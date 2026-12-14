@@ -1,11 +1,13 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261207-published-paths';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261214-seed-consensus';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
-import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261207-first-seed-precomputed';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261207-first-seed-precomputed';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261207-published-paths';
+import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261214-seed-consensus';
+import { firstSeedQuote } from './first-seed.mjs?v=20261214-seed-consensus';
+import { anchorLabel, firstSeedDetails, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261214-seed-consensus';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261214-seed-consensus';
 import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
+import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: '#1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -180,12 +182,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     const anchor = state.metric === 'bye' && firstSeedMarketAnchor(state.model.data, state.model.team);
     if (anchor) {
       const starting = formatPercent(anchor.probability);
-      return { compact: selected ? `Kalshi-anchored · Baseline ${starting}` : 'Kalshi quote',
+      return { compact: selected ? `${anchorLabel(anchor)} · Baseline ${starting}` : quoteLabel(anchor),
         description: selected
-          ? `Scenario model fitted to the Kalshi #1 seed starting quote of ${starting} before any picks. Posted game odds stay fixed; unpriced future games supply the adjustment.`
-          : `Kalshi #1 seed quote ${starting}. The scenario model is fitted to this starting point before your picks.` };
+          ? `${quoteLabel(anchor)} of ${starting} used to fit the scenario model before any picks. Only unpriced games can change.`
+          : `${quoteLabel(anchor)} ${starting}. The scenario model is fitted to this starting point before your picks.` };
     }
-    const source = estimate.source === 'market' ? 'Kalshi quote' : selected ? 'Scenario model'
+    const source = estimate.source === 'market' ? quoteLabel(estimate.anchor) : selected ? 'Scenario model'
       : estimate.source === 'market-calibrated' ? 'Market-informed model' : 'Model estimate';
     const baseline = unpickedModelReference();
     const reference = baseline ? formatPercent(baseline.probability,
@@ -316,7 +318,9 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     return node ? `${node.id === 'root' ? 'Final' : node.id.split('').join(' · ')}${result?.iterations ? ` · ${count(result.iterations)} seasons` : ''}` : state.model.games.length > 8 ? 'First 8 games shown · complete outcomes pending' : 'Tap a game to pick · an endpoint to trace';
   }
   function details() {
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div><p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>With no picks, Overall uses a matching Kalshi quote when available. Selected games use the scenario model. Unpicked model is the same season model with all picks cleared, including other teams’ games; use it to compare the effect of your picks. Market quotes and model estimates may differ.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    const market = firstSeedQuote(state.model.data, state.model.team);
+    const sources = firstSeedDetails(market, escape);
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div>${sources ? `<p>${sources}</p>` : ''}<p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>Before picks, Overall shows a matching market price when available. The #1 seed market average combines eligible exchange prices and sportsbook odds with the bookmaker’s margin removed. An anchored model fits your team’s unpriced games to that baseline before applying picks. If the model can’t match it reliably, compare your scenario with Unpicked model, the same simulation with all picks cleared.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
@@ -424,7 +428,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261207-published-paths', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261214-seed-consensus', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
@@ -513,7 +517,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
         const newContext = changed || changedFutures || changedMode;
         if (newContext) { state.generation++; state.queued = 0; state.statuses.clear(); state.refining.clear(); }
         buildOverview(); seedPrecomputed();
-        if (changed || selectionChanged || newContext || !previous) render({ resetScroll: selectionChanged });
+        if (changed || selectionChanged || newContext || !previous || (changedMetadata && state.detailsOpen)) render({ resetScroll: selectionChanged });
         else paintCombinations();
         if (newContext) {
           if (state.active) { if (state.worker || state.fallback) configure(); requestLeaves(); }

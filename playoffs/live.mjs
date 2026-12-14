@@ -1,5 +1,6 @@
-import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261207-market-refresh-2';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261207-first-seed-precomputed';
+import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
+import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261214-seed-consensus';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261214-seed-consensus';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -532,7 +533,7 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     const staleLive = liveGames.some(game => game.live?.stale || game.live?.available !== true
       || !['kalshi-live', 'espn-live'].includes(game.probabilitySource));
     const savedPregame = openGames.some(game => game.status !== 'in_progress' && game.live?.stale);
-    const futureQuotes = merged.data.futures?.quotes || [];
+    const futureQuotes = marketQuotes(merged.data.futures);
     const savedFutures = !!merged.data.futures?.stale || futureQuotes.some(quote => quote.stale);
     const savedOdds = savedPregame || savedFutures;
     const freshKalshi = openGames.some(game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale)

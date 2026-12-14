@@ -1,5 +1,6 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261207-first-seed-precomputed';
-import { futuresKey } from './anchors.mjs?v=20261207-first-seed-precomputed';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261214-seed-consensus';
+import { firstSeedMarketAnchor, futuresKey } from './anchors.mjs?v=20261214-seed-consensus';
+import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
@@ -102,7 +103,9 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     const providers = [...new Set(liveInputs.map(g => ['kalshi', 'kalshi-live'].includes(g.probabilitySource) ? 'Kalshi' : 'ESPN fallback'))].join(' / ');
     const hasFutures = context.data.futures?.quotes?.length > 0;
     const futureTimes = (context.data.futures?.quotes || []).map(quote => quote.quoteAsOf).filter(Boolean).sort();
-    const futuresCaption = hasFutures ? `Futures: Kalshi-calibrated${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures: model estimates';
+    const seed = firstSeedMarketAnchor(context.data, context.team);
+    const futuresCaption = seed ? `${context.team} #1 seed · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}`
+      : hasFutures ? `Futures · Market-informed model${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures · Model estimates';
     const sourceCaption = liveInputs.length ? `Games: ${providers} / fitted model` : 'Games: market-fitted model / Inpredictable';
     const minSamples = Math.min(...rows.map(r => r.samples));
     const titleLines = mobile ? wrapText(title, 20, width - 46) : [title];
@@ -134,7 +137,7 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
         const loX = plotX(row.ifLose), hiX = plotX(row.ifWin);
         const lineY = y + (mobile ? 37 : 22);
         const estimateSource = row.winEstimate?.source === 'model-fallback' || row.loseEstimate?.source === 'model-fallback' ? 'Model fallback.'
-          : row.winEstimate?.source?.includes('market') ? 'Kalshi-calibrated scenario.' : 'Model estimate.';
+          : row.winEstimate?.source === 'conditional-market-model' ? `${anchorLabel(row.winEstimate.anchor)} scenario.` : 'Model estimate.';
         const effective = Number.isFinite(row.winEstimate?.effectiveSamples) && Number.isFinite(row.loseEstimate?.effectiveSamples)
           ? ` ${Math.round(row.loseEstimate.effectiveSamples).toLocaleString()} effective samples if lose; ${Math.round(row.winEstimate.effectiveSamples).toLocaleString()} if win.` : '';
         svg += `<g><title>${esc(`${nickname}, week ${row.week}, ${group.title}. If lose ${lose}; if win ${win}; swing ${pp(row.swing)} pp. ${row.samples.toLocaleString()} simulations per outcome. ${estimateSource}${effective}`)}</title>`;

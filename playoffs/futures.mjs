@@ -1,5 +1,6 @@
 /** Validate the public, normalized NFL futures feed without changing its prices. */
-export const FUTURES_MAX_AGE_MS = 15 * 60 * 1000;
+import { marketQuotes, mergeSeedMarkets, SEED_MAX_AGE_MS } from './seed-consensus.mjs?v=20261214-seed-consensus';
+export const FUTURES_MAX_AGE_MS = SEED_MAX_AGE_MS;
 const ALIGNMENT = {};
 for (const [conference, divisions] of Object.entries({
   AFC: { East: 'BUF MIA NE NYJ', North: 'BAL CIN CLE PIT', South: 'HOU IND JAX TEN', West: 'DEN KC LAC LV' },
@@ -107,7 +108,9 @@ export function validateFutures(payload, data, { now = Date.now(), allowStale = 
     // Ambiguous duplicates invalidate the publication, preserving last known data.
     if (seen.has(key)) return null;
     seen.add(key);
-    quotes.push({ ...quote, marketUrl: marketUrl(quote), stale: now - observed > maxAgeMs });
+    const clean = { ...quote, marketUrl: marketUrl(quote), stale: now - observed > maxAgeMs };
+    delete clean.marketSources;
+    quotes.push(clean);
   }
   quotes.sort((a, b) => (a.teamId + ':' + a.metric).localeCompare(b.teamId + ':' + b.metric));
   return { ...payload, quotes, warnings, stale: quotes.some(quote => quote.stale) };
@@ -127,8 +130,9 @@ function seriesObservations(futures) {
 
 /** Prices AND book bounds affect calibration; transport metadata does not. */
 export function futuresSignature(futures) {
-  return JSON.stringify((futures?.quotes || []).map(quote => [
+  return JSON.stringify(marketQuotes(futures).map(quote => [
     quote.teamId, quote.metric, quote.ticker, quote.probability, quote.yesBid, quote.yesAsk,
+    quote.marketSources?.map(q => [q.name, q.probability, q.weight]),
   ]).sort((a, b) => String(a).localeCompare(String(b))));
 }
 
@@ -138,7 +142,13 @@ export function applyFuturesQuotes(data, publication, { now = Date.now(), allowS
   let incoming = validateFutures(publication?.futures, data, { now, allowStale: allowStaleIncoming });
   const partial = incoming && Object.hasOwn(incoming, 'completedSeries');
   if (incoming && previous && !partial && time(incoming.capturedAt) < time(previous.capturedAt)) incoming = null;
+  const seedMarkets = mergeSeedMarkets(data.futures?.seedMarkets,
+    publication?.seedMarkets ?? publication?.futures?.seedMarkets, data, now);
   let futures = incoming || previous;
+  if (!futures && seedMarkets) {
+    const capturedAt = Object.values(seedMarkets.books).map(book => book.observedAt).sort().at(-1);
+    futures = { schemaVersion: 1, season: data.season, capturedAt, quotes: [], warnings: [], stale: false };
+  }
   if (!futures) {
     if (!data.futures) return { data, futuresChanged: false, displayChanged: false };
     const clean = { ...data };
@@ -202,6 +212,8 @@ export function applyFuturesQuotes(data, publication, { now = Date.now(), allowS
     }
     futures.stale = futures.quotes.some(quote => quote.stale);
   }
+  if (seedMarkets) futures.seedMarkets = seedMarkets;
+  else delete futures.seedMarkets;
   // An explicitly fresh, empty list removes expired markets. Missing or failed
   // responses retain the prior observation; neither case fabricates a timestamp.
   const futuresChanged = futuresSignature(data.futures) !== futuresSignature(futures);

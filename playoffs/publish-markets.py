@@ -15,16 +15,18 @@ import subprocess
 import time
 
 from kalshi import fetch_snapshot, merge_futures_snapshots
+from seed_markets import fetch_seed_markets, merge_seed_markets
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_REF = "refs/heads/live-odds"
 UTC = dt.timezone.utc
 README = """# Public football market feed
 
-This branch holds the public Kalshi game and season quotes used by Playoff Lab on GitHub
+This branch holds the public game and season quotes used by Playoff Lab on GitHub
 Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
 
-`kalshi.json` records when an anonymous public API response was observed. A
+`kalshi.json` records separate observation times for Kalshi and the additional
+first-seed markets from Polymarket and sportsbooks via Oddschecker. A
 retrieval time is not the time when a resting order was originally placed.
 The browser checks freshness and labels the fallback when updates are delayed.
 
@@ -60,6 +62,8 @@ def observation_time(payload: dict) -> dt.datetime:
 def publication_clocks(payload: dict) -> dict:
     """Keep games and futures on their own original observation clocks."""
     clocks = {"games": observation_time(payload)}
+    for group, book in payload.get("seedMarkets", {}).get("books", {}).items():
+        clocks[("first-seed", group)] = observation_time({"capturedAt": book["observedAt"]})
     futures = payload.get("futures")
     if futures is None:
         return clocks  # Publications predating season-market support remain readable.
@@ -117,6 +121,12 @@ def merge_publication(previous: dict | None, incoming: dict) -> dict:
             merged.pop("futures", None)
     elif old_futures is not None:
         merged["futures"] = old_futures
+    seed_markets = merge_seed_markets((previous or {}).get("seedMarkets"), incoming.get("seedMarkets"),
+                                      incoming["season"], dt.datetime.now(UTC))
+    if seed_markets:
+        merged["seedMarkets"] = seed_markets
+    else:
+        merged.pop("seedMarkets", None)
     merged["refreshErrors"] = incoming.get("refreshErrors", [])
     merged.pop("partial", None)
     merged.pop("gamesComplete", None)
@@ -212,6 +222,8 @@ def main(argv=None) -> int:
             payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget,
                 allow_partial=True, futures_series=None if full_futures else ("KXNFL1SEED",))
             if full_futures:
+                if schedule.get("teams"):
+                    payload["seedMarkets"] = fetch_seed_markets(schedule["season"], schedule["teams"])
                 next_full_futures = started + arguments.idle_interval
             if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
                 raise ValueError("Kalshi exporter returned a mismatched schema or season")

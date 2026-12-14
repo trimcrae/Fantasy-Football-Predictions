@@ -1,4 +1,5 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
+import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
 import { snapshotKey, normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
 
 export const FIRST_SEED_CALIBRATION_VERSION = 1;
@@ -16,7 +17,7 @@ export function firstSeedQuote(data, team) {
   const futures = data?.futures;
   if (futures?.schemaVersion !== 1 || futures.season !== data.season || !Array.isArray(futures.quotes)) return null;
   const metrics = ['bye', 'seed1', 'seedLe1'];
-  return futures.quotes.filter(quote => quote?.teamId === team && metrics.includes(quote.metric)
+  return marketQuotes(futures).filter(quote => quote?.teamId === team && metrics.includes(quote.metric)
     && quote.status === 'active' && probability(quote.probability))
     .sort((a, b) => metrics.indexOf(a.metric) - metrics.indexOf(b.metric)
       || String(b.quoteAsOf || '').localeCompare(String(a.quoteAsOf || ''))
@@ -187,7 +188,7 @@ function responseCalibration(source, profile, team, seed) {
     || !Array.isArray(response.points) || response.points.length < 2 || response.points.length > 12) return null;
   // Reconstruct the original quote identity to verify eligibility as well as
   // probabilities. A newly posted direct quote must never inherit an old fit.
-  const priorQuoteSource = { ...source, futures: { ...source.futures,
+  const priorQuoteSource = { ...source, futures: { ...source.futures, seedMarkets: undefined,
     quotes: source.futures.quotes.filter(row => row.teamId !== team || !['bye', 'seed1', 'seedLe1'].includes(row.metric))
       .concat(previous.quote ? [previous.quote] : []) } };
   if (!applyFirstSeedCalibration(priorQuoteSource, previous)) return null;

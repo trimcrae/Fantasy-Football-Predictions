@@ -15,6 +15,7 @@ published playoff probabilities.
 | --- | --- | --- |
 | Preferred prices for all quoted remaining games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
 | Season outcomes and seeding | [Kalshi public futures markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXSB&status=open&limit=1000) | Super Bowl, conference, division, playoff qualification, exact seeds and seed thresholds |
+| Additional AFC and NFC No. 1 seed prices | [Polymarket](https://polymarket.com/event/pro-football-2026-27-afc-1-seed) and [Oddschecker](https://www.oddschecker.com/american-football/nfl/afc/1st-seed) | Exchange bid/ask prices and sportsbook odds for each conference's top regular-season seed |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
 | Completion status and final scores | [ESPN public scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000) | Require `status.type.completed === true` before a score is locked |
 | In-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
@@ -187,9 +188,9 @@ unrelated files.
 During regular-season months, a run is requested every five minutes. One standard runner
 stays active for up to 5.5 hours, then explicitly dispatches its successor while season
 games remain; cron is a fallback rather than the only handoff. A deployment replaces the
-running collector with the new version. Game and dedicated No. 1 seed books refresh
+running collector with the new version. Kalshi game and dedicated No. 1 seed books refresh
 roughly every 30 seconds in schedule-based game windows and every five minutes otherwise.
-The full futures collection refreshes every five minutes. Requests are sequential and
+The full futures collection, including the other No. 1 seed sources, refreshes every five minutes. Kalshi requests are sequential and
 paced, with the No. 1 seed family first. A rate-limit response stops the remaining batch.
 Failure delays increase exponentially up to 15 minutes and honor longer upstream retry
 hints. Independently successful game/futures observations still publish. GitHub scheduling,
@@ -326,13 +327,13 @@ conference: `AFC26` and `NFC26`. Long administrative close dates are not used to
 | `KXNFLSEEDOU` | `KXNFLSEEDOU-27-BUF2` | Buffalo is the No. 2 seed or better |
 
 The [dedicated No. 1 seed market](https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26)
-supplies the direct first-round-bye baseline. It is a separate family from `KXNFLSEED`,
+supplies Kalshi's contribution to the first-round-bye baseline. It is a separate family from `KXNFLSEED`,
 so querying only the numbered-seed series would miss it. An available direct quote
 takes precedence even when older seed or threshold books cannot form a coherent joint
 fit. Where no direct quote exists, available seed/threshold markets can constrain a
 derived estimate; that estimate is labelled as a model, not a market quote.
 
-Futures use binary one-dollar Yes payouts, so their prices do not receive the individual
+Kalshi futures use binary one-dollar Yes payouts, so their prices do not receive the individual
 game's half-tie-payout conversion. The forecast uses the current YES bid/ask midpoint and
 retains both ends of the range. Kalshi's own
 [Super Bowl odds explanation](https://kalshi.com/nfl/super-bowl-odds) describes midpoint
@@ -487,13 +488,44 @@ therefore labelled **vs. model baseline** and compare conditional simulations wi
 raw, unpicked simulation using the same inputs. The switch from a quoted price to a
 conditional model estimate must not appear as an effect of selecting a game.
 
+### Combining No. 1 seed prices
+
+[The market collector](seed_markets.py) matches the regular season, conference and
+team. Winning the conference championship is a different event. Only the price
+for finishing first in the conference enters this average.
+
+* [Oddschecker](seed_books.py) supplies one sportsbook per conference. Paddy Power,
+  Sky Bet and Betfair Sportsbook share an owner, so the collector chooses the eligible
+  book with the most teams listed, breaking ties in that order. It rejects suspended
+  prices, fields missing a contender priced at 1% or more by a sibling book, and
+  totals outside 100–135%. To remove the margin, divide each team's reciprocal
+  decimal odds by the sum of those reciprocals across the listed field. This
+  assumes a proportional margin and can overstate chances if long shots are omitted.
+* Kalshi and [Polymarket](seed_polymarket.py) each contribute one two-sided Yes
+  midpoint. [The averaging code](seed-consensus.mjs) gives the sportsbook and
+  exchanges with spreads up to 10¢ a weight of 1. A wider exchange gets 10¢ divided
+  by its spread, so a 20¢ spread gets half weight. Spreads over 30¢ and one-sided
+  quotes are excluded from the blend. The thresholds are heuristics. Quotes can
+  react to the same news or follow one another.
+* Divide the weighted sum by total weight. The general futures fit uses the same
+  weighted combination of bid and ask bounds, with the margin-adjusted sportsbook
+  probability for both bounds. These bounds describe model inputs, not tradable
+  prices. The focused fit targets the average itself.
+
+Each observation has a 15-minute lifetime in the average. A failed check preserves
+the original clock, and a new book replaces the entire previous field. If only one
+source qualifies, the UI names it. With no supplemental prices, the original
+Kalshi fallback rules still apply, including labels for stale observations.
+When no matching market exists, the simulator uses a model estimate. The Paths
+help panel and main source details show each contributor and its normalized weight.
+
 ### Dedicated No. 1 seed starting point
 
 The general futures fit can improve its overall objective while leaving a particular
 No. 1 seed market outside its book: that market was averaged with other seed constraints.
 [`first-seed-fit.mjs`](first-seed-fit.mjs) therefore adds a focused fit for each team
-before publication or any hypothetical picks. Its target is the actual dedicated No. 1
-midpoint, with equivalent seed-1 quotes as a fallback. The accepted general futures
+before publication or any hypothetical picks. Its target is the No. 1 seed market average
+or the available single-source price. The accepted general futures
 snapshot is the starting input, not a previously applied residual adjustment.
 
 One bounded spread-point adjustment changes only that team's remaining **unpriced**
@@ -546,8 +578,7 @@ during preparation are applied afterward to the same model used by Paths and
 Leverage. The profile's publication time never changes the snapshot date or any
 quote observation time.
 
-Accepted No. 1 scenarios are labelled **Kalshi-anchored** and their main-page changes
-use the actual quote as the baseline. They remain ordinary, unweighted season
+Accepted No. 1 scenarios use the market baseline for their main-page changes. They remain ordinary, unweighted season
 frequencies: one No. 1 seed per conference, unchanged tiebreaking, and structural
 zero/one outcomes. No rare terminal-state likelihood ratios are introduced.
 
@@ -743,7 +774,7 @@ inform the initial fallback before full simulation results arrive. A chosen goal
 remains stable until the picks, model inputs, or numeric futures prices change.
 
 The overall footer identifies the probability source. Accepted No. 1 forecasts show
-**Kalshi-anchored** and the actual starting quote. Other model estimates retain their
+**Market-anchored** and the starting average, or name the single source. Other model estimates retain their
 unpicked reference where appropriate; that reference means all picks cleared.
 The December 7 Bills–Packers audit motivated this fit: previously the market starting
 number was about 58% but the game model started around 61%, producing about 71% after

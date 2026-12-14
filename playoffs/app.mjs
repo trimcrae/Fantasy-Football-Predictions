@@ -1,15 +1,16 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261207-first-seed-precomputed';
-import { applyFuturesQuotes } from './futures.mjs?v=20261207-market-refresh-2';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261214-seed-consensus';
+import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261210-current-week';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261207-published-paths';
-import { createLiveFeed } from './live.mjs?v=20261207-first-seed-precomputed';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261214-seed-consensus';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261214-seed-consensus';
+import { createLiveFeed } from './live.mjs?v=20261214-seed-consensus';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
-import { firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261207-first-seed-precomputed';
+import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
+import { firstSeedQuote, firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261214-seed-consensus';
+import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -43,8 +44,8 @@ function displayPercent(estimate, { suffix = true } = {}) {
 }
 function estimateLabel(estimate) {
   if (estimate?.source === 'mathematical') return estimate.probability === 1 ? 'Mathematically clinched' : 'Mathematically ruled out';
-  return ({ market: 'Kalshi market quote', 'market-calibrated': 'Kalshi-calibrated model', 'conditional-market': 'Kalshi-calibrated scenario',
-    'conditional-market-model': 'Kalshi-anchored scenario',
+  return ({ market: quoteLabel(estimate?.anchor), 'market-calibrated': 'Market-calibrated model', 'conditional-market': 'Market-calibrated scenario',
+    'conditional-market-model': `${anchorLabel(estimate?.anchor)} scenario`,
     'conditional-model': 'Scenario estimate', model: 'Model estimate', 'model-fallback': 'Model fallback' })[estimate?.source] || 'Calculating';
 }
 function effectiveSamplesLabel(estimate) {
@@ -55,18 +56,16 @@ function effectiveSamplesLabel(estimate) {
 function estimateCaption(estimate) {
   if (!estimate || !validNumber(estimate.probability)) return 'Calculating…';
   if (estimate.source === 'mathematical') return escapeHtml(estimateLabel(estimate));
-  const anchor = estimate.anchor || estimate.contributors?.[0];
+  const anchor = estimate.anchor;
   let label = escapeHtml(estimateLabel(estimate));
-  if (anchor?.marketUrl) {
-    try {
-      const url = new URL(anchor.marketUrl);
-      if (url.protocol === 'https:' && (url.hostname === 'kalshi.com' || url.hostname.endsWith('.kalshi.com')))
-        label = `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener">${label}</a>`;
-    } catch { /* Retain the source label without an invalid link. */ }
-  }
+  const sources = anchor?.marketSources || [];
+  const url = anchor && marketUrl(sources.length === 1 ? sources[0].url : anchor.marketUrl);
+  if (url) label = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   const pieces = [label];
-  if ([anchor, ...(estimate.contributors || [])].some(quote => quote?.stale)) pieces.push('Last known quote · refresh delayed');
-  if (anchor?.quoteAsOf) pieces.push(`Quote checked ${escapeHtml(dateLabel(anchor.quoteAsOf))}`);
+  if (sources.length > 1) pieces.push(sources.map(source => `${escapeHtml(source.name)} ${escapeHtml(formatPercent(source.probability))}`).join(' · '));
+  if ((anchor ? [anchor] : estimate.contributors || []).some(quote => quote?.stale)) pieces.push('Last known quote · refresh delayed');
+  const asOf = anchor?.quoteAsOf;
+  if (asOf) pieces.push(`${sources.length > 1 ? 'Oldest quote' : 'Quote checked'} ${escapeHtml(dateLabel(asOf))}`);
   const effective = effectiveSamplesLabel(estimate);
   if (effective) pieces.push(escapeHtml(effective));
   const warnings = (estimate.warnings || []).map(warning => typeof warning === 'string' ? warning : warning.message || '').filter(Boolean);
@@ -326,8 +325,10 @@ function renderSummary() {
     const value = estimate?.probability, ready = validNumber(value);
     const marketBase = key === 'bye' && firstSeedMarketAnchor(state.data, state.team);
     const difference = hasPicks() ? delta(value, baseEstimate?.probability,
-      { reference: marketBase ? 'Kalshi baseline' : 'model baseline' }) : 'Unpicked baseline';
-    const comparisonTitle = ready && hasPicks() ? `Compared with ${marketBase ? 'the Kalshi #1 seed starting quote used to fit the game model' : 'the same game-odds model before your picks'}.` : '';
+      { reference: marketBase ? `${marketName(marketBase)} ${formatPercent(marketBase.probability)}` : 'model baseline' }) : 'Unpicked baseline';
+    const comparisonTitle = ready && hasPicks() ? marketBase
+      ? `${quoteLabel(marketBase)} of ${formatPercent(marketBase.probability)} used to fit the #1 seed model before your picks.`
+      : 'Compared with the same game-odds model before your picks.' : '';
     return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
   }).join('');
   $('expected-wins').textContent = state.rawResult?.iterations > 0 && row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
@@ -341,7 +342,7 @@ function renderStandings() {
     const cells = ['playoff', 'division', 'bye', 'champion'].map(key => {
       const estimate = estimateFor(row, key, state.rawResult?.iterations || 0);
       const source = estimate?.source === 'mathematical' ? estimate.probability === 1 ? 'Clinched' : 'Ruled out'
-        : ({ market: 'Kalshi', 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', 'conditional-market-model': 'Anchored', 'conditional-model': 'Scenario', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
+        : ({ market: marketName(estimate?.anchor), 'market-calibrated': 'Calibrated', 'conditional-market': 'Calibrated', 'conditional-market-model': 'Anchored', 'conditional-model': 'Scenario', model: 'Model', 'model-fallback': 'Fallback' })[estimate?.source] || '';
       const base = comparisonBaseline(key, team.id);
       return `<td title="${escapeHtml(estimateLabel(estimate))}"><span class="table-chance">${escapeHtml(displayPercent(estimate))}</span>${key === 'playoff' && hasPicks() ? `<span class="table-delta ${deltaClass(estimate.probability, base.probability)}" title="Change from the model baseline">${escapeHtml(delta(estimate.probability, base.probability, { compact: true }) || '—')}</span>` : `<span class="table-delta">${escapeHtml(source)}</span>`}</td>`;
     }).join('');
@@ -420,7 +421,16 @@ function renderDiagnostics() {
   if (!result) return;
   const fallback = validNumber(result.deepTiebreakRate) ? formatPercent(result.deepTiebreakRate, { exact: true }) : 'an unreported share';
   const policy = samplingPolicy(state.precisionMode);
-  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season. Unpicked futures use matching Kalshi quotes directly. Picked scenarios and unquoted outcomes use the shared game-odds model. Adaptive sampling limits simulation noise internally, with up to ${policy.max.toLocaleString()} automatic samples in this mode. Pause and Run more preserve accumulated samples. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
+  const market = firstSeedQuote(state.data, state.team);
+  const model = getRow(state.rawBaseline)?.bye;
+  let comparison = '';
+  if (market && validNumber(model) && state.rawBaseline.iterations >= ITERATIONS) {
+    const anchored = firstSeedMarketAnchor(state.data, state.team);
+    comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${formatPercent(market.probability)} · game model ${formatPercent(model, { samples: state.rawBaseline.iterations })}. ${anchored
+      ? 'The model is fitted to this market baseline.'
+      : 'No #1 seed adjustment applied. Scenario changes use the unpicked game model.'}`;
+  }
+  $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season.${comparison} Adaptive sampling limits simulation noise internally, with up to ${policy.max.toLocaleString()} automatic samples in this mode. Pause and Run more preserve accumulated samples. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
 
 function renderResults() {
@@ -448,13 +458,16 @@ function renderSources() {
   $('snapshot-notes').innerHTML = [...new Set(warnings)].map(warning => `<li>${escapeHtml(formatPercentText(warning))}</li>`).join('');
   $('snapshot-notes-heading').textContent = `Snapshot notes · ${dateLabel(data.generatedAt || data.asOf)}`;
   $('snapshot-notes-section').hidden = warnings.length === 0;
+  const seedDetails = firstSeedDetails(firstSeedQuote(data, state.team), escapeHtml);
+  $('first-seed-source').innerHTML = seedDetails;
+  $('first-seed-source').hidden = !seedDetails;
   const sources = Array.isArray(data.sources) ? [...data.sources] : [];
   if (data.futures?.quotes?.length) {
     const quotes = data.futures.quotes, times = quotes.map(quote => quote.quoteAsOf).filter(Boolean).sort();
     sources.push({ name: 'Kalshi playoff, seeding and title futures', url: 'https://kalshi.com/sports/football',
       asOf: times[0] || null, fetchedAt: data.futures.capturedAt,
       status: data.futures.stale || quotes.some(quote => quote.stale) ? 'stale / last-known quotes' : 'available',
-      detail: `${quotes.length} futures quotes. Matching unpicked outcomes display the market price directly. Unquoted baseline futures may use a calibrated joint model. Conditional scenarios keep the shared game-odds simulation; futures can inform ratings for unpriced games.` });
+      detail: `${quotes.length} Kalshi quotes. The #1 seed baseline combines eligible sources when available. Other matching futures show Kalshi prices before picks. The simulator uses futures to fit games without posted prices.` });
   }
   for (const provider of ['Kalshi', 'ESPN']) {
     const selected = data.games.filter(g => g.status !== 'final' && liveProvider(g) === provider);
@@ -497,15 +510,15 @@ function renderSampling() {
   const estimate = estimateFor(getRow(state.result), state.rootingMetric, samples);
   if (!samples) {
     $('simulation-status').textContent = state.paused ? 'Paused · resume to calculate the current inputs'
-      : estimate.source === 'market' ? 'Kalshi odds loaded · preparing scenarios…' : 'Calculating a first estimate…';
-    $('sampling-detail').textContent = estimate.source === 'market' ? 'The baseline is the current Kalshi quote. Simulations calculate conditional scenarios and fill unquoted outcomes.' : 'Every simulated season honors all of your locked picks.';
+      : estimate.source === 'market' ? `${quoteLabel(estimate.anchor)} loaded · preparing scenarios…` : 'Calculating a first estimate…';
+    $('sampling-detail').textContent = estimate.source === 'market' ? 'The market sets the unpicked baseline. Simulations calculate selected scenarios and fill unquoted outcomes.' : 'Every simulated season honors all of your locked picks.';
     $('progress-bar').style.width = '0%'; return;
   }
   const status = state.running ? `refining ${goalLabel()}` : state.paused ? 'paused; samples saved'
     : plan?.reason === 'mathematical' ? 'outcome mathematically settled' : plan?.reason === 'market' ? 'market baseline ready' : plan?.reason === 'limit' ? 'automatic sample limit reached' : 'sampling complete';
   $('simulation-status').textContent = `${samples.toLocaleString()} valid ${hasPicks() ? 'conditional ' : ''}seasons · ${status}`;
   const baseline = getRow(state.baseline);
-  let detail = `${goalLabel()}: ${estimateLabel(estimate)}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season.` : estimate.source === 'market' ? 'Simulations do not replace the market quote.' : 'Every season counts toward the estimate.'}`;
+  let detail = `${goalLabel()} · ${estimateLabel(estimate)}. ${hasPicks() ? `All ${Object.keys(state.picks).length} picks hold in every season.` : estimate.source === 'market' ? 'The market sets the unpicked baseline.' : 'Every season counts toward the estimate.'}`;
   const effective = effectiveSamplesLabel(estimate);
   if (effective) detail += ` ${effective} after calibration; all ${samples.toLocaleString()} raw seasons are retained.`;
   if (hasPicks() && baseline) {
@@ -620,7 +633,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261213-live-first-seed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261214-seed-consensus', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
@@ -732,10 +745,11 @@ function marketAgeLabel() {
   const times = [
     ...data.games.filter(game => game.status !== 'final' && liveProvider(game) === 'Kalshi').map(liveQuoteTime),
     ...(data.futures?.quotes || []).map(quote => quote.quoteAsOf),
+    ...(firstSeedQuote(data, state.team)?.marketSources || []).map(source => source.quoteAsOf),
   ].map(value => Date.parse(value)).filter(value => Number.isFinite(value) && value <= Date.now() + 60000);
   if (!times.length) return '';
   const age = Math.max(0, Date.now() - Math.min(...times));
-  if (age < 60000) return 'Kalshi quotes just updated';
+  if (age < 60000) return 'Quotes just updated';
   if (age < 3600000) return `Quotes up to ${Math.ceil(age / 60000)}m old`;
   if (age < 86400000) return `Quotes up to ${Math.ceil(age / 3600000)}h old`;
   return `Quotes up to ${Math.ceil(age / 86400000)}d old`;

@@ -9,6 +9,7 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
+import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
 import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
 import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
@@ -57,7 +58,7 @@ function cleanQuotes(data) {
   const futures = data?.futures;
   if (futures?.schemaVersion !== 1 || futures.season !== data.season || !Array.isArray(futures.quotes)) return [];
   const teams = new Set(data.teams.map(team => team.id)), chosen = new Map();
-  for (const quote of futures.quotes) {
+  for (const quote of marketQuotes(futures)) {
     if (!quote || !teams.has(quote.teamId) || !ANCHOR_METRICS.includes(quote.metric)
       || quote.metric === 'out' || !finiteProbability(quote.probability)) continue;
     const key = `${quote.teamId}:${quote.metric}`, previous = chosen.get(key);
@@ -70,7 +71,7 @@ function cleanQuotes(data) {
 /** Numeric pricing identity only; newer metadata does not discard raw samples. */
 export function futuresKey(data) {
   const text = JSON.stringify(cleanQuotes(data).map(q =>
-    [q.teamId, q.metric, q.probability, q.yesBid ?? null, q.yesAsk ?? null]));
+    [q.teamId, q.metric, q.probability, q.yesBid ?? null, q.yesAsk ?? null, q.marketSources?.map(s => [s.name, s.probability, s.weight])]));
   let first = 0x811c9dc5, second = 0x9e3779b9;
   for (let index = 0; index < text.length; index++) {
     first = Math.imul(first ^ text.charCodeAt(index), 0x01000193);

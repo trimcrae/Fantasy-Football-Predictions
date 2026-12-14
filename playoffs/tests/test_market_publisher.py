@@ -116,6 +116,24 @@ class PublisherTests(unittest.TestCase):
         empty["futures"]["quotes"] = []
         self.assertTrue(publisher.publication_advances(previous, empty))
 
+    def test_first_seed_prices_survive_game_only_polls_and_advance_independently(self):
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        older = (now - dt.timedelta(minutes=1)).isoformat()
+        prior = {"schemaVersion": 1, "season": 2026, "capturedAt": older, "markets": [],
+                 "seedMarkets": {"version": 1, "season": 2026,
+                                 "books": {"AFC-Flutter": {"observedAt": older}}}}
+        poll = {"season": 2026, "partial": True, "gamesComplete": True,
+                "capturedAt": older, "markets": []}
+        kept = publisher.merge_publication(prior, poll)
+        self.assertEqual(kept["seedMarkets"], prior["seedMarkets"])
+        self.assertFalse(publisher.publication_advances(prior, kept))
+        poll["seedMarkets"] = {"version": 1, "season": 2026,
+                               "books": {"AFC-Flutter": {"observedAt": now.isoformat()}}}
+        newer = publisher.merge_publication(prior, poll)
+        self.assertTrue(publisher.publication_advances(prior, newer))
+        self.assertEqual(newer["capturedAt"], older)
+        self.assertFalse(publisher.publication_advances(newer, prior))
+
     def test_polling_window_uses_actual_schedule_including_non_sunday_games(self):
         now = dt.datetime(2026, 12, 3, 22, 0, tzinfo=dt.timezone.utc)
         game = {"status": "scheduled", "kickoff": "2026-12-04T01:15:00Z"}

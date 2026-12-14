@@ -469,6 +469,7 @@ class PublishedMarketFallbackTests(unittest.TestCase):
 
         messages = io.StringIO()
         with patch.object(build.dt, "datetime", FrozenDateTime), patch.object(build, "fetch", side_effect=fetch), \
+                patch.object(build, "fetch_seed_markets", return_value=None), \
                 patch.object(build, "fetch_kalshi_snapshot", side_effect=build.KalshiError("Kalshi returned HTTP 403")), \
                 patch.object(build, "fetch_kalshi_json", return_value=(feed, {"fetchedAt": build.iso(NOW)})) as downloaded, \
                 patch.dict(build.os.environ, {}, clear=True), contextlib.redirect_stdout(messages):

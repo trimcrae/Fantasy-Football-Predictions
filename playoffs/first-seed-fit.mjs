@@ -4,7 +4,7 @@ import { snapshotKey } from './simulation-inputs.mjs?v=20261207-first-seed-preco
 import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
 import { probabilityInterval } from './precision.mjs?v=20261205-scenario-audit';
 import { FIRST_SEED_CALIBRATION_VERSION, FIRST_SEED_PROFILE_VERSION, firstSeedQuote, firstSeedCandidates, firstSeedResponseSpan,
-  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261207-first-seed-precomputed';
+  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261214-seed-consensus';
 const TRAINING_SAMPLES = 20000, VALIDATION_INITIAL = 30000, VALIDATION_MAX = 50000;
 const TRAINING_TOLERANCE = .0015, VALIDATION_FLOOR = .002, MAX_OFFSET = 5, MAX_EVALUATIONS = 8;
 const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;

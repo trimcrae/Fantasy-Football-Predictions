@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
+from seed_markets import fetch_seed_markets, merge_seed_markets  # noqa: E402
 from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
                     fetch_json as fetch_kalshi_json, validate_futures, merge_futures_snapshots, KalshiError,
                     timestamp as kalshi_timestamp, event_date as kalshi_event_date,
@@ -726,6 +727,15 @@ def write_snapshot(payload: dict, destination: Path):
                 "detail": "Last known futures quotes; the refresh failed. The page retries the public feed."})
         except KalshiError:
             pass  # A corrupt/wrong-season old collection must not contaminate a refresh.
+    seed_markets = merge_seed_markets((previous or {}).get("futures", {}).get("seedMarkets"),
+                                      payload.pop("seedMarkets", None), payload["season"],
+                                      kalshi_timestamp(payload["generatedAt"]))
+    if seed_markets:
+        futures = payload.setdefault("futures", {"schemaVersion": 1, "season": payload["season"],
+                                                 "capturedAt": payload["generatedAt"], "quotes": []})
+        futures["seedMarkets"] = seed_markets
+    elif payload.get("futures"):
+        payload["futures"].pop("seedMarkets", None)
     validate_snapshot(payload, previous)
     destination.parent.mkdir(parents=True, exist_ok=True)
     name = None
@@ -884,6 +894,7 @@ def main(argv=None) -> int:
                                                "scoreboard": {"fetchedAt": min(scoreboard_times), "url": scoreboard_urls[-1]}},
                                      odds_events=odds_events, ratings_error=ratings_error, odds_error=odds_error,
                                      kalshi_payload=kalshi_payload, kalshi_error=kalshi_error)
+            payload["seedMarkets"] = fetch_seed_markets(season, payload["teams"])
             write_snapshot(payload, args.output)
         completed = sum(g["status"] == "final" for g in payload["games"])
         print(f"Built {season} playoff snapshot: {completed} final, {272 - completed} remaining; "

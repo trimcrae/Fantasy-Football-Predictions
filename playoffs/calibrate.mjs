@@ -12,6 +12,7 @@
  * https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF
  * https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_An_Overview.PDF
  */
+import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
 import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261207-first-seed-precomputed';
 
 export const CALIBRATION_DEFAULTS = Object.freeze({
@@ -23,7 +24,7 @@ export const CALIBRATION_DEFAULTS = Object.freeze({
   minRelativeImprovement: 0.03, minAbsoluteImprovement: 0.00001,
   maxQuoteAgeSeconds: 900,
 });
-const SOURCE_NAME = 'Kalshi futures rating calibration';
+const SOURCE_NAME = 'NFL futures rating calibration';
 const SOURCE_URL = 'https://external-api.kalshi.com/trade-api/v2/markets';
 const METHOD_URL = 'https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF';
 const INFERRED_SOURCES = new Set(['rating', 'market-calibrated-rating']);
@@ -96,7 +97,7 @@ export function baseSnapshot(data) {
   base.model = { ...base.model };
   delete base.model.futuresCalibration;
   delete base.model.ratingAdjustmentSource;
-  base.sources = (base.sources || []).filter(source => source.name !== SOURCE_NAME);
+  base.sources = (base.sources || []).filter(source => source.name !== SOURCE_NAME && source.name !== 'Kalshi futures rating calibration');
   return base;
 }
 
@@ -117,7 +118,7 @@ export function applyRatingOffsets(base, offsets, { asOf = null, mark = true } =
         homeWinProbability: Math.abs(difference) < 1e-14 ? game.baseHomeWinProbability : normalCDF(margin / base.model.spreadSigma),
         probabilitySource: mark && any ? 'market-calibrated-rating' : game.baseProbabilitySource,
         probabilityDetail: mark && any
-          ? 'Original market-based rating + bounded team offsets fitted to Kalshi futures; no direct game quote available'
+          ? 'Original market-based rating + bounded team offsets fitted to NFL futures; no direct game quote available'
           : game.baseProbabilityDetail,
         probabilityAsOf: mark && any ? asOf : game.baseProbabilityAsOf,
       };
@@ -140,14 +141,14 @@ export function calibrationTargets(data, { now = new Date(), maxQuoteAgeSeconds 
   if (!finite(nowMs)) throw new Error('Calibration requires a valid reference time.');
   const capture = Date.parse(futures.source?.fetchedAt || futures.capturedAt);
   if (!finite(capture) || capture > nowMs + 60000) return { targets, warnings: ['Futures source retrieval time is missing or in the future.'] };
-  for (const quote of futures.quotes) {
+  for (const quote of marketQuotes(futures)) {
     const key = `${quote?.teamId}:${quote?.metric}`;
     const asOf = Date.parse(quote?.quoteAsOf);
     const bid = quote?.yesBid, ask = quote?.yesAsk;
     const invalid = !teams.has(quote?.teamId) || !METRICS.has(quote?.metric) || quote.status !== 'active'
       || !finite(bid) || !finite(ask) || bid < 0 || ask > 1 || bid > ask || (bid === 0 && ask === 1)
       || !finite(quote.probability) || Math.abs(quote.probability - (bid + ask) / 2) > 1e-8;
-    if (invalid || !finite(asOf) || asOf > capture || asOf > nowMs + 60000 || (nowMs - asOf) / 1000 > maxQuoteAgeSeconds || seen.has(key)) {
+    if (invalid || !finite(asOf) || (!quote.marketSources && asOf > capture) || asOf > nowMs + 60000 || (nowMs - asOf) / 1000 > maxQuoteAgeSeconds || seen.has(key)) {
       warnings.push(`Ignored invalid, duplicate, or stale futures constraint ${key}.`);
       continue;
     }
@@ -156,7 +157,7 @@ export function calibrationTargets(data, { now = new Date(), maxQuoteAgeSeconds 
     const spread = ask - bid;
     targets.push({ teamId: quote.teamId, metric: quote.metric, family, bid, ask,
       weight: 1 / (1 + (spread / 0.04) ** 2), quoteAsOf: quote.quoteAsOf,
-      ticker: quote.ticker || null, marketUrl: quote.marketUrl || SOURCE_URL });
+      ticker: quote.ticker || null, marketUrl: quote.marketSources ? null : quote.marketUrl || SOURCE_URL });
   }
   return { targets, warnings };
 }
@@ -254,7 +255,7 @@ export function calibrateSnapshot(data, options = {}) {
         counts[game.probabilitySource] = (counts[game.probabilitySource] || 0) + 1;
         return counts;
       }, {}) };
-    if (diagnostics.status === 'accepted') output.model.ratingAdjustmentSource = 'kalshi-futures';
+    if (diagnostics.status === 'accepted') output.model.ratingAdjustmentSource = base.futures?.seedMarkets ? 'market-futures' : 'kalshi-futures';
     output.sources = [...base.sources, { name: SOURCE_NAME, url: SOURCE_URL,
       fetchedAt: base.futures?.source?.fetchedAt || base.futures?.capturedAt || null,
       asOf, status: diagnostics.status, quotesUsed: targets.length,

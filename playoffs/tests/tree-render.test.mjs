@@ -4,6 +4,7 @@ import { createTreeExplorer } from '../tree-ui.mjs';
 import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from '../tree.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { terminalPathNodes } from '../path-cache.mjs';
+import { firstSeedQuote } from '../first-seed.mjs';
 
 const observerContexts = new WeakSet();
 const decode = value => String(value).replace(/&(amp|lt|gt|quot|#39);/g,
@@ -352,6 +353,51 @@ test('overall odds use current selections, publish completed estimates once, and
   await flushPaint();
   assert.equal(label(), '100%');
   assert.equal(source(), 'Clinched');
+});
+
+test('No. 1 seed shows its weighted markets, including the unanchored comparison and a single-book fallback', async t => {
+  const data = seasonFixture(), observedAt = '2026-12-13T22:00:00Z';
+  const book = { provider: 'Paddy Power', observedAt, odds: { BUF: 1 + 8 / 13, MIA: 2.1 },
+    url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed' };
+  const poly = { provider: 'Polymarket', observedAt, prices: { BUF: { observedAt, bid: .56, ask: .76 } },
+    url: 'https://polymarket.com/event/pro-football-2026-27-afc-1-seed' };
+  data.futures = { schemaVersion: 1, season: 2026,
+    quotes: [{ teamId: 'BUF', metric: 'bye', probability: .52, yesBid: .49, yesAsk: .55,
+      status: 'active', quoteAsOf: observedAt, marketUrl: 'https://kalshi.com.example.org/fake' }],
+    seedMarkets: { version: 1, season: 2026, books: { 'AFC-Flutter': book, 'AFC-Polymarket': poly } } };
+  const view = harness(t, data, {}, { width: 320 });
+  const source = () => view.query('[data-overall-source]').textContent;
+  const publish = async snapshot => {
+    const anchor = firstSeedQuote(snapshot, 'BUF'), row = scenarioRow({ bye: anchor.probability });
+    row.estimates.bye = { source: 'market', probability: anchor.probability, anchor };
+    view.explorer.updateScenario({ picks: {}, iterations: 20000, row, modelBaseline: {
+      modelKey: snapshotKey(snapshot), team: 'BUF', iterations: 20000,
+      estimates: { bye: { probability: .62, source: 'model' } } } });
+    await flushPaint();
+  };
+  await publish(data);
+  assert.equal(view.query('[data-overall-value]').textContent, '57%');
+  assert.equal(source(), 'Market average · Unpicked model 62%');
+  view.click('[data-tree-action="details"]');
+  const details = view.query('.path-details');
+  assert.match(details.textContent, /Kalshi 52% · 40% weight · 49–55¢ bid–ask/);
+  assert.match(details.textContent, /Paddy Power 56.5% · 40% weight · 1.62 decimal odds/);
+  assert.match(details.textContent, /Polymarket 66% · 20% weight · 56–76¢ bid–ask · Dec 13/);
+  assert.deepEqual(details.querySelectorAll('a').map(a => a.getAttribute('href')), [book.url, poly.url]);
+  const fitted = { ...data, model: { ...data.model, firstSeedCalibration: {
+    focusTeam: 'BUF', status: 'aligned', target: firstSeedQuote(data, 'BUF').probability } } };
+  view.update({ data: fitted });
+  assert.equal(source(), 'Market average');
+  view.update({ picks: { g1: 'BUF' } });
+  view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .72 }) });
+  await flushPaint();
+  assert.equal(source(), 'Market-anchored · Baseline 57%');
+  const single = { ...data, futures: { ...data.futures, quotes: [], seedMarkets: {
+    ...data.futures.seedMarkets, books: { 'AFC-Flutter': book } } } };
+  view.update({ data: single, picks: {} });
+  await publish(single);
+  assert.equal(source(), 'Paddy Power odds · Unpicked model 62%');
+  assert.doesNotMatch(view.query('.path-details').textContent, /Kalshi|Polymarket/);
 });
 
 test('the largest available game swing chooses the relevant goal and keeps it stable while sampling', async t => {
