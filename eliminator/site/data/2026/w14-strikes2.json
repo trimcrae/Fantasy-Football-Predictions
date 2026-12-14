@@ -14,7 +14,7 @@
   17,
   18
  ],
- "generated_at": "2026-12-13T22:58:08-05:00",
+ "generated_at": "2026-12-13T23:20:55-05:00",
  "ratings_source": "inpredictable",
  "n_lines_posted": 222,
  "n_priced_games": 16,
@@ -557,10 +557,10 @@
    "points": 1.7844
   },
   "CHI": {
-   "bye": 0.0015,
-   "locked": 0.1201,
+   "bye": 0.0014,
+   "locked": 0.1204,
    "out": 0.0,
-   "points": 0.8419
+   "points": 0.8431
   },
   "CIN": {
    "bye": 0.0,
@@ -590,7 +590,7 @@
    "bye": 0.0,
    "locked": 0.0646,
    "out": 0.0,
-   "points": 0.4448
+   "points": 0.4454
   },
   "GB": {
    "bye": 0.0,
@@ -650,7 +650,7 @@
    "bye": 0.0,
    "locked": 0.0926,
    "out": 0.0,
-   "points": 0.6379
+   "points": 0.6383
   },
   "NE": {
    "bye": 0.0,
@@ -695,10 +695,10 @@
    "points": 0.341
   },
   "SF": {
-   "bye": 0.6587,
-   "locked": 0.0033,
+   "bye": 0.6599,
+   "locked": 0.0032,
    "out": 0.0,
-   "points": 6.346
+   "points": 6.3574
   },
   "TB": {
    "bye": 0.0,
@@ -779,6 +779,10 @@
   },
   {
    "generated_at": "2026-12-13T21:09:13-05:00",
+   "picks": ""
+  },
+  {
+   "generated_at": "2026-12-13T22:58:08-05:00",
    "picks": ""
   }
  ]
