@@ -1,5 +1,5 @@
 /** Validate the public, normalized NFL futures feed without changing its prices. */
-import { marketQuotes, mergeSeedMarkets, SEED_MAX_AGE_MS } from './seed-consensus.mjs?v=20261219-books';
+import { marketQuotes, mergeSeedMarkets, SEED_MAX_AGE_MS } from './seed-consensus.mjs?v=20261219-exchanges';
 export const FUTURES_MAX_AGE_MS = SEED_MAX_AGE_MS;
 const ALIGNMENT = {};
 for (const [conference, divisions] of Object.entries({

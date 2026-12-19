@@ -15,7 +15,7 @@ published playoff probabilities.
 | --- | --- | --- |
 | Preferred prices for all quoted remaining games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
 | Season outcomes and seeding | [Kalshi public futures markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXSB&status=open&limit=1000) | Super Bowl, conference, division, playoff qualification, exact seeds and seed thresholds |
-| Additional AFC and NFC No. 1 seed prices | [Polymarket](https://polymarket.com/event/pro-football-2026-27-afc-1-seed) and [Oddschecker](https://www.oddschecker.com/american-football/nfl/afc/1st-seed) | Exchange bid/ask prices and sportsbook odds for each conference's top regular-season seed |
+| Additional AFC and NFC No. 1 seed prices | [Polymarket](https://polymarket.com/event/pro-football-2026-27-afc-1-seed) | Exchange bid/ask prices for each conference's top regular-season seed |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
 | Completion status and final scores | [ESPN public scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000) | Require `status.type.completed === true` before a score is locked |
 | In-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
@@ -495,32 +495,15 @@ probability alongside the direct quote.
 team. Winning the conference championship is a different event. Only the price
 for finishing first in the conference enters this average.
 
-* [Oddschecker](seed_books.py) supplies up to one sportsbook per conference.
-  Sky Bet and Betfair Sportsbook share an owner. The collector chooses the eligible
-  book with the most teams listed, preferring Sky Bet on a tie. It rejects suspended
-  prices, fields missing a contender priced at 1% or more by the other eligible book, and
-  totals outside 100–135%. To remove the margin, divide each team's reciprocal
-  decimal odds by the sum of those reciprocals across the listed field. This
-  assumes a proportional margin and can overstate chances if long shots are omitted.
-  If the public grid fails to load, the collector checks Oddschecker's public JSON
-  listing for the same 2026 market. Coverage can differ, so the two listings are
-  never combined. An explicit suspension on the grid takes precedence.
-  When the publisher cannot retrieve a sportsbook listing, the browser also tries
-  the public 2026 JSON feed at most once every five minutes. The request covers
-  both conferences, omits credentials and referrer, and times out after 2.5 seconds.
-  The displayed time is when the browser checked the listing. The browser cannot
-  see this provider's HTTP cache headers. Source availability can vary by network,
-  so the latest browser average may differ from the saved forecast.
-* Kalshi and [Polymarket](seed_polymarket.py) each contribute one two-sided Yes
-  midpoint. [The averaging code](seed-consensus.mjs) gives the sportsbook and
-  exchanges with spreads up to 10¢ a weight of 1. A wider exchange gets 10¢ divided
-  by its spread, so a 20¢ spread gets half weight. Spreads over 30¢ and one-sided
-  quotes are excluded from the blend. The thresholds are heuristics. Quotes can
-  react to the same news or follow one another.
-* Divide the weighted sum by total weight. The general futures fit uses the same
-  weighted combination of bid and ask bounds, with the margin-adjusted sportsbook
-  probability for both bounds. These bounds describe model inputs, not tradable
-  prices. The focused fit targets the average itself.
+Only Kalshi and [Polymarket](seed_polymarket.py) contribute prices. Each
+exchange contributes the midpoint of its Yes bid and ask. [The averaging
+code](seed-consensus.mjs) gives spreads up to 10¢ a weight of 1. A wider
+spread gets 10¢ divided by its width, so a 20¢ spread gets half weight.
+Spreads over 30¢ and one-sided quotes are excluded from the average.
+
+The weighted sum divided by the total weight sets the target for the focused
+fit. The general futures fit combines the bid and ask bounds with the same
+weights. If only one exchange qualifies, its price gets the full weight.
 
 Each observation has a 15-minute lifetime in the average. A failed check preserves
 the original clock, and a new book replaces the entire previous field. If only one

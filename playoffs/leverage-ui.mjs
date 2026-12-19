@@ -1,6 +1,6 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261219-books';
-import { firstSeedMarketAnchor, futuresKey } from './anchors.mjs?v=20261219-books';
-import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261219-exchanges';
+import { firstSeedMarketAnchor, futuresKey } from './anchors.mjs?v=20261219-exchanges';
+import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';

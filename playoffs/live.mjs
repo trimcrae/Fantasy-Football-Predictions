@@ -1,7 +1,6 @@
-import { supplementListing } from './seed-listing.mjs?v=20261219-books';
-import { marketQuotes } from './seed-consensus.mjs?v=20261219-books';
-import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261219-books';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261219-books';
+import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
+import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261219-exchanges';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261219-exchanges';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -417,12 +416,12 @@ export function livePollInterval(data, now = Date.now()) {
 export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => {},
   fetchImpl = globalThis.fetch, now = Date.now, documentRef = globalThis.document,
   windowRef = globalThis.window,
-  kalshiUrl = KALSHI_FEED_URL, sportsbookFallback = false,
+  kalshiUrl = KALSHI_FEED_URL,
   snapshotUrl = null, snapshotIntervalMs = IDLE_POLL_MS, validateSnapshot,
   timeoutMs = 10000, summaryConcurrency = 3, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout } = {}) {
   if (typeof getData !== 'function' || typeof fetchImpl !== 'function') throw new Error('Live checks need a data getter and fetch.');
   let active = false, timer = null, inFlight = null, generation = 0, rerun = false;
-  let lastSnapshotCheck = -Infinity, lastBookCheck = -Infinity, snapshotRequested = true;
+  let lastSnapshotCheck = -Infinity, snapshotRequested = true;
   const controllers = new Set(), summaryCache = new Map();
   const hidden = () => documentRef?.hidden === true;
   const clearTimer = () => { if (timer !== null) clearTimeoutImpl(timer); timer = null; };
@@ -430,9 +429,9 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     checkedAt: iso(now()), nextPollAt, diagnostic,
     liveGames: getData()?.games?.filter(game => game.status === 'in_progress').length || 0 });
   const nextCheck = () => active && !hidden() ? iso(now() + livePollInterval(getData(), now())) : null;
-  async function fetchJSON(url, timeoutLimit = timeoutMs) {
+  async function fetchJSON(url) {
     const controller = new AbortController(); controllers.add(controller);
-    const timeout = setTimeoutImpl(() => controller.abort('Live request timed out.'), timeoutLimit);
+    const timeout = setTimeoutImpl(() => controller.abort('Live request timed out.'), timeoutMs);
     let rejectAbort;
     const aborted = new Promise((_resolve, reject) => {
       rejectAbort = () => reject(new Error(typeof controller.signal.reason === 'string' ? controller.signal.reason : 'Live request cancelled.'));
@@ -460,17 +459,8 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     if (!starting?.games || !Number.isInteger(starting.season)) return null;
     status('refreshing', 'Checking odds…');
     let kalshiError = null, snapshotError = null;
-    const kalshiRequest = kalshiUrl ? fetchJSON(`${kalshiUrl}${kalshiUrl.includes('?') ? '&' : '?'}v=${Math.floor(now() / LIVE_POLL_MS)}`)
+    const marketRequest = kalshiUrl ? fetchJSON(`${kalshiUrl}${kalshiUrl.includes('?') ? '&' : '?'}v=${Math.floor(now() / LIVE_POLL_MS)}`)
       .catch(error => { kalshiError = error instanceof Error ? error.message : String(error); return null; }) : Promise.resolve(null);
-    const marketRequest = kalshiRequest.then(async publication => {
-      if (!sportsbookFallback || token !== generation || hidden() || now() - lastBookCheck < IDLE_POLL_MS) return publication;
-      try {
-        return await supplementListing(publication, starting, now(), url => {
-          lastBookCheck = now();
-          return fetchJSON(url, Math.min(timeoutMs, 2500));
-        });
-      } catch { return publication; } // An optional listing cannot discard a valid exchange publication.
-    });
     const checkSnapshot = snapshotUrl && (snapshotRequested || now() - lastSnapshotCheck >= snapshotIntervalMs);
     if (checkSnapshot) { lastSnapshotCheck = now(); snapshotRequested = false; }
     const snapshotRequest = checkSnapshot

@@ -9,8 +9,8 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { titleMarketAnchor } from './title.mjs?v=20261219-books';
-import { marketQuotes } from './seed-consensus.mjs?v=20261219-books';
+import { titleMarketAnchor } from './title.mjs?v=20261219-exchanges';
+import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { createSimulator } from './engine.mjs?v=20261219-title';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
 import { clinchedOutcomes } from './clinch.mjs?v=20261219-title';

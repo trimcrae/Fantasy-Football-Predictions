@@ -6,15 +6,14 @@ export function marketName(quote) {
 
 export function quoteLabel(quote) {
   if (quote?.marketSources?.length > 1) return 'Market average';
-  return `${marketName(quote)} ${quote?.marketSources?.[0]?.decimalOdds ? 'odds' : 'quote'}`;
+  return `${marketName(quote)} quote`;
 }
 
 export function anchorLabel(quote) {
   return quote?.marketSources?.length > 1 ? 'Market-anchored' : `${marketName(quote)}-anchored`;
 }
 
-const domains = new Set(['kalshi.com', 'www.kalshi.com', 'polymarket.com', 'www.polymarket.com',
-  'oddschecker.com', 'www.oddschecker.com']);
+const domains = new Set(['kalshi.com', 'www.kalshi.com', 'polymarket.com', 'www.polymarket.com']);
 export function marketUrl(value) {
   if (!value) return null;
   try {
@@ -38,7 +37,7 @@ export function firstSeedDetails(quote, escape) {
     const label = href ? `<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
     const price = Number.isFinite(source.bid) && Number.isFinite(source.ask)
       ? ` · ${cents(source.bid)}–${cents(source.ask)}¢ bid–ask`
-      : Number.isFinite(source.decimalOdds) ? ` · ${source.decimalOdds.toFixed(2)} decimal odds via Oddschecker` : '';
+      : '';
     const time = Date.parse(source.quoteAsOf);
     return `${label} ${percent.format(source.probability)} · ${percent.format(source.weight)} weight${price}${Number.isFinite(time) ? ` · ${timestamp.format(time)}` : ''}`;
   });

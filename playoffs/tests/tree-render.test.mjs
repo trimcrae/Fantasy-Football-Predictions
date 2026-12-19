@@ -355,7 +355,7 @@ test('overall odds use current selections, publish completed estimates once, and
   assert.equal(source(), 'Clinched');
 });
 
-test('No. 1 seed shows its weighted markets, including the unanchored comparison and a single-book fallback', async t => {
+test('No. 1 seed shows its weighted markets, including the unanchored comparison and a single exchange', async t => {
   const data = seasonFixture(), observedAt = '2026-12-13T22:00:00Z';
   const book = { provider: 'Sky Bet', observedAt, odds: { BUF: 1 + 8 / 13, MIA: 2.1 },
     url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed' };
@@ -380,10 +380,10 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   assert.equal(source(), 'Market average · Unpicked model 62%');
   view.click('[data-tree-action="details"]');
   const details = view.query('.path-details');
-  assert.match(details.textContent, /Kalshi 52% · 40% weight · 49–55¢ bid–ask/);
-  assert.match(details.textContent, /Sky Bet 56.5% · 40% weight · 1.62 decimal odds/);
-  assert.match(details.textContent, /Polymarket 66% · 20% weight · 56–76¢ bid–ask · Dec 13/);
-  assert.deepEqual(details.querySelectorAll('a').map(a => a.getAttribute('href')), [book.url, poly.url]);
+  assert.match(details.textContent, /Kalshi 52% · 66.7% weight · 49–55¢ bid–ask/);
+  assert.doesNotMatch(details.textContent, /Sky Bet|Betfair|Oddschecker/);
+  assert.match(details.textContent, /Polymarket 66% · 33.3% weight · 56–76¢ bid–ask · Dec 13/);
+  assert.deepEqual(details.querySelectorAll('a').map(a => a.getAttribute('href')), [poly.url]);
   const fitted = { ...data, model: { ...data.model, firstSeedCalibration: {
     focusTeam: 'BUF', status: 'aligned', target: firstSeedQuote(data, 'BUF').probability } } };
   view.update({ data: fitted });
@@ -393,11 +393,11 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   await flushPaint();
   assert.equal(source(), 'Market-anchored · Baseline 57%');
   const single = { ...data, futures: { ...data.futures, quotes: [], seedMarkets: {
-    ...data.futures.seedMarkets, books: { 'AFC-Flutter': book } } } };
+    ...data.futures.seedMarkets, books: { 'AFC-Polymarket': poly } } } };
   view.update({ data: single, picks: {} });
   await publish(single);
-  assert.equal(source(), 'Sky Bet odds · Unpicked model 62%');
-  assert.doesNotMatch(view.query('.path-details').textContent, /Kalshi|Polymarket/);
+  assert.equal(source(), 'Polymarket quote · Unpicked model 62%');
+  assert.doesNotMatch(view.query('.path-details').textContent, /Kalshi 52%|Sky Bet|Betfair/);
 });
 
 test('the largest available game swing chooses the relevant goal and keeps it stable while sampling', async t => {

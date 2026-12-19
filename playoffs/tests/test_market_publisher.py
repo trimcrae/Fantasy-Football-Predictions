@@ -121,18 +121,36 @@ class PublisherTests(unittest.TestCase):
         older = (now - dt.timedelta(minutes=1)).isoformat()
         prior = {"schemaVersion": 1, "season": 2026, "capturedAt": older, "markets": [],
                  "seedMarkets": {"version": 1, "season": 2026,
-                                 "books": {"AFC-Flutter": {"observedAt": older}}}}
+                                 "books": {"AFC-Polymarket": {"provider": "Polymarket",
+                                                             "observedAt": older, "prices": {}}}}}
         poll = {"season": 2026, "partial": True, "gamesComplete": True,
                 "capturedAt": older, "markets": []}
         kept = publisher.merge_publication(prior, poll)
         self.assertEqual(kept["seedMarkets"], prior["seedMarkets"])
         self.assertFalse(publisher.publication_advances(prior, kept))
         poll["seedMarkets"] = {"version": 1, "season": 2026,
-                               "books": {"AFC-Flutter": {"observedAt": now.isoformat()}}}
+                               "books": {"AFC-Polymarket": {"provider": "Polymarket",
+                                                           "observedAt": now.isoformat(), "prices": {}}}}
         newer = publisher.merge_publication(prior, poll)
         self.assertTrue(publisher.publication_advances(prior, newer))
         self.assertEqual(newer["capturedAt"], older)
         self.assertFalse(publisher.publication_advances(newer, prior))
+
+    def test_legacy_sportsbook_removed_during_game_only_and_complete_publications(self):
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+        poly = {"provider": "Polymarket", "observedAt": now, "prices": {}}
+        retired = {"provider": "Sky Bet", "observedAt": now, "odds": {"BUF": 1.6}}
+        prior = {"schemaVersion": 1, "season": 2026, "capturedAt": now, "markets": [],
+                 "seedMarkets": {"version": 1, "season": 2026,
+                                 "books": {"AFC-Polymarket": poly, "AFC-Flutter": retired}}}
+        poll = {"season": 2026, "partial": True, "gamesComplete": True, "capturedAt": now, "markets": []}
+        for merged in (publisher.merge_publication(prior, poll), publisher.merge_publication(None, prior)):
+            self.assertEqual(merged["seedMarkets"]["books"], {"AFC-Polymarket": poly})
+            self.assertTrue(publisher.publication_advances(prior, merged))
+            self.assertFalse(publisher.publication_advances(merged, merged))
+        missing_poly = dict(prior)
+        del missing_poly["seedMarkets"]
+        self.assertFalse(publisher.publication_advances(prior, missing_poly))
 
     def test_polling_window_uses_actual_schedule_including_non_sunday_games(self):
         now = dt.datetime(2026, 12, 3, 22, 0, tzinfo=dt.timezone.utc)

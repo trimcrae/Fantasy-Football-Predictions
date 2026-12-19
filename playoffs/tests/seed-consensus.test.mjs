@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyFuturesQuotes, futuresSignature } from '../futures.mjs';
+import { createLiveFeed, ESPN_SCOREBOARD_URL, KALSHI_FEED_URL } from '../live.mjs';
 import { marketQuotes } from '../seed-consensus.mjs';
 import { firstSeedCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot } from '../first-seed.mjs';
 import { buildFirstSeedProfile } from '../first-seed-fit.mjs';
@@ -25,8 +26,6 @@ const base = () => ({
   ] },
 });
 const feed = () => ({ version: 1, season: 2026, books: {
-  'AFC-Flutter': { provider: 'Sky Bet', observedAt: stamp(-10),
-    url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed', odds: { BUF: 1.5, DEN: 2.25 } },
   'AFC-Polymarket': { provider: 'Polymarket', observedAt: stamp(-10),
     url: 'https://polymarket.com/event/pro-football-2026-27-afc-1-seed',
     prices: { BUF: { bid: .4, ask: .6, observedAt: stamp(-20) } } },
@@ -35,12 +34,12 @@ const merge = (data, seedMarkets, at = now) => applyFuturesQuotes(data, { seedMa
 
 test('single average for display, both fits and scenarios, with the raw feed preserved', () => {
   const data = merge(base(), feed()), q = firstSeedQuote(data, 'BUF');
-  // 2/3 and 4/9 implied odds normalize to 60% and 40%. A 20-cent spread gets half weight.
-  const expected = (.52 + .6 + .5 / 2) / 2.5;
+  // The 20-cent Polymarket spread gets half the weight of the 8-cent Kalshi spread.
+  const expected = (.52 + .5 / 2) / 1.5;
   approx(q.probability, expected);
   assert.equal(q.quoteAsOf, stamp(-20));
-  assert.deepEqual(q.marketSources.map(s => s.name), ['Kalshi', 'Sky Bet', 'Polymarket']);
-  approx(q.marketSources[2].weight, .2);
+  assert.deepEqual(q.marketSources.map(s => s.name), ['Kalshi', 'Polymarket']);
+  approx(q.marketSources[1].weight, 1 / 3);
   assert.equal(data.futures.quotes[0].probability, .52);
   assert.deepEqual(firstSeedQuote(merge(data, feed()), 'BUF'), q);
   const unpicked = projectResult(data, null).teams[0];
@@ -65,14 +64,15 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   approx(firstSeedMarketAnchor(replay.data, 'BUF').probability, firstSeedQuote(repriced, 'BUF').probability);
 });
 
-test('a change in book price invalidates the fit, a clock change or an older poll does not', () => {
+test('a change in exchange price invalidates the fit, a clock change or an older poll does not', () => {
   const data = merge(base(), feed());
   const latest = feed();
-  latest.books['AFC-Flutter'].observedAt = stamp();
+  const poly = latest.books['AFC-Polymarket'];
+  poly.observedAt = poly.prices.BUF.observedAt = stamp();
   const updated = merge(data, latest);
   assert.equal(firstSeedCalibrationKey(updated), firstSeedCalibrationKey(data));
   assert.equal(futuresSignature(updated.futures), futuresSignature(data.futures));
-  latest.books['AFC-Flutter'].odds.BUF = 1.6;
+  poly.prices.BUF.ask = .61;
   const moved = merge(data, latest);
   assert.notEqual(firstSeedCalibrationKey(moved), firstSeedCalibrationKey(data));
   assert.notEqual(futuresSignature(moved.futures), futuresSignature(data.futures));
@@ -82,10 +82,13 @@ test('a change in book price invalidates the fit, a clock change or an older pol
 test('stale, one-sided, misidentified and over-wide inputs cannot dilute a current quote', () => {
   for (const damage of [
     f => { f.season--; },
-    f => { f.books['AFC-Polymarket'].prices.BUF.bid = 0; f.books['AFC-Flutter'].odds.DEN = 10; },
-    f => { f.books['AFC-Polymarket'].prices.BUF.ask = .8; f.books['AFC-Flutter'].odds.GB = 3; },
-    f => { f.books['AFC-Polymarket'].prices.BUF.observedAt = stamp(-901); f.books['AFC-Flutter'].withdrawn = true; },
-    f => { f.books['AFC-Polymarket'].url += '-nfc'; f.books['AFC-Flutter'].observedAt = stamp(70); },
+    f => { f.books['AFC-Polymarket'].prices.BUF.bid = 0; },
+    f => { f.books['AFC-Polymarket'].prices.BUF.ask = .8; },
+    f => { f.books['AFC-Polymarket'].prices.GB = f.books['AFC-Polymarket'].prices.BUF; },
+    f => { f.books['AFC-Polymarket'].prices.BUF.observedAt = stamp(-901); },
+    f => { f.books['AFC-Polymarket'].observedAt = stamp(70); },
+    f => { f.books['AFC-Polymarket'].url += '-nfc'; },
+    f => { f.books['AFC-Polymarket'].provider = 'Other'; },
   ]) {
     const seedMarkets = feed();
     damage(seedMarkets);
@@ -98,45 +101,71 @@ test('stale, one-sided, misidentified and over-wide inputs cannot dilute a curre
   const stale = base();
   stale.futures.quotes[0].quoteAsOf = stamp(-950);
   const quote = firstSeedQuote(merge(stale, feed()), 'BUF');
-  approx(quote.probability, (.6 + .25) / 1.5);
-  assert.equal(quote.marketSources.length, 2);
+  approx(quote.probability, .5);
+  assert.deepEqual(quote.marketSources.map(s => s.name), ['Polymarket']);
 });
 
-test('independent books work during a Kalshi outage and can be withdrawn without resurrecting old prices', () => {
+test('Polymarket alone covers a Kalshi outage until withdrawn, even after an older poll', () => {
   const data = base();
   delete data.futures;
   const current = merge(data, feed());
-  approx(firstSeedQuote(current, 'DEN').probability, .4);
+  const q = firstSeedQuote(current, 'BUF');
+  approx(q.probability, .5);
+  assert.deepEqual(q.marketSources.map(s => [s.name, s.weight]), [['Polymarket', 1]]);
   assert.equal(firstSeedQuote(current, 'CHI'), null);
   const withdrawn = feed();
-  withdrawn.books['AFC-Flutter'] = { observedAt: stamp(), withdrawn: true };
+  withdrawn.books['AFC-Polymarket'] = { observedAt: stamp(), withdrawn: true };
   const next = merge(current, withdrawn);
-  assert.equal(firstSeedQuote(merge(next, feed()), 'DEN'), null);
-  const q = firstSeedQuote(next, 'BUF');
-  assert.equal(q.marketSources.length, 1);
-  assert.equal(q.marketSources[0].name, 'Polymarket');
+  assert.equal(firstSeedQuote(next, 'BUF'), null);
+  assert.equal(firstSeedQuote(merge(next, feed()), 'BUF'), null);
 });
 
-test('retired Paddy Power prices are excluded from saved and live averages, including both model fits', () => {
-  const data = base(), retired = feed();
-  retired.books['AFC-Flutter'].provider = 'Paddy Power';
-  retired.books['NFC-Flutter'] = { ...retired.books['AFC-Flutter'], odds: { GB: 2, CHI: 1.8 },
-    url: 'https://www.oddschecker.com/american-football/nfl/nfc/1st-seed' };
-  const exchanges = feed();
-  delete exchanges.books['AFC-Flutter'];
-  const expected = merge(base(), exchanges);
-  data.futures.seedMarkets = retired;
-  for (const input of [data, merge(base(), retired), merge(data, null)]) {
-    const price = firstSeedQuote(input, 'BUF');
-    approx(price.probability, (.52 + .5 / 2) / 1.5);
-    assert.deepEqual(price.marketSources.map(source => source.name), ['Kalshi', 'Polymarket']);
-    assert.equal(firstSeedQuote(input, 'GB'), null);
-    assert.equal(firstSeedQuote(input, 'DEN'), null);
-    assert.equal(firstSeedCalibrationKey(input), firstSeedCalibrationKey(expected));
-    assert.deepEqual(calibrationTargets(input, { now }).targets, calibrationTargets(expected, { now }).targets);
-    assert.deepEqual(projectResult(input, null).teams[0].estimates.bye.anchor, price);
+test('only the two exchanges contribute to saved and live averages and both model fits', () => {
+  const expected = merge(base(), feed());
+  for (const provider of ['Paddy Power', 'Sky Bet', 'Betfair Sportsbook', 'Other']) {
+    const data = base(), retired = feed();
+    retired.books['AFC-Flutter'] = { provider, observedAt: stamp(-10), odds: { BUF: 1.5, DEN: 2.25 },
+      url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed' };
+    retired.books['NFC-Flutter'] = { provider, observedAt: stamp(-10), odds: { GB: 2, CHI: 1.8 },
+      url: 'https://www.oddschecker.com/american-football/nfl/nfc/1st-seed' };
+    data.futures.seedMarkets = retired;
+    for (const input of [data, merge(base(), retired), merge(data, null)]) {
+      const price = firstSeedQuote(input, 'BUF');
+      approx(price.probability, (.52 + .5 / 2) / 1.5);
+      assert.deepEqual(price.marketSources.map(source => source.name), ['Kalshi', 'Polymarket']);
+      assert.equal(firstSeedQuote(input, 'GB'), null);
+      assert.equal(firstSeedQuote(input, 'DEN'), null);
+      assert.equal(firstSeedCalibrationKey(input), firstSeedCalibrationKey(expected));
+      assert.deepEqual(calibrationTargets(input, { now }).targets, calibrationTargets(expected, { now }).targets);
+      assert.deepEqual(projectResult(input, null).teams[0].estimates.bye.anchor, price);
+    }
+    retired.books['AFC-Polymarket'].provider = provider;
+    assert.deepEqual(firstSeedQuote(data, 'BUF'), data.futures.quotes[0]);
+    assert.equal(merge(data, null).futures.seedMarkets, undefined);
+    delete retired.books['AFC-Polymarket'];
+    assert.deepEqual(firstSeedQuote(data, 'BUF'), data.futures.quotes[0]);
   }
-  delete retired.books['AFC-Polymarket'];
-  assert.deepEqual(firstSeedQuote(data, 'BUF'), data.futures.quotes[0]);
-  assert.equal(merge(data, null).futures.seedMarkets, undefined);
+});
+
+test('two narrow exchange quotes get equal weight', () => {
+  const data = base(), markets = feed();
+  Object.assign(data.futures.quotes[0], { yesBid: .68, yesAsk: .69, spread: .01, probability: .685 });
+  Object.assign(markets.books['AFC-Polymarket'].prices.BUF, { bid: .66, ask: .68 });
+  const q = firstSeedQuote(merge(data, markets), 'BUF');
+  approx(q.probability, .6775);
+  assert.deepEqual(q.marketSources.map(s => [s.name, s.weight]), [['Kalshi', .5], ['Polymarket', .5]]);
+});
+
+test('live refresh uses the exchange feed and scoreboard without a sportsbook lookup', async () => {
+  const data = base(), requested = [];
+  delete data.futures;
+  const live = createLiveFeed({ getData: () => data, now: () => now,
+    fetchImpl: async url => {
+      requested.push(url);
+      return { ok: true, json: () => url.startsWith(KALSHI_FEED_URL) ? { seedMarkets: feed() } : { events: [] } };
+    } });
+  const result = await live.refresh();
+  live.stop();
+  assert.ok(requested.every(url => url.startsWith(KALSHI_FEED_URL) || url.startsWith(ESPN_SCOREBOARD_URL)));
+  assert.deepEqual(firstSeedQuote(result.data, 'BUF').marketSources.map(s => s.name), ['Polymarket']);
 });

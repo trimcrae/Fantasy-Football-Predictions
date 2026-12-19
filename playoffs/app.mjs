@@ -1,17 +1,17 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261219-books';
-import { applyFuturesQuotes } from './futures.mjs?v=20261219-books';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261219-exchanges';
+import { applyFuturesQuotes } from './futures.mjs?v=20261219-exchanges';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-books';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261219-books';
-import { createLiveFeed } from './live.mjs?v=20261219-books';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-exchanges';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261219-exchanges';
+import { createLiveFeed } from './live.mjs?v=20261219-exchanges';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261219-books';
-import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-books';
-import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-books';
-import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
+import { snapshotKey } from './leverage.mjs?v=20261219-exchanges';
+import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-exchanges';
+import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-exchanges';
+import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -660,7 +660,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261219-books', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261219-exchanges', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
@@ -844,7 +844,7 @@ function applyLiveUpdate(update) {
 }
 function setupLiveFeed() {
   if (state.liveFeed) return;
-  state.liveFeed = createLiveFeed({ sportsbookFallback: true, getData: () => state.sourceData, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus,
+  state.liveFeed = createLiveFeed({ getData: () => state.sourceData, onUpdate: applyLiveUpdate, onStatus: renderLiveStatus,
     snapshotUrl: new URL('./data/latest.json', import.meta.url), validateSnapshot: validateData });
   state.liveFeed.start();
 }

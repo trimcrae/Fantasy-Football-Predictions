@@ -1,12 +1,12 @@
 /** Shared by the publisher and the scenario worker. Only publication builds full baseline rows. */
 import { countAt, shiftForCount } from './market-thresholds.mjs?v=20261219-seed';
-import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-books';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-exchanges';
 import { firstSeedThresholds, createSimulator } from './engine.mjs?v=20261219-seed';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
 import { clinchedOutcomes } from './clinch.mjs?v=20261219-title';
 import { FIRST_SEED_SAMPLES as SAMPLES, FIRST_SEED_VALIDATION_SAMPLES as CHECK_SAMPLES,
   FIRST_SEED_CALIBRATION_VERSION, firstSeedQuote, firstSeedCandidates, firstSeedValidation,
-  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-books';
+  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-exchanges';
 
 const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;
 const seedValue = seed => (Number(seed) || 0) >>> 0;

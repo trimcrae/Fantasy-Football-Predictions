@@ -7,7 +7,6 @@ on:
     paths:
       - "playoffs/kalshi.py"
       - "playoffs/publish-markets.py"
-      - "playoffs/seed_books.py"
       - "playoffs/seed_markets.py"
       - "playoffs/seed_polymarket.py"
       - "playoffs/tests/test_seed_*.py"
@@ -19,7 +18,6 @@ on:
     paths:
       - "playoffs/kalshi.py"
       - "playoffs/publish-markets.py"
-      - "playoffs/seed_books.py"
       - "playoffs/seed_markets.py"
       - "playoffs/seed_polymarket.py"
       - "playoffs/tests/test_seed_*.py"

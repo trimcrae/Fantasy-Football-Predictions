@@ -1,36 +1,26 @@
-"""Independent observations of the same NFL conference first-seed outcome."""
+"""Supplement the Kalshi No. 1 seed contracts with Polymarket prices only."""
 from concurrent.futures import ThreadPoolExecutor
-import datetime as dt
 
-from kalshi import iso, timestamp
-from seed_books import FLUTTER, fetch_books
+from kalshi import timestamp
 from seed_polymarket import fetch_polymarket
 
+POLYMARKET_KEYS = {f"{conference}-Polymarket": conference for conference in ("AFC", "NFC")}
 
-def _fetch(season, conference, source, teams):
+
+def _fetch(season, conference, teams):
     names = {team["name"]: team["id"] for team in teams if team["conference"] == conference}
-    if source == "Polymarket":
-        book = fetch_polymarket(season, conference)
-        field = "prices"
-    else:
-        books = [book for book in fetch_books(season, conference) if book.get("provider") in FLUTTER.values()]
-        # A successful observation with no open prices withdraws this group's
-        # earlier prices. An HTTP or parsing failure never advances its clock.
-        if not books:
-            return {"withdrawn": True, "observedAt": iso(dt.datetime.now(dt.timezone.utc))}
-        book = max(books, key=lambda entry: len(entry["odds"]))
-        field = "odds"
-    if not names.keys() >= book[field].keys():
-        raise ValueError("Unexpected team in conference first-seed market")
-    return {**book, field: {names[name]: price for name, price in book[field].items()}}
+    book = fetch_polymarket(season, conference)
+    if book.get("provider") != "Polymarket" or not names.keys() >= book["prices"].keys():
+        raise ValueError("Unexpected source or team in conference first-seed market")
+    return {**book, "prices": {names[name]: price for name, price in book["prices"].items()}}
 
 
 def fetch_seed_markets(season, teams):
-    """Fetch each source and conference independently, without touching Kalshi."""
+    """An outage in one conference must not discard the other conference's quotes."""
     books = {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        jobs = {f"{conference}-{source}": pool.submit(_fetch, season, conference, source, teams)
-                for conference in ("AFC", "NFC") for source in ("Polymarket", "Flutter")}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = {key: pool.submit(_fetch, season, conference, teams)
+                for key, conference in POLYMARKET_KEYS.items()}
         for key, job in jobs.items():
             try:
                 books[key] = job.result()
@@ -52,25 +42,25 @@ def _fresh_time(record, now):
 
 
 def merge_seed_markets(previous, incoming, season, now):
-    """Keep the newest complete book per operator group. Never mix two fields."""
+    """Only retain the most recent Polymarket observation for each conference."""
     books = {}
     for collection in (previous, incoming):
         if not isinstance(collection, dict) or collection.get("version") != 1 or collection.get("season") != season:
             continue
         if not isinstance(collection.get("books"), dict):
             continue
-        for key, book in collection["books"].items():
+        # Ignore retired sources even when a cached sportsbook price is still fresh.
+        for key in POLYMARKET_KEYS:
+            book = collection["books"].get(key)
             observed = _fresh_time(book, now)
             if not observed or (key in books and observed < timestamp(books[key]["observedAt"])):
                 continue
-            if book.get("provider") == "Polymarket":
-                if not isinstance(book.get("prices"), dict):
-                    continue
-                prices = {team: quote for team, quote in book["prices"].items()
-                          if (as_of := _fresh_time(quote, now)) and as_of <= observed}
-                book = dict(book, prices=prices)
-            elif ("provider" in book or "odds" in book) and book.get("provider") not in FLUTTER.values():
-                # A previous publication can still contain a retired sportsbook.
+            if book.get("withdrawn") is True and book.get("provider") in (None, "Polymarket"):
+                books[key] = {"withdrawn": True, "observedAt": book["observedAt"]}
                 continue
-            books[key] = book
+            if book.get("provider") != "Polymarket" or not isinstance(book.get("prices"), dict):
+                continue
+            prices = {team: quote for team, quote in book["prices"].items()
+                      if (as_of := _fresh_time(quote, now)) and as_of <= observed}
+            books[key] = dict(book, prices=prices)
     return {"version": 1, "season": season, "books": books} if books else None

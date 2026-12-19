@@ -15,7 +15,7 @@ import subprocess
 import time
 
 from kalshi import fetch_snapshot, merge_futures_snapshots
-from seed_markets import fetch_seed_markets, merge_seed_markets
+from seed_markets import POLYMARKET_KEYS, fetch_seed_markets, merge_seed_markets
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_REF = "refs/heads/live-odds"
@@ -25,9 +25,8 @@ README = """# Public football market feed
 This branch holds the public game and season quotes used by Playoff Lab on GitHub
 Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
 
-`kalshi.json` records separate observation times for Kalshi and the additional
-first-seed markets from Polymarket and sportsbooks via Oddschecker. A
-retrieval time is not the time when a resting order was originally placed.
+`kalshi.json` records separate observation times for Kalshi and Polymarket
+No. 1 seed prices. A retrieval timestamp records when we checked a price.
 The browser checks freshness and labels the fallback when updates are delayed.
 
 No account information, credentials, positions, or orders are stored here.
@@ -95,13 +94,29 @@ def publication_advances(previous: dict, payload: dict) -> bool:
     common = before.keys() & after.keys() - {"futures-observed"}
     if any(after[key] < before[key] for key in common):
         return False
-    return any(key not in before or observed > before[key] for key, observed in after.items())
+    if any(key not in before or observed > before[key] for key, observed in after.items()):
+        return True
+    # At unchanged observation times, only retired sportsbook clocks may disappear.
+    removed = before.keys() - after.keys()
+    retired = previous.get("seedMarkets", {}).get("books", {}).keys() - POLYMARKET_KEYS.keys()
+    return bool(removed) and removed <= {("first-seed", group) for group in retired}
+
+
+def _merge_seed_prices(merged, previous, incoming):
+    seed_markets = merge_seed_markets((previous or {}).get("seedMarkets"), incoming.get("seedMarkets"),
+                                      incoming["season"], dt.datetime.now(UTC))
+    if seed_markets:
+        merged["seedMarkets"] = seed_markets
+    else:
+        merged.pop("seedMarkets", None)
+    return merged
 
 
 def merge_publication(previous: dict | None, incoming: dict) -> dict:
     """Merge independent successful components against the latest git parent."""
     if not incoming.get("partial"):
-        return incoming  # Existing complete exporters keep their strict contract.
+        # Complete exports replace the feed, including any prior seed markets.
+        return _merge_seed_prices(dict(incoming), None, incoming) if "seedMarkets" in incoming else incoming
     if previous and previous.get("season") != incoming.get("season"):
         previous = None
     games_complete = incoming.get("gamesComplete") is True
@@ -121,16 +136,10 @@ def merge_publication(previous: dict | None, incoming: dict) -> dict:
             merged.pop("futures", None)
     elif old_futures is not None:
         merged["futures"] = old_futures
-    seed_markets = merge_seed_markets((previous or {}).get("seedMarkets"), incoming.get("seedMarkets"),
-                                      incoming["season"], dt.datetime.now(UTC))
-    if seed_markets:
-        merged["seedMarkets"] = seed_markets
-    else:
-        merged.pop("seedMarkets", None)
     merged["refreshErrors"] = incoming.get("refreshErrors", [])
     merged.pop("partial", None)
     merged.pop("gamesComplete", None)
-    return merged
+    return _merge_seed_prices(merged, previous, incoming)
 
 
 def active_window(data: dict, now: dt.datetime) -> bool:
@@ -225,7 +234,7 @@ def main(argv=None) -> int:
                 if schedule.get("teams"):
                     payload["seedMarkets"] = fetch_seed_markets(schedule["season"], schedule["teams"])
                     active = [key for key, book in payload["seedMarkets"]["books"].items()
-                              if book.get("prices") or book.get("odds")]
+                              if book.get("prices")]
                     print("Additional first-seed markets: " + (", ".join(active) or "none"), flush=True)
                 next_full_futures = started + arguments.idle_interval
             if payload.get("schemaVersion") != 1 or payload.get("season") != schedule["season"]:
