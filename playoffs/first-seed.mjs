@@ -1,6 +1,7 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
+import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-title';
 import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
-import { snapshotKey, normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+import { snapshotKey, normalCDF } from './simulation-inputs.mjs?v=20261219-title';
 
 export const FIRST_SEED_CALIBRATION_VERSION = 1;
 export const FIRST_SEED_PROFILE_VERSION = 1;
@@ -42,6 +43,7 @@ function validAdjustment(entry) {
 
 /** Remove only our still-identifiable numeric overlay, never a newer market/result. */
 export function sourceFirstSeedSnapshot(data) {
+  data = withoutTitleCalibration(data);
   const calibration = data?.model?.firstSeedCalibration;
   if (!calibration) return data;
   const adjustments = new Map(calibration.version === FIRST_SEED_CALIBRATION_VERSION
@@ -69,6 +71,21 @@ export function firstSeedCalibrationKey(data, { team = 'BUF', seed = DEFAULT_SEE
   const eligibleIds = source.games.filter(game => eligible(game, team)
     && game.homeWinProbability > 0 && game.homeWinProbability < 1).map(game => game.id).sort();
   return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${encodeURIComponent(team)}:${seedValue(seed)}:${quote?.probability ?? 'none'}:${JSON.stringify(eligibleIds)}`;
+}
+
+/** Only numerical changes to either target require preparing a new scenario model. */
+export function scenarioCalibrationKey(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
+  const key = firstSeedCalibrationKey(data, { team, seed }), quote = titleQuote(data, team);
+  return quote ? key + ':title:' + quote.probability : key;
+}
+
+/** Reapply the two independent plans in order to current games and quote metadata. */
+export function replayScenarioModel(data, model, { team, seed }) {
+  const seedFit = model?.firstSeedCalibration;
+  if (seedFit && (seedFit.focusTeam !== team || seedFit.seed !== seedValue(seed))) return null;
+  const regular = seedFit ? applyFirstSeedCalibration(data, seedFit) : sourceFirstSeedSnapshot(data);
+  if (!regular) return null;
+  return model?.titleCalibration ? applyTitleCalibration(regular, model.titleCalibration, { team, seed }) : regular;
 }
 
 function impliedMargin(game, sigma) {
@@ -232,6 +249,11 @@ export function publishedFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_
     effective = applyFirstSeedCalibration(source, calibration); reason = 'interpolated';
   }
   if (!effective) return unavailable('invalid-profile');
+  // A new title price invalidates only the postseason plan. An updated bye
+  // adjustment may also change which postseason brackets have to be priced.
+  if (profile.titleCalibration) {
+    effective = applyTitleCalibration(effective, profile.titleCalibration, { team, seed: numericSeed }) || effective;
+  }
   let wrapper = profile.baseline;
   if (wrapper?.shared === true) wrapper = wrapper.sourceKey === collection.baseline?.sourceKey
     && wrapper.seed === collection.baseline?.seed ? collection.baseline : null;

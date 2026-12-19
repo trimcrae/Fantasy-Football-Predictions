@@ -1,7 +1,7 @@
 import { supplementListing } from './seed-listing.mjs?v=20261214-book-fallback';
 import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
 import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261214-seed-consensus';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261214-seed-consensus';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261219-title';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';

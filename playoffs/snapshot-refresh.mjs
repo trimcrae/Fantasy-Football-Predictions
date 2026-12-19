@@ -1,6 +1,6 @@
 /** Refresh the base season model without rolling back browser observations. */
 import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
-import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
+import { snapshotKey } from './leverage.mjs?v=20261219-title';
 
 export const simulationFingerprint = snapshotKey;
 const time = value => typeof value === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)

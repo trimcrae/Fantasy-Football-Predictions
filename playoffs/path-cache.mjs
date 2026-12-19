@@ -1,10 +1,10 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
 import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStructureKey,
-  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261214-seed-consensus';
-import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
-import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261214-seed-consensus';
-import { relevantPathGoal } from './path-probability.mjs?v=20261214-seed-consensus';
-import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261214-seed-consensus';
+  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261219-title';
+import { snapshotKey } from './leverage.mjs?v=20261219-title';
+import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261219-title';
+import { relevantPathGoal } from './path-probability.mjs?v=20261219-title';
+import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-title';
 
 export const PATH_CACHE_SCHEMA_VERSION = 1;
 export const PATH_CACHE_MAX_GAMES = 8;

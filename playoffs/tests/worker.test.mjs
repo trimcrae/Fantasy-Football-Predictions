@@ -419,3 +419,35 @@ test('malformed preparation reports its generation and does not leave an old sim
     message => message.type === 'error' && message.generation === 5);
   assert.match(badTeam.message, /team in that snapshot/);
 });
+
+test('a live title quote refits the postseason after a saved No. 1 adjustment, before picks', async t => {
+  const h = harness(t), seed = 20261205, { source, baseline, effective } = publishedData(seed);
+  const quote = { teamId: 'BUF', metric: 'champion', ticker: 'KXSB-27-BUF', eventTicker: 'KXSB-27',
+    seriesTicker: 'KXSB', probability: .195, yesBid: .19, yesAsk: .20, status: 'active' };
+  source.futures.quotes.push(quote);
+  const prepare = generation => h.send({ type: 'prepare', generation, data: source, focusTeam: 'BUF', seed, baseline },
+    message => message.type === 'prepared' && message.generation === generation);
+  const prepared = await prepare(1);
+  assert.equal(prepared.published, true);
+  assert.equal(prepared.baseline, null);
+  assert.equal(prepared.data.model.titleCalibration.status, 'accepted');
+  assert.deepEqual(prepared.data.games, effective.games);
+  const scenario = (runId, picks) => h.send({ type: 'scenario', runId, focusTeam: 'BUF', metric: 'champion', picks },
+    message => message.runId === runId && message.result?.iterations === 20000);
+  const initial = await scenario(401, {});
+  assert.equal(initial.result.teams[0].champion, .195);
+  assert.equal(initial.result.teams[0].bye, baseline.result.teams[0].bye);
+  const picks = { g1: 'A' }, loss = await scenario(402, picks);
+  assert.deepEqual(loss.baseline.teams, initial.result.teams);
+  assert.deepEqual(loss.result.teams, createSimulator(prepared.data, { seed, picks }).run(20000).teams);
+  Object.assign(quote, { probability: .215, yesBid: .21, yesAsk: .22 });
+  const repriced = await prepare(2);
+  assert.notEqual(repriced.calibrationKey, prepared.calibrationKey);
+  assert.equal(repriced.baseline, null);
+  assert.deepEqual(repriced.data.games, effective.games);
+  assert.equal((await scenario(403, {})).result.teams[0].champion, .215);
+  quote.stale = true;
+  const stale = await prepare(3);
+  assert.equal(stale.data.model.titleCalibration, undefined);
+  assert.deepEqual(stale.baseline.teams, baseline.result.teams);
+});

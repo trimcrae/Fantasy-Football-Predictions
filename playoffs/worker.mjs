@@ -1,10 +1,11 @@
-import { createSimulator } from './engine.mjs?v=20261213-live-first-seed';
-import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261214-seed-consensus';
+import { createSimulator } from './engine.mjs?v=20261219-title';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-title';
+import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261219-title';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261214-seed-consensus';
+import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261219-title';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261219-title';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { firstSeedCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261214-seed-consensus';
+import { scenarioCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-title';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
@@ -50,17 +51,19 @@ function prepareSnapshot(message) {
     throw new Error('Preparing scenarios needs a season snapshot and a team in that snapshot.');
   }
   const sourceKey = snapshotKey(source);
-  const calibrationKey = firstSeedCalibrationKey(source, { team: focusTeam, seed: nextSeed });
+  const calibrationKey = scenarioCalibrationKey(source, { team: focusTeam, seed: nextSeed });
   // Reuse an exact plan or covered interpolation first. A live change can
   // invalidate both. Fit the new unpicked inputs once, before any scenario,
   // path or leverage worker can use them. Never carry over a previous offset.
   const options = { team: focusTeam, seed: nextSeed };
   const published = publishedFirstSeedSnapshot(source, options);
   const refit = !published.matched && firstSeedQuote(published.data, focusTeam);
-  const effective = refit
+  const regular = refit
     ? fitFirstSeedSnapshot(published.data, { ...options, baselineResult: message.baseline })
     : published.data;
-  const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed }) || published.baseline;
+  const effective = regular.model?.titleCalibration ? regular : fitTitleSnapshot(regular, options);
+  const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed })
+    || validateFirstSeedBaseline(effective, published.baseline, { seed: nextSeed });
   initialize(effective, nextSeed, { focusTeam, savedBaseline: saved?.result || null });
   self.postMessage({ type: 'prepared', generation: message.generation, focusTeam, sourceKey,
     calibrationKey, data: effective, baseline: publishedBaseline,

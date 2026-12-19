@@ -1,5 +1,5 @@
-import { normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
-export { normalCDF } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
+import { normalCDF } from './simulation-inputs.mjs?v=20261219-title';
+export { normalCDF } from './simulation-inputs.mjs?v=20261219-title';
 /**
  * Seeded NFL season simulation for both the browser worker and Node.
  *
@@ -163,9 +163,13 @@ function prepare(data) {
   });
   prepared.postseason = new Float64Array(prepared.n * prepared.n);
   prepared.neutral = new Float64Array(prepared.n * prepared.n);
+  // Apply the title fit only after every regular-season game has been priced.
+  const title = data.model?.titleCalibration;
+  const playoffRatings = teams.map(team => team.rating + (title?.status === 'accepted'
+    && title.focusTeam === team.id ? finite(title.pointOffset, 0) : 0));
   for (let h = 0; h < prepared.n; h++) {
     for (let a = 0; a < prepared.n; a++) {
-      const margin = teams[h].rating - teams[a].rating;
+      const margin = playoffRatings[h] - playoffRatings[a];
       prepared.postseason[h * prepared.n + a] = normalCDF((margin + homeField) / spreadSigma);
       prepared.neutral[h * prepared.n + a] = normalCDF(margin / spreadSigma);
     }
@@ -445,11 +449,34 @@ export function breakTie(data, teamIds, { type = 'conference', seed = 20261205 }
   return prepared.teams[winner].id;
 }
 
-function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, hostCounts) {
+function playoffWinner(prepared, home, away, draw, neutral, path) {
+  if (!path || (home !== path.focus && away !== path.focus)) {
+    const prices = neutral ? prepared.neutral : prepared.postseason;
+    return draw < prices[home * prepared.n + away] ? home : away;
+  }
+  // For the fitting pass, follow the focus team's winning path. Until it
+  // loses, all other games, opponents and venues on this path remain fixed.
+  // Invert the exact engine CDF including its strict home-win comparison.
+  let low = -9, high = 9;
+  for (let step = 0; step < 44; step++) {
+    const z = (low + high) / 2;
+    if (draw < normalCDF(z)) high = z; else low = z;
+  }
+  const margin = prepared.teams[home].rating - prepared.teams[away].rating + (neutral ? 0 : prepared.homeField);
+  const required = home === path.focus ? high * prepared.spreadSigma - margin : margin - low * prepared.spreadSigma;
+  path.threshold = Math.max(path.threshold, required);
+  return path.focus;
+}
+
+function superBowlWinner(prepared, home, away, seed, iteration, path) {
+  return playoffWinner(prepared, home, away, randomAt(seed ^ 0x3c6ef372, iteration, 11000), true, path);
+}
+
+function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, hostCounts, path) {
   const positions = new Map(seeds.map((id, index) => [id, index]));
   let slot = 10000 + conferenceIndex * 32;
-  const play = (home, away) => randomAt(seed ^ 0xbb67ae85, iteration, slot++)
-    < prepared.postseason[home * prepared.n + away] ? home : away;
+  const play = (home, away) => playoffWinner(prepared, home, away,
+    randomAt(seed ^ 0xbb67ae85, iteration, slot++), false, path);
   let alive;
   if (seeds.length === 7) {
     alive = [seeds[0], play(seeds[1], seeds[6]), play(seeds[2], seeds[5]), play(seeds[3], seeds[4])];
@@ -462,7 +489,7 @@ function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, h
     // Only the higher seed that actually reaches the conference championship
     // hosts it. Recording the final pairing consumes no additional random draw.
     // A one-team synthetic conference has no championship game to host.
-    if (alive.length === 2) hostCounts[alive[0]]++;
+    if (alive.length === 2 && hostCounts) hostCounts[alive[0]]++;
     const winners = alive.length % 2 ? [alive.shift()] : [];
     while (alive.length) winners.push(play(alive.shift(), alive.pop()));
     alive = winners;
@@ -474,6 +501,37 @@ function sampleGame(game, seed, iteration) {
   const draw = randomAt(seed, iteration, game.index);
   return draw < game.tieProbability ? 0
     : draw < game.tieProbability + (1 - game.tieProbability) * game.homeProbability ? 1 : -1;
+}
+
+/**
+ * The smallest playoff rating offset that wins each unpicked season. A team
+ * must clear every game on its path, so the largest required offset decides
+ * the title. A missed playoff berth is unreachable at any finite offset.
+ */
+export function titleThresholds(data, { focusTeam = 'BUF', seed = 20261205, samples = 20000 } = {}) {
+  if (!Number.isSafeInteger(samples) || samples < 0) throw new Error('Invalid title sample count.');
+  const prepared = prepare(data);
+  const focus = prepared.indexes.get(focusTeam);
+  if (focus === undefined) throw new Error(`Unknown team ${focusTeam}.`);
+  const thresholds = new Float64Array(samples).fill(Infinity);
+  if (prepared.conferences.size !== 2) return thresholds;
+  const numericSeed = (Number(seed) || 0) >>> 0;
+  const conference = prepared.teams[focus].conference;
+  const state = emptyState(prepared.n), fields = Object.keys(state);
+  const path = { focus, threshold: -Infinity };
+  for (let iteration = 0; iteration < samples; iteration++) {
+    for (const key of fields) state[key].set(prepared.base[key]);
+    for (const game of prepared.future) applyResult(prepared, state, game, sampleGame(game, numericSeed, iteration));
+    const { conferences } = rank(prepared, state, numericSeed, iteration);
+    if (!conferences.get(conference).includes(focus)) continue;
+    const [first, second] = conferences.values();
+    path.threshold = -Infinity;
+    const home = conferencePlayoffs(prepared, first, numericSeed, iteration, 0, null, path);
+    const away = conferencePlayoffs(prepared, second, numericSeed, iteration, 1, null, path);
+    superBowlWinner(prepared, home, away, numericSeed, iteration, path);
+    thresholds[iteration] = path.threshold;
+  }
+  return thresholds;
 }
 
 /**
@@ -660,8 +718,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
         }
         if (conferenceWinners.length === 2) {
           const [home, away] = conferenceWinners;
-          const winner = randomAt(numericSeed ^ 0x3c6ef372, iterations, 11000)
-            < prepared.neutral[home * n + away] ? home : away;
+          const winner = superBowlWinner(prepared, home, away, numericSeed, iterations);
           counts.champion[winner]++;
           postseasonStages[winner] = 2;
           focusWonChampionship = winner === focus;

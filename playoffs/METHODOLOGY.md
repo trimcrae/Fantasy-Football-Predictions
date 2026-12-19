@@ -483,10 +483,11 @@ game inputs, and made independently projected division probabilities fail to sum
 Inconsistent marginal inputs and a rare baseline tail made that adjustment unstable;
 additional simulations could not repair the underlying conditional model.
 
-An unpicked market readout and the unpicked game model can differ. Scenario changes are
-therefore labelled **vs. model baseline** and compare conditional simulations with the
-raw, unpicked simulation using the same inputs. The switch from a quoted price to a
-conditional model estimate must not appear as an effect of selecting a game.
+A market price and the unpicked game model can differ. Accepted No. 1 seed and
+Super Bowl fits compare scenarios with their respective market prices. Otherwise
+the change compares the scenario with the same simulation before picks. For a
+Super Bowl price the model could not match, the summary shows the unpicked model
+probability alongside the direct quote.
 
 ### Combining No. 1 seed prices
 
@@ -590,6 +591,35 @@ quote observation time.
 Accepted No. 1 scenarios use the market baseline for their main-page changes. They remain ordinary, unweighted season
 frequencies: one No. 1 seed per conference, unchanged tiebreaking, and structural
 zero/one outcomes. No rare terminal-state likelihood ratios are introduced.
+
+### Super Bowl starting point
+
+After preparing the regular-season probabilities, the simulator looks for one
+fresh, active Kalshi `KXSB` contract for the selected team and championship year.
+It targets the midpoint of the Yes bid and ask. A missing or one-sided quote
+leaves the playoff ratings unchanged. The title fit can run even if the No. 1
+seed price is unavailable or beyond the model's limits.
+
+For each of 20,000 seasons, [the engine](engine.mjs) uses the usual regular-season
+draws, standings and playoff bracket. It computes the smallest postseason rating
+adjustment that would let the team win every game on its path, including the
+neutral-site Super Bowl. Missing the playoffs makes a title impossible for that
+draw. [The fitter](title-fit.mjs) sorts those thresholds and selects the adjustment
+that reproduces the target number of championships within one simulated season.
+It limits the adjustment to five points in either direction.
+
+A second 20,000-season sample with a different random seed checks the result.
+For a target probability `p`, the allowed error is the greater of 0.15 percentage
+points and `3 × sqrt(2 × p × (1 − p) / 20000)` in probability units. This accounts
+for sampling error in both runs. If the target is unreachable or validation fails,
+the model keeps its original playoff ratings.
+
+The selected team's adjustment stays fixed across picks. All teams share a single
+bracket in each simulated season, with one champion. The other teams' prices
+are independent market readouts. The title fit leaves regular-season probabilities,
+qualification and seeding unchanged. New game inputs, a different team or a changed
+title price require a matching fit. A timestamp refresh alone preserves the current
+one. As the sample grows, simulated frequencies can drift slightly from the midpoint.
 
 ### Sampling uncertainty
 

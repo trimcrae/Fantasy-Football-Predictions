@@ -9,10 +9,11 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
+import { titleMarketAnchor } from './title.mjs?v=20261219-title';
 import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
-import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
+import { createSimulator } from './engine.mjs?v=20261219-title';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
-import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
+import { clinchedOutcomes } from './clinch.mjs?v=20261219-title';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;
@@ -314,19 +315,23 @@ function calibratedBaselineInterval(fit, scenario, mask) {
 function projectTeam(data, row, reference, quotes, { samples, baselineSamples, conditional, metrics = PROJECTED_METRICS, certainties = {} }) {
   const slots = divisionSlots(data, row.id);
   if (conditional) {
-    // A futures quote is unconditional, not a quote for these selected results.
-    // All clubs must continue to describe the same simulated seasons. The input
-    // model already fits unquoted games to futures without changing quoted games.
+    // All clubs describe the same simulated seasons. The market fits are
+    // already in the game inputs, so attribution must preserve branch counts.
     const estimates = Object.fromEntries(metrics.map(metric => [metric,
       { ...modelEstimateFor(row, metric, samples, { divisionSlots: slots }), source: 'conditional-model' }]));
-    const firstSeedAnchor = firstSeedMarketAnchor(data, row.id);
-    if (firstSeedAnchor) for (const metric of ['bye', 'seed1', 'seedLe1']) {
-      if (estimates[metric]) estimates[metric] = { ...estimates[metric],
-        source: 'conditional-market-model', anchor: firstSeedAnchor, contributors: [firstSeedAnchor] };
+    const marketMetrics = [];
+    for (const [anchor, aliases] of [
+      [firstSeedMarketAnchor(data, row.id), ['bye', 'seed1', 'seedLe1']],
+      [titleMarketAnchor(data, row.id), ['champion']],
+    ]) {
+      if (!anchor) continue;
+      marketMetrics.push(aliases[0]);
+      for (const metric of aliases) if (estimates[metric]) estimates[metric] = { ...estimates[metric],
+        source: 'conditional-market-model', anchor, contributors: [anchor] };
     }
     const projected = { ...row, estimates, coherentEstimates: estimates,
       calibration: { status: 'conditional-model', warnings: [], adjustments: [],
-        baselineSamples: 0, marketMetrics: firstSeedAnchor ? ['bye'] : [], method: 'fixed-game-probabilities' } };
+        baselineSamples: 0, marketMetrics, method: 'fixed-game-probabilities' } };
     for (const metric of ROW_METRICS) {
       if (estimates[metric]) projected[metric] = estimates[metric].probability;
     }

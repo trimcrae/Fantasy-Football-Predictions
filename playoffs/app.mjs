@@ -1,15 +1,16 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261214-seed-consensus';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261219-title';
 import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261214-seed-consensus';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261214-seed-consensus';
-import { createLiveFeed } from './live.mjs?v=20261214-book-fallback';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-title';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261219-title';
+import { createLiveFeed } from './live.mjs?v=20261219-title';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261214-seed-consensus';
-import { firstSeedQuote, firstSeedCalibrationKey, applyFirstSeedCalibration } from './first-seed.mjs?v=20261214-seed-consensus';
+import { snapshotKey } from './leverage.mjs?v=20261219-title';
+import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-title';
+import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-title';
 import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
 const ITERATIONS = 20000;
 const SEED = 20261205;
@@ -79,9 +80,13 @@ function estimateDifference(current, baseline) {
 }
 // A scenario's change must use the same game model on both sides. Comparing a
 // modeled scenario with a different market midpoint can make a loss look helpful.
+function scenarioAnchor(metric, team = state.team) {
+  if (metric === 'champion') return titleMarketAnchor(state.data, team);
+  return metric === 'bye' ? firstSeedMarketAnchor(state.data, team) : null;
+}
 function comparisonBaseline(metric, team = state.team) {
   const samples = state.rawBaseline?.iterations || 0;
-  if (metric === 'bye' && firstSeedMarketAnchor(state.data, team))
+  if (scenarioAnchor(metric, team))
     return estimateFor(getRow(state.baseline, team), metric, samples);
   return hasPicks() ? modelEstimateFor(getRow(state.rawBaseline, team), metric, samples)
     : estimateFor(getRow(state.baseline, team), metric, samples);
@@ -89,7 +94,7 @@ function comparisonBaseline(metric, team = state.team) {
 function treeModelBaseline() {
   const iterations = state.rawBaseline?.iterations || 0, row = getRow(state.rawBaseline);
   if (!row || iterations < ITERATIONS) return null;
-  return { modelKey: snapshotKey(state.data), team: state.team, iterations,
+  return { modelKey: snapshotKey(withoutTitleCalibration(state.data)), team: state.team, iterations,
     estimates: Object.fromEntries(['playoff', 'division', 'bye'].map(goal =>
       [goal, modelEstimateFor(row, goal, iterations)])) };
 }
@@ -323,11 +328,16 @@ function renderSummary() {
     const samples = state.rawResult?.iterations || 0;
     const estimate = estimateFor(row, key, samples), baseEstimate = comparisonBaseline(key);
     const value = estimate?.probability, ready = validNumber(value);
-    const marketBase = key === 'bye' && firstSeedMarketAnchor(state.data, state.team);
-    const difference = hasPicks() ? delta(value, baseEstimate?.probability,
-      { reference: marketBase ? `${marketName(marketBase)} ${formatPercent(marketBase.probability)}` : 'model baseline' }) : 'Unpicked baseline';
+    const marketBase = scenarioAnchor(key);
+    const rawTitle = getRow(state.rawBaseline)?.champion;
+    const showTitleModel = key === 'champion' && !marketBase && baseline?.estimates?.champion?.source === 'market'
+      && validNumber(rawTitle) && state.rawBaseline.iterations >= ITERATIONS;
+    const modelLabel = showTitleModel ? `Unpicked model ${formatPercent(rawTitle, { samples: state.rawBaseline.iterations })}` : '';
+    const reference = marketBase ? `${marketName(marketBase)} ${formatPercent(marketBase.probability)}`
+      : modelLabel.toLowerCase() || 'model baseline';
+    const difference = hasPicks() ? delta(value, baseEstimate?.probability, { reference }) : modelLabel || 'Unpicked baseline';
     const comparisonTitle = ready && hasPicks() ? marketBase
-      ? `${quoteLabel(marketBase)} of ${formatPercent(marketBase.probability)} used to fit the #1 seed model before your picks.`
+      ? `${quoteLabel(marketBase)} of ${formatPercent(marketBase.probability)} used to fit the ${key === 'champion' ? 'Super Bowl' : '#1 seed'} model before your picks.`
       : 'Compared with the same game-odds model before your picks.' : '';
     return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
   }).join('');
@@ -429,6 +439,14 @@ function renderDiagnostics() {
     comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${formatPercent(market.probability)} · game model ${formatPercent(model, { samples: state.rawBaseline.iterations })}. ${anchored
       ? 'The model is fitted to this market baseline.'
       : 'No #1 seed adjustment applied. Scenario changes use the unpicked game model.'}`;
+  }
+  const title = titleQuote(state.data, state.team);
+  const baseTitle = getRow(state.rawBaseline)?.champion;
+  if (title && validNumber(baseTitle) && state.rawBaseline.iterations >= ITERATIONS) {
+    const pct = value => (100 * value).toFixed(1) + '%';
+    comparison += ` ${state.team} Super Bowl before picks · Kalshi ${pct(title.probability)} · model ${pct(baseTitle)}. ${titleMarketAnchor(state.data, state.team)
+      ? 'The playoff model uses this Kalshi baseline.'
+      : 'The playoff model could not match this price within its limits. Scenario changes use the unpicked model.'}`;
   }
   $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season.${comparison} Adaptive sampling limits simulation noise internally, with up to ${policy.max.toLocaleString()} automatic samples in this mode. Pause and Run more preserve accumulated samples. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
@@ -534,7 +552,9 @@ function updateExplorers() {
   const context = { data: state.data, picks: { ...state.picks }, team: state.team,
     metric: state.rootingMetric, precisionMode: state.precisionMode, precomputed: state.precomputedPaths };
   state.leverageExplorer?.update(context);
-  state.treeExplorer?.update(context);
+  // Paths displays regular-season goals only. Its cached seed counts are
+  // unchanged by postseason game prices, even when the live KXSB quote moves.
+  state.treeExplorer?.update({ ...context, data: withoutTitleCalibration(context.data) });
   state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
     picks: { ...state.picks }, running: state.running, modelBaseline: treeModelBaseline() });
 }
@@ -573,11 +593,10 @@ function handleWorkerMessage(message) {
   if (message.type === 'prepared') {
     if (!state.preparing || message.generation !== state.preparationGeneration || message.focusTeam !== state.team
         || message.sourceKey !== snapshotKey(state.sourceData)
-        || message.calibrationKey !== firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED })) return;
+        || message.calibrationKey !== scenarioCalibrationKey(state.sourceData, { team: state.team, seed: SEED })) return;
     // Replay against current metadata, including identical-price refreshes
     // that arrived while the worker was fitting live game inputs.
-    const fitted = message.data?.model?.firstSeedCalibration;
-    const effective = fitted ? applyFirstSeedCalibration(state.sourceData, fitted) : state.sourceData;
+    const effective = replayScenarioModel(state.sourceData, message.data?.model, { team: state.team, seed: SEED });
     if (!effective) {
       setPreparing(false); state.pendingModelKey = null; state.preparedModelKey = null;
       startSimulation({ paused: state.paused }); return;
@@ -633,7 +652,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261214-seed-consensus', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261219-title', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
@@ -658,7 +677,7 @@ function startSimulation({ paused = false } = {}) {
   $('error-panel').hidden = true;
   const worker = ensureWorker();
   if (!worker) return;
-  const key = firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
+  const key = scenarioCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
   if (state.preparedModelKey !== key) {
     setPreparing(true);
     state.rawBaseline = null;
@@ -774,17 +793,19 @@ function applyLiveUpdate(update) {
   const publishedChanged = state.sourceData.model?.firstSeedProfiles?.generatedAt
     !== update.data.model?.firstSeedProfiles?.generatedAt;
   state.sourceData = update.data;
-  const nextKey = firstSeedCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
-  const requiresModel = update.modelChanged || publishedChanged
-    || nextKey !== (state.pendingModelKey || state.preparedModelKey);
-  const fitted = state.data?.model?.firstSeedCalibration;
-  state.data = !requiresModel && fitted ? applyFirstSeedCalibration(state.sourceData, fitted) || state.sourceData : state.sourceData;
+  const nextKey = scenarioCalibrationKey(state.sourceData, { team: state.team, seed: SEED });
+  const unchanged = !update.modelChanged && !publishedChanged
+    && nextKey === (state.pendingModelKey || state.preparedModelKey);
+  const replay = unchanged && (state.preparing ? state.sourceData
+    : replayScenarioModel(state.sourceData, state.data?.model, { team: state.team, seed: SEED }));
+  const requiresModel = !replay;
+  state.data = replay || state.sourceData;
   state.teams = new Map(state.data.teams.map(team => [team.id, team]));
   state.games = new Map(state.data.games.map(game => [game.id, game]));
   const nextWeek = selectedWeek(state.data, state.week), weekChanged = nextWeek !== state.week;
   state.week = nextWeek;
   if (requiresModel) {
-    if (publishedChanged) {
+    if (publishedChanged || unchanged) {
       setPreparing(false); state.pendingModelKey = null; state.preparedModelKey = null;
     }
     state.picks = validPicks(state.picks); calculateRecords(); saveSelections();

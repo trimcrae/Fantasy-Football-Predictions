@@ -1,10 +1,11 @@
 /** Shared by the publisher and the scenario worker. Only publication builds full baseline rows. */
-import { createFirstSeedCounter, createSimulator } from './engine.mjs?v=20261213-live-first-seed';
-import { snapshotKey } from './simulation-inputs.mjs?v=20261207-first-seed-precomputed';
-import { clinchedOutcomes } from './clinch.mjs?v=20261207-first-seed-precomputed';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-title';
+import { createFirstSeedCounter, createSimulator } from './engine.mjs?v=20261219-title';
+import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
+import { clinchedOutcomes } from './clinch.mjs?v=20261219-title';
 import { probabilityInterval } from './precision.mjs?v=20261205-scenario-audit';
 import { FIRST_SEED_CALIBRATION_VERSION, FIRST_SEED_PROFILE_VERSION, firstSeedQuote, firstSeedCandidates, firstSeedResponseSpan,
-  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261214-seed-consensus';
+  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-title';
 const TRAINING_SAMPLES = 20000, VALIDATION_INITIAL = 30000, VALIDATION_MAX = 50000;
 const TRAINING_TOLERANCE = .0015, VALIDATION_FLOOR = .002, MAX_OFFSET = 5, MAX_EVALUATIONS = 8;
 const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;
@@ -107,7 +108,8 @@ export function fitFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED, 
 /** Publish a ready baseline and a narrow response window; all simulation is offline. */
 export function buildFirstSeedProfile(data, { team = 'BUF', seed = DEFAULT_SEED, baselineResult, onProgress = () => {} } = {}) {
   const source = sourceFirstSeedSnapshot(data), numericSeed = seedValue(seed);
-  const effective = fitFirstSeedSnapshot(source, { team, seed: numericSeed, baselineResult, onProgress });
+  const regular = fitFirstSeedSnapshot(source, { team, seed: numericSeed, baselineResult, onProgress });
+  const effective = fitTitleSnapshot(regular, { team, seed: numericSeed });
   const calibration = effective.model.firstSeedCalibration, effectiveKey = snapshotKey(effective);
   const supplied = validateFirstSeedBaseline(effective, baselineResult, { seed: numericSeed });
   const result = supplied?.result.iterations === TRAINING_SAMPLES ? supplied.result
@@ -137,5 +139,5 @@ export function buildFirstSeedProfile(data, { team = 'BUF', seed = DEFAULT_SEED,
           anchor: calibration.validation, samplingUncertaintySeparate: true } };
     }
   }
-  return { teamId: team, calibration, response, baseline };
+  return { teamId: team, calibration, response, baseline, titleCalibration: effective.model.titleCalibration };
 }

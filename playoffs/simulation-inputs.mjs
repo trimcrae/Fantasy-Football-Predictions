@@ -21,7 +21,10 @@ export function fingerprint(value) {
 
 /** Simulation inputs only: clocks and fetch timestamps must not discard samples. */
 export function snapshotKey(data) {
+  const title = data.model?.titleCalibration;
   const inputs = {
+    postseasonOffset: title?.status === 'accepted' && title.pointOffset
+      ? [title.focusTeam, title.pointOffset] : undefined,
     version: SIMULATION_VERSION, season: data.season,
     model: { homeFieldPoints: data.model?.homeFieldPoints, spreadSigma: data.model?.spreadSigma,
       tieProbability: data.model?.tieProbability },

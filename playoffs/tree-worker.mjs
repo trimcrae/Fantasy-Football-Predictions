@@ -1,4 +1,4 @@
-import { createTreeRunner } from './tree.mjs?v=20261214-seed-consensus';
+import { createTreeRunner } from './tree.mjs?v=20261219-title';
 
 const runner = createTreeRunner(message => self.postMessage(message));
 self.onmessage = ({ data }) => runner.handle(data);
