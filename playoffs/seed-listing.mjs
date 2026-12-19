@@ -1,9 +1,8 @@
-import { SEED_MAX_AGE_MS } from './seed-consensus.mjs?v=20261214-seed-consensus';
+import { SEED_MAX_AGE_MS, SEED_SPORTSBOOKS, validSportsbook } from './seed-consensus.mjs?v=20261219-books';
 
 /** Read the public, CORS-enabled prices when the publisher has no sportsbook listing.
  * These IDs come from data-mid on the 2026 regular-season conference grids. */
 const IDS = { AFC: 3581976417, NFC: 3581976419 };
-const NAMES = { PP: 'Paddy Power', SK: 'Sky Bet', FB: 'Betfair Sportsbook' };
 export const LISTING_URL = 'https://www.oddschecker.com/api/markets/v2/all-odds?market-ids='
   + Object.values(IDS).join(',') + '&repub=OC';
 
@@ -20,10 +19,10 @@ function listing(market, conference, teams, now) {
     names.set(bet.betId, bet.betName);
     seen.add(bet.betName);
   }
-  const fields = Object.keys(NAMES).map(code => ({ code, odds: {} }));
+  const fields = Object.keys(SEED_SPORTSBOOKS).map(code => ({ code, odds: {} }));
   const contenders = new Set();
   for (const price of market.odds) {
-    if (price?.status !== 'ACTIVE' || !Object.hasOwn(NAMES, price.bookmakerCode)) continue;
+    if (price?.status !== 'ACTIVE' || !Object.hasOwn(SEED_SPORTSBOOKS, price.bookmakerCode)) continue;
     const field = fields.find(f => f.code === price.bookmakerCode);
     const id = teams.find(t => t.conference === conference && t.name === names.get(price.betId))?.id;
     const decimal = price.oddsDecimal, fraction = /^(\d{1,6})\/([1-9]\d{0,5})$/.exec(price.oddsFractional);
@@ -41,7 +40,7 @@ function listing(market, conference, teams, now) {
   if (!best) return;
   // The browser cannot read Date/Age across origins. Record the start of this
   // no-store check, not a claim that a bookmaker just changed every price.
-  return { provider: NAMES[best.code], odds: best.odds, observedAt: new Date(now).toISOString(),
+  return { provider: SEED_SPORTSBOOKS[best.code], odds: best.odds, observedAt: new Date(now).toISOString(),
     url: 'https://www.oddschecker.com/american-football/nfl/' + conference.toLowerCase() + '/1st-seed' };
 }
 
@@ -58,7 +57,8 @@ export async function supplementListing(publication, data, now, fetchListing) {
       const age = now - Date.parse(book?.observedAt);
       return age >= -60000 && age <= SEED_MAX_AGE_MS;
     };
-    return !fresh(published) && !(prior?.withdrawn && fresh(prior));
+    const covered = fresh(published) && (published.withdrawn || validSportsbook(published, conference));
+    return !covered && !(prior?.withdrawn && fresh(prior));
   });
   if (!missing.length) return publication;
   const markets = await fetchListing(LISTING_URL);

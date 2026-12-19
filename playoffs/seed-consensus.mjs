@@ -1,20 +1,24 @@
 /** One price per independent operator, only for the conference's actual No. 1 seed. */
 export const SEED_MAX_AGE_MS = 15 * 60 * 1000;
-const FLUTTER = new Set(['Paddy Power', 'Sky Bet', 'Betfair Sportsbook']);
+// The same eligible books and tie-break order apply to live and saved listings.
+export const SEED_SPORTSBOOKS = Object.freeze({ SK: 'Sky Bet', FB: 'Betfair Sportsbook' });
+const FLUTTER = new Set(Object.values(SEED_SPORTSBOOKS));
 const METRICS = ['bye', 'seed1', 'seedLe1'];
 const time = value => typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN;
 const fresh = (value, now) => time(value) >= now - SEED_MAX_AGE_MS && time(value) <= now + 60000;
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
+export function validSportsbook(book, conference) {
+  if (!FLUTTER.has(book?.provider) || book.withdrawn || !object(book.odds)
+    || book.url !== `https://www.oddschecker.com/american-football/nfl/${conference.toLowerCase()}/1st-seed`) return false;
+  const odds = Object.values(book.odds);
+  if (odds.length < 2 || odds.some(price => !Number.isFinite(price) || price <= 1)) return false;
+  const total = odds.reduce((sum, price) => sum + 1 / price, 0);
+  return total >= 1 && total <= 1.35;
+}
+
 const validBook = (book, group, conference, season) => {
+  if (group === 'Flutter') return validSportsbook(book, conference);
   const slug = conference.toLowerCase();
-  if (group === 'Flutter') {
-    if (!FLUTTER.has(book.provider) || book.url !== `https://www.oddschecker.com/american-football/nfl/${slug}/1st-seed`
-      || !object(book.odds)) return false;
-    const odds = Object.values(book.odds);
-    if (odds.length < 2 || odds.some(price => !Number.isFinite(price) || price <= 1)) return false;
-    const total = odds.reduce((sum, price) => sum + 1 / price, 0);
-    return total >= 1 && total <= 1.35;
-  }
   const years = season + '-' + String((season + 1) % 100).padStart(2, '0');
   return book.provider === 'Polymarket' && object(book.prices)
     && book.url === `https://polymarket.com/event/pro-football-${years}-${slug}-1-seed`;
@@ -72,7 +76,8 @@ export function marketQuotes(futures) {
   const replacements = new Map();
   for (const conference of ['AFC', 'NFC']) {
     const book = collection.books[`${conference}-Flutter`], poly = collection.books[`${conference}-Polymarket`];
-    const odds = book?.odds || {}, prices = poly?.prices || {};
+    // Offline snapshots can reach calibration without passing through the live merge.
+    const odds = validSportsbook(book, conference) ? book.odds : {}, prices = poly?.prices || {};
     const total = Object.values(odds).reduce((sum, price) => sum + 1 / price, 0);
     for (const id of new Set([...Object.keys(odds), ...Object.keys(prices)])) {
       const inputs = [];

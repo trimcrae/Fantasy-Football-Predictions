@@ -357,7 +357,7 @@ test('overall odds use current selections, publish completed estimates once, and
 
 test('No. 1 seed shows its weighted markets, including the unanchored comparison and a single-book fallback', async t => {
   const data = seasonFixture(), observedAt = '2026-12-13T22:00:00Z';
-  const book = { provider: 'Paddy Power', observedAt, odds: { BUF: 1 + 8 / 13, MIA: 2.1 },
+  const book = { provider: 'Sky Bet', observedAt, odds: { BUF: 1 + 8 / 13, MIA: 2.1 },
     url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed' };
   const poly = { provider: 'Polymarket', observedAt, prices: { BUF: { observedAt, bid: .56, ask: .76 } },
     url: 'https://polymarket.com/event/pro-football-2026-27-afc-1-seed' };
@@ -381,7 +381,7 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   view.click('[data-tree-action="details"]');
   const details = view.query('.path-details');
   assert.match(details.textContent, /Kalshi 52% · 40% weight · 49–55¢ bid–ask/);
-  assert.match(details.textContent, /Paddy Power 56.5% · 40% weight · 1.62 decimal odds/);
+  assert.match(details.textContent, /Sky Bet 56.5% · 40% weight · 1.62 decimal odds/);
   assert.match(details.textContent, /Polymarket 66% · 20% weight · 56–76¢ bid–ask · Dec 13/);
   assert.deepEqual(details.querySelectorAll('a').map(a => a.getAttribute('href')), [book.url, poly.url]);
   const fitted = { ...data, model: { ...data.model, firstSeedCalibration: {
@@ -396,7 +396,7 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
     ...data.futures.seedMarkets, books: { 'AFC-Flutter': book } } } };
   view.update({ data: single, picks: {} });
   await publish(single);
-  assert.equal(source(), 'Paddy Power odds · Unpicked model 62%');
+  assert.equal(source(), 'Sky Bet odds · Unpicked model 62%');
   assert.doesNotMatch(view.query('.path-details').textContent, /Kalshi|Polymarket/);
 });
 

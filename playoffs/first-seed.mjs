@@ -1,6 +1,6 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
-import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-seed';
-import { marketQuotes } from './seed-consensus.mjs?v=20261214-seed-consensus';
+import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-books';
+import { marketQuotes } from './seed-consensus.mjs?v=20261219-books';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
 
 export const FIRST_SEED_CALIBRATION_VERSION = 2;

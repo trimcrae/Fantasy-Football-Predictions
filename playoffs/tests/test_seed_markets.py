@@ -14,7 +14,7 @@ TEAMS = [{"id": "BUF", "name": "Buffalo Bills", "conference": "AFC"},
 
 
 def listing(age):
-    return {"provider": "Paddy Power", "observedAt": markets.iso(NOW - dt.timedelta(seconds=age)),
+    return {"provider": "Sky Bet", "observedAt": markets.iso(NOW - dt.timedelta(seconds=age)),
             "odds": {"Buffalo Bills": 1.6, "Denver Broncos": 2.5}}
 
 
@@ -27,6 +27,20 @@ class MarketTest(unittest.TestCase):
         afc = collection['books']['AFC-Flutter']
         self.assertEqual(afc['odds'], {'BUF': 1.6, 'DEN': 2.5})
         self.assertEqual(afc['observedAt'], listing(80)['observedAt'])
+
+    def test_paddy_power_cannot_be_selected_or_reused_from_a_previous_publication(self):
+        excluded = dict(listing(0), provider="Paddy Power")
+        eligible = listing(30)
+        with patch.object(markets, 'fetch_books', return_value=[excluded, eligible]):
+            book = markets._fetch(2026, "AFC", "Flutter", TEAMS)
+        self.assertEqual(book["provider"], "Sky Bet")
+        with patch.object(markets, 'fetch_books', return_value=[excluded]):
+            self.assertTrue(markets._fetch(2026, "AFC", "Flutter", TEAMS)["withdrawn"])
+        old = {"version": 1, "season": 2026, "books": {"AFC-Flutter": excluded, "NFC-Flutter": excluded}}
+        current = {"version": 1, "season": 2026, "books": {"AFC-Flutter": eligible}}
+        self.assertIsNone(markets.merge_seed_markets(old, None, 2026, NOW))
+        self.assertEqual(markets.merge_seed_markets(old, current, 2026, NOW), current)
+        self.assertEqual(markets.merge_seed_markets(current, old, 2026, NOW), current)
 
     def test_full_book_replacement_preserves_clocks_and_drops_stale_quotes(self):
         def data(**books):

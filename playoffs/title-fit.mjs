@@ -3,7 +3,7 @@ import { countAt, shiftForCount } from './market-thresholds.mjs?v=20261219-seed'
 import { titleThresholds } from './engine.mjs?v=20261219-seed';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
 import { titleQuote, withoutTitleCalibration, titleTolerance, TITLE_VERSION, TITLE_SAMPLES,
-  TITLE_VALIDATION_SEED } from './title.mjs?v=20261219-seed';
+  TITLE_VALIDATION_SEED } from './title.mjs?v=20261219-books';
 
 export function fitTitleSnapshot(data, { team = 'BUF', seed = 20261205 } = {}) {
   const source = withoutTitleCalibration(data), quote = titleQuote(source, team);

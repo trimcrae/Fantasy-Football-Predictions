@@ -7,6 +7,10 @@ on:
     paths:
       - "playoffs/kalshi.py"
       - "playoffs/publish-markets.py"
+      - "playoffs/seed_books.py"
+      - "playoffs/seed_markets.py"
+      - "playoffs/seed_polymarket.py"
+      - "playoffs/tests/test_seed_*.py"
       - "playoffs/tests/test_kalshi.py"
       - "playoffs/tests/test_kalshi_futures.py"
       - "playoffs/tests/test_market_publisher.py"
@@ -15,6 +19,10 @@ on:
     paths:
       - "playoffs/kalshi.py"
       - "playoffs/publish-markets.py"
+      - "playoffs/seed_books.py"
+      - "playoffs/seed_markets.py"
+      - "playoffs/seed_polymarket.py"
+      - "playoffs/tests/test_seed_*.py"
       - "playoffs/tests/test_kalshi.py"
       - "playoffs/tests/test_kalshi_futures.py"
       - "playoffs/tests/test_market_publisher.py"
@@ -42,6 +50,8 @@ jobs:
           python-version: "3.12"
       - name: Test public market matching and payout conversion
         run: python -m unittest discover -s playoffs/tests -p 'test_kalshi*.py' -v
+      - name: Test conference first-seed markets
+        run: python -m unittest discover -s playoffs/tests -p 'test_seed_*.py' -v
       - name: Test isolated data branch publication
         run: python -m unittest discover -s playoffs/tests -p 'test_market_publisher.py' -v
 

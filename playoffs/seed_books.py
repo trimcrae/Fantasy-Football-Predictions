@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 UTC = dt.timezone.utc
 URL = "https://www.oddschecker.com/american-football/nfl/{}/1st-seed"
 # One parent, one vote. Prefer the widest field with this stable tie order.
-FLUTTER = {"PP": "Paddy Power", "SK": "Sky Bet", "FB": "Betfair Sportsbook"}
+FLUTTER = {"SK": "Sky Bet", "FB": "Betfair Sportsbook"}
 MAX_BYTES = 3_000_000
 # Public IDs from data-mid on each 1st Seed grid. The main page discovers
 # its season dynamically. Only use this auxiliary API for a verified season.
@@ -59,9 +59,10 @@ class _SeedGrid(HTMLParser):
         # Suspended cells can retain their previous visible decimal value.
         # The row's state carries the active flag for each bookmaker.
         for price in row.get("data-initial-odds-state", "").split(","):
-            bet, code, fractional, decimal, suspended = price.split("_")
-            if code not in FLUTTER:
+            parts = price.split("_")
+            if len(parts) >= 2 and parts[1] not in FLUTTER:
                 continue
+            bet, code, fractional, decimal, suspended = parts
             if code in seen or bet != row["data-bid"] or suspended not in ("0", "1"):
                 raise ValueError("Inconsistent seed price")
             seen.add(code)

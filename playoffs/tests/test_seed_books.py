@@ -14,10 +14,10 @@ PAGE = """
 <script>oc.currentDateTime = "2026-12-14 00:09:55";</script>
 <table data-component-tag="ODDS_GRID" data-ename="NFL" data-mname="1st Seed"
        data-time="2027-02-17 00:00:00" data-sname="AFC">
-<tr data-bid="11" data-bname="Buffalo Bills" data-initial-odds-state="11_PP_8/13_1.62_0,11_SK_8/13_1.62_0"></tr>
-<tr data-bid="12" data-bname="Denver Broncos" data-initial-odds-state="12_PP_2_3_0,12_SK_2_3_0"></tr>
-<tr data-bid="13" data-bname="Jacksonville Jaguars" data-initial-odds-state="13_PP_12_13_0,13_SK_12_13_0"></tr>
-<tr data-bid="14" data-bname="Cleveland Browns" data-initial-odds-state="14_PP_500_501_0,14_SK__0_1"></tr>
+<tr data-bid="11" data-bname="Buffalo Bills" data-initial-odds-state="11_FB_8/13_1.62_0,11_SK_8/13_1.62_0"></tr>
+<tr data-bid="12" data-bname="Denver Broncos" data-initial-odds-state="12_FB_2_3_0,12_SK_2_3_0"></tr>
+<tr data-bid="13" data-bname="Jacksonville Jaguars" data-initial-odds-state="13_FB_12_13_0,13_SK_12_13_0"></tr>
+<tr data-bid="14" data-bname="Cleveland Browns" data-initial-odds-state="14_FB_500_501_0,14_SK__0_1"></tr>
 </table>
 """
 
@@ -37,17 +37,26 @@ def parse(page=PAGE, **headers):
 class SeedBookTests(unittest.TestCase):
     def test_one_operator_across_affiliates_uses_unrounded_price_and_widest_field(self):
         book, = parse()
-        self.assertEqual(book["provider"], "Paddy Power")
+        self.assertEqual(book["provider"], "Betfair Sportsbook")
         self.assertEqual(book["odds"]["Buffalo Bills"], 1 + 8/13)
         self.assertEqual(book["odds"]["Denver Broncos"], 3)
         self.assertEqual(len(book["odds"]), 4)
         self.assertEqual(book["observedAt"], "2026-12-14T00:09:55Z")
 
+    def test_paddy_power_cannot_win_selection_or_disqualify_an_eligible_field(self):
+        # The excluded book covers a fourth contender that Sky Bet does not.
+        mixed = PAGE.replace("_FB_", "_PP_").replace("14_PP_500_501_0", "14_PP_19_20_0")
+        book, = parse(mixed)
+        self.assertEqual(book["provider"], "Sky Bet")
+        self.assertNotIn("Cleveland Browns", book["odds"])
+        self.assertEqual(parse(mixed.replace("_SK_", "_OTHER_")), [])
+        self.assertEqual(parse(mixed.replace("11_PP_8/13_1.62_0", "11_PP_invalid")), [book])
+
     def test_suspended_cells_do_not_supply_old_prices_or_hide_missing_contenders(self):
-        # Without Jacksonville the PP total still exceeds 100%, but another
+        # Without Jacksonville the FB total still exceeds 100%, but another
         # book identifies it as an active contender so only Sky Bet is usable.
-        page = PAGE.replace("13_PP_12_13_0", "13_PP_12_13_1").replace("12_PP_2_3_0", "12_PP_1_2_0")
-        page = page.replace("14_PP_500_501_0", "14_PP__0_1")
+        page = PAGE.replace("13_FB_12_13_0", "13_FB_12_13_1").replace("12_FB_2_3_0", "12_FB_1_2_0")
+        page = page.replace("14_FB_500_501_0", "14_FB__0_1")
         book, = parse(page)
         self.assertEqual(book["provider"], "Sky Bet")
         self.assertNotIn("Cleveland Browns", book["odds"])
@@ -58,7 +67,7 @@ class SeedBookTests(unittest.TestCase):
         for page in [PAGE.replace("AFC", "NFC"), PAGE.replace("2027-", "2026-"),
                      PAGE.replace("1st Seed", "Winner"), PAGE.replace("NFL", "NCAA"), PAGE + PAGE,
                      PAGE.replace("</table>", ""), PAGE.replace("Denver Broncos", "Buffalo Bills"),
-                     PAGE.replace("11_PP", "12_PP"), PAGE.replace("8/13", "8/0"),
+                     PAGE.replace("11_FB", "12_FB"), PAGE.replace("8/13", "8/0"),
                      PAGE.replace("1.62", "NaN"), PAGE.replace("1.62", "1.15")]:
             with self.subTest(page=page), self.assertRaises(ValueError):
                 parse(page)
@@ -80,7 +89,7 @@ class SeedBookTests(unittest.TestCase):
                "subeventStartTime": "2027-02-17T00:00:00Z",
                "bets": [{"betId": i, "marketId": market_id, "betName": team}
                         for i, team in enumerate(["Buffalo Bills", "Denver Broncos", "Cleveland Browns"])],
-               "odds": [{"betId": i, "bookmakerCode": "PP", "status": status, "oddsDecimal": odds,
+               "odds": [{"betId": i, "bookmakerCode": "SK", "status": status, "oddsDecimal": odds,
                          "oddsFractional": frac}
                         for i, (status, odds, frac) in enumerate([("ACTIVE", 1.5, "1/2"),
                                                                  ("ACTIVE", 2.5, "3/2"),
@@ -92,8 +101,12 @@ class SeedBookTests(unittest.TestCase):
                 mock.patch.object(books.urllib.request, "urlopen", return_value=response), \
                 mock.patch.object(books.dt, "datetime", wraps=dt.datetime) as clock:
             clock.now.return_value = NOW
-            response.read.return_value = json.dumps([row]).encode()
+            excluded = [dict(quote, bookmakerCode="PP") for quote in row["odds"]]
+            response.read.return_value = json.dumps([dict(row, odds=excluded)]).encode()
+            self.assertEqual(books.fetch_books(2026, "AFC"), [])
+            response.read.return_value = json.dumps([dict(row, odds=excluded + row["odds"])]).encode()
             book, = books.fetch_books(2026, "AFC")
+            self.assertEqual(book["provider"], "Sky Bet")
             self.assertEqual(book["odds"], {"Buffalo Bills": 1.5, "Denver Broncos": 2.5})
             self.assertEqual(book["observedAt"], "2026-12-14T00:09:55Z")
             for changes in [{"marketName": "AFC#Winner"}, {"subeventName": "NFC"}, {"marketId": 1},

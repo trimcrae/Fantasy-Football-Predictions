@@ -1,5 +1,5 @@
 /** Super Bowl price selection and replay. No simulations on the main thread. */
-import { futureIdentity } from './futures.mjs?v=20261214-seed-consensus';
+import { futureIdentity } from './futures.mjs?v=20261219-books';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
 
 export const TITLE_VERSION = 2;

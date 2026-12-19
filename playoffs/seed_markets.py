@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 
 from kalshi import iso, timestamp
-from seed_books import fetch_books
+from seed_books import FLUTTER, fetch_books
 from seed_polymarket import fetch_polymarket
 
 
@@ -13,7 +13,7 @@ def _fetch(season, conference, source, teams):
         book = fetch_polymarket(season, conference)
         field = "prices"
     else:
-        books = fetch_books(season, conference)
+        books = [book for book in fetch_books(season, conference) if book.get("provider") in FLUTTER.values()]
         # A successful observation with no open prices withdraws this group's
         # earlier prices. An HTTP or parsing failure never advances its clock.
         if not books:
@@ -69,5 +69,8 @@ def merge_seed_markets(previous, incoming, season, now):
                 prices = {team: quote for team, quote in book["prices"].items()
                           if (as_of := _fresh_time(quote, now)) and as_of <= observed}
                 book = dict(book, prices=prices)
+            elif ("provider" in book or "odds" in book) and book.get("provider") not in FLUTTER.values():
+                # A previous publication can still contain a retired sportsbook.
+                continue
             books[key] = book
     return {"version": 1, "season": season, "books": books} if books else None

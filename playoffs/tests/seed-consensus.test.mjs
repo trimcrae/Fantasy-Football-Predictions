@@ -25,7 +25,7 @@ const base = () => ({
   ] },
 });
 const feed = () => ({ version: 1, season: 2026, books: {
-  'AFC-Flutter': { provider: 'Paddy Power', observedAt: stamp(-10),
+  'AFC-Flutter': { provider: 'Sky Bet', observedAt: stamp(-10),
     url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed', odds: { BUF: 1.5, DEN: 2.25 } },
   'AFC-Polymarket': { provider: 'Polymarket', observedAt: stamp(-10),
     url: 'https://polymarket.com/event/pro-football-2026-27-afc-1-seed',
@@ -39,7 +39,7 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   const expected = (.52 + .6 + .5 / 2) / 2.5;
   approx(q.probability, expected);
   assert.equal(q.quoteAsOf, stamp(-20));
-  assert.deepEqual(q.marketSources.map(s => s.name), ['Kalshi', 'Paddy Power', 'Polymarket']);
+  assert.deepEqual(q.marketSources.map(s => s.name), ['Kalshi', 'Sky Bet', 'Polymarket']);
   approx(q.marketSources[2].weight, .2);
   assert.equal(data.futures.quotes[0].probability, .52);
   assert.deepEqual(firstSeedQuote(merge(data, feed()), 'BUF'), q);
@@ -115,4 +115,28 @@ test('independent books work during a Kalshi outage and can be withdrawn without
   const q = firstSeedQuote(next, 'BUF');
   assert.equal(q.marketSources.length, 1);
   assert.equal(q.marketSources[0].name, 'Polymarket');
+});
+
+test('retired Paddy Power prices are excluded from saved and live averages, including both model fits', () => {
+  const data = base(), retired = feed();
+  retired.books['AFC-Flutter'].provider = 'Paddy Power';
+  retired.books['NFC-Flutter'] = { ...retired.books['AFC-Flutter'], odds: { GB: 2, CHI: 1.8 },
+    url: 'https://www.oddschecker.com/american-football/nfl/nfc/1st-seed' };
+  const exchanges = feed();
+  delete exchanges.books['AFC-Flutter'];
+  const expected = merge(base(), exchanges);
+  data.futures.seedMarkets = retired;
+  for (const input of [data, merge(base(), retired), merge(data, null)]) {
+    const price = firstSeedQuote(input, 'BUF');
+    approx(price.probability, (.52 + .5 / 2) / 1.5);
+    assert.deepEqual(price.marketSources.map(source => source.name), ['Kalshi', 'Polymarket']);
+    assert.equal(firstSeedQuote(input, 'GB'), null);
+    assert.equal(firstSeedQuote(input, 'DEN'), null);
+    assert.equal(firstSeedCalibrationKey(input), firstSeedCalibrationKey(expected));
+    assert.deepEqual(calibrationTargets(input, { now }).targets, calibrationTargets(expected, { now }).targets);
+    assert.deepEqual(projectResult(input, null).teams[0].estimates.bye.anchor, price);
+  }
+  delete retired.books['AFC-Polymarket'];
+  assert.deepEqual(firstSeedQuote(data, 'BUF'), data.futures.quotes[0]);
+  assert.equal(merge(data, null).futures.seedMarkets, undefined);
 });

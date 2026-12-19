@@ -9,7 +9,7 @@ const asOf = new Date(now).toISOString();
 const data = { season: 2026, teams: ['BUF', 'DEN', 'PIT'].map((id, i) => ({
   id, name: ['Buffalo Bills', 'Denver Broncos', 'Pittsburgh Steelers'][i], conference: 'AFC',
 })) };
-const price = (id, oddsDecimal, oddsFractional, bookmakerCode = 'PP') => ({
+const price = (id, oddsDecimal, oddsFractional, bookmakerCode = 'SK') => ({
   betId: id, bookmakerCode, oddsDecimal, oddsFractional, betFeedTimestamp: asOf, status: 'ACTIVE',
 });
 const marketId = 3581976417;
@@ -45,7 +45,7 @@ test('a mismatched or incomplete sportsbook listing leaves the original publicat
   for (const damage of [
     m => { m.marketId++; }, m => { m.subeventName = 'NFC'; }, m => { m.subeventStartTime = '2026-02-01'; },
     m => { m.marketTypeName = 'Winner'; }, m => { m.bets[1].betName = 'Green Bay Packers'; },
-    m => { m.odds.push(m.odds[0]); }, m => { m.odds.push(price(2, 21, '20/1', 'SK')); },
+    m => { m.odds.push(m.odds[0]); }, m => { m.odds.push(price(2, 21, '20/1', 'FB')); },
     m => { m.odds[1].oddsDecimal = 1.4; }, m => { m.odds[0].status = 'SUSPENDED'; },
     m => { m.odds[0].betFeedTimestamp = '2027-01-01T00:00:00Z'; },
   ]) {
@@ -80,4 +80,20 @@ test('live sportsbook checks are rate limited and a failure leaves exchange odds
   assert.equal(options[0].credentials, 'omit');
   assert.equal(options[0].referrerPolicy, 'no-referrer');
   assert.ok(Math.abs(firstSeedQuote(current, 'BUF').probability - .5625) < 1e-9);
+});
+
+test('Paddy Power cannot supply a price, block the other books or count toward field completeness', async () => {
+  const market = fixture();
+  const excluded = [price(0, 2, '1/1', 'PP'), price(1, 1.8, '4/5', 'PP'), price(2, 21, '20/1', 'PP')];
+  market.odds = excluded;
+  assert.equal(await supplementListing(publication, data, now, async () => [market]), publication);
+  const previous = structuredClone(publication);
+  previous.seedMarkets.books['AFC-Flutter'] = { observedAt: asOf, provider: 'Paddy Power',
+    url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed', odds: { BUF: 2, DEN: 1.8 } };
+  for (const [code, name] of [['SK', 'Sky Bet'], ['FB', 'Betfair Sportsbook']]) {
+    market.odds = [...excluded, price(0, 1.5, '1/2', code), price(1, 2.5, '3/2', code)];
+    const result = await supplementListing(previous, data, now, async () => [market]);
+    assert.equal(result.seedMarkets.books['AFC-Flutter'].provider, name);
+    assert.deepEqual(result.seedMarkets.books['AFC-Flutter'].odds, { BUF: 1.5, DEN: 2.5 });
+  }
 });

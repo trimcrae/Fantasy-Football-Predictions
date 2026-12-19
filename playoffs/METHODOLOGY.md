@@ -495,10 +495,10 @@ probability alongside the direct quote.
 team. Winning the conference championship is a different event. Only the price
 for finishing first in the conference enters this average.
 
-* [Oddschecker](seed_books.py) supplies one sportsbook per conference. Paddy Power,
-  Sky Bet and Betfair Sportsbook share an owner, so the collector chooses the eligible
-  book with the most teams listed, breaking ties in that order. It rejects suspended
-  prices, fields missing a contender priced at 1% or more by a sibling book, and
+* [Oddschecker](seed_books.py) supplies up to one sportsbook per conference.
+  Sky Bet and Betfair Sportsbook share an owner. The collector chooses the eligible
+  book with the most teams listed, preferring Sky Bet on a tie. It rejects suspended
+  prices, fields missing a contender priced at 1% or more by the other eligible book, and
   totals outside 100–135%. To remove the margin, divide each team's reciprocal
   decimal odds by the sum of those reciprocals across the listed field. This
   assumes a proportional margin and can overstate chances if long shots are omitted.

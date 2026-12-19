@@ -1,16 +1,16 @@
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261219-title';
-import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261219-books';
+import { applyFuturesQuotes } from './futures.mjs?v=20261219-books';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-title';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261219-seed';
-import { createLiveFeed } from './live.mjs?v=20261219-title';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-books';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261219-books';
+import { createLiveFeed } from './live.mjs?v=20261219-books';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261219-title';
-import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-seed';
-import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-seed';
+import { snapshotKey } from './leverage.mjs?v=20261219-books';
+import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-books';
+import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-books';
 import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
 const ITERATIONS = 20000;
 const SEED = 20261205;
@@ -660,7 +660,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261219-seed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261219-books', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
