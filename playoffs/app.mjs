@@ -4,13 +4,13 @@ import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, es
 import { applyFuturesQuotes } from './futures.mjs?v=20261214-seed-consensus';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { createLeverageExplorer } from './leverage-ui.mjs?v=20261219-title';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261219-title';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261219-seed';
 import { createLiveFeed } from './live.mjs?v=20261219-title';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
 import { snapshotKey } from './leverage.mjs?v=20261219-title';
-import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-title';
-import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-title';
+import { titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261219-seed';
+import { firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261219-seed';
 import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261214-seed-consensus';
 const ITERATIONS = 20000;
 const SEED = 20261205;
@@ -329,10 +329,10 @@ function renderSummary() {
     const estimate = estimateFor(row, key, samples), baseEstimate = comparisonBaseline(key);
     const value = estimate?.probability, ready = validNumber(value);
     const marketBase = scenarioAnchor(key);
-    const rawTitle = getRow(state.rawBaseline)?.champion;
-    const showTitleModel = key === 'champion' && !marketBase && baseline?.estimates?.champion?.source === 'market'
-      && validNumber(rawTitle) && state.rawBaseline.iterations >= ITERATIONS;
-    const modelLabel = showTitleModel ? `Unpicked model ${formatPercent(rawTitle, { samples: state.rawBaseline.iterations })}` : '';
+    const raw = getRow(state.rawBaseline)?.[key];
+    const showModel = ['bye', 'champion'].includes(key) && !marketBase && baseline?.estimates?.[key]?.source === 'market'
+      && validNumber(raw) && state.rawBaseline.iterations >= ITERATIONS;
+    const modelLabel = showModel ? `Unpicked model ${formatPercent(raw, { samples: state.rawBaseline.iterations })}` : '';
     const reference = marketBase ? `${marketName(marketBase)} ${formatPercent(marketBase.probability)}`
       : modelLabel.toLowerCase() || 'model baseline';
     const difference = hasPicks() ? delta(value, baseEstimate?.probability, { reference }) : modelLabel || 'Unpicked baseline';
@@ -434,19 +434,27 @@ function renderDiagnostics() {
   const market = firstSeedQuote(state.data, state.team);
   const model = getRow(state.rawBaseline)?.bye;
   let comparison = '';
+  const pct = value => (100 * value).toFixed(2) + '%';
   if (market && validNumber(model) && state.rawBaseline.iterations >= ITERATIONS) {
-    const anchored = firstSeedMarketAnchor(state.data, state.team);
-    comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${formatPercent(market.probability)} · game model ${formatPercent(model, { samples: state.rawBaseline.iterations })}. ${anchored
-      ? 'The model is fitted to this market baseline.'
-      : 'No #1 seed adjustment applied. Scenario changes use the unpicked game model.'}`;
+    const fit = state.data.model?.firstSeedCalibration;
+    const reason = {
+      mathematical: 'The standings already decide this outcome.',
+      'no-eligible-games': 'There are no remaining unpriced games for this team.',
+      infeasible: 'This price is outside the range reached by varying the team’s unpriced games.',
+    }[fit?.status] || 'No matching market fit is available.';
+    comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${pct(market.probability)} · simulation ${pct(model)}. ${firstSeedMarketAnchor(state.data, state.team)
+      ? 'The market sets the baseline. Only unpriced games can change.'
+      : reason + ' Scenario changes use the unpicked model.'}`;
+    if (fit?.validation?.passed === false) comparison += ' The independent simulation showed more variation than expected.';
   }
   const title = titleQuote(state.data, state.team);
   const baseTitle = getRow(state.rawBaseline)?.champion;
   if (title && validNumber(baseTitle) && state.rawBaseline.iterations >= ITERATIONS) {
-    const pct = value => (100 * value).toFixed(1) + '%';
     comparison += ` ${state.team} Super Bowl before picks · Kalshi ${pct(title.probability)} · model ${pct(baseTitle)}. ${titleMarketAnchor(state.data, state.team)
       ? 'The playoff model uses this Kalshi baseline.'
-      : 'The playoff model could not match this price within its limits. Scenario changes use the unpicked model.'}`;
+      : 'The playoff bracket could not reproduce this price. Scenario changes use the unpicked model.'}`;
+    if (state.data.model?.titleCalibration?.validation?.passed === false)
+      comparison += ' The independent simulation showed more variation than expected.';
   }
   $('simulation-details').textContent = `${(state.rawResult?.iterations || 0).toLocaleString()} valid simulated seasons, with every selected outcome forced in every season.${comparison} Adaptive sampling limits simulation noise internally, with up to ${policy.max.toLocaleString()} automatic samples in this mode. Pause and Run more preserve accumulated samples. A deeper-tiebreak approximation was used in ${fallback} of simulations.`;
 }
@@ -652,7 +660,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261219-title', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261219-seed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;

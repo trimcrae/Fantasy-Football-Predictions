@@ -1,11 +1,11 @@
-import { createSimulator } from './engine.mjs?v=20261219-title';
-import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-title';
-import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261219-title';
+import { createSimulator } from './engine.mjs?v=20261219-seed';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-seed';
+import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261219-seed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261219-title';
 import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261219-title';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { scenarioCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-title';
+import { scenarioCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-seed';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
@@ -59,7 +59,7 @@ function prepareSnapshot(message) {
   const published = publishedFirstSeedSnapshot(source, options);
   const refit = !published.matched && firstSeedQuote(published.data, focusTeam);
   const regular = refit
-    ? fitFirstSeedSnapshot(published.data, { ...options, baselineResult: message.baseline })
+    ? fitFirstSeedSnapshot(published.data, options)
     : published.data;
   const effective = regular.model?.titleCalibration ? regular : fitTitleSnapshot(regular, options);
   const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed })

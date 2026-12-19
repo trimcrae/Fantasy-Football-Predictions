@@ -53,7 +53,7 @@ export async function buildFirstSeedProfiles(data, { seed = DEFAULT_SEED,
       entry = { ...entry, baseline: { sourceKey, seed, shared: true } };
     teams.push(entry);
     onProgress({ completed: teams.length, total: teamIds.length, teamId,
-      status: entry.calibration.status, responsePoints: entry.response?.points?.length || 0 });
+      status: entry.calibration.status, responsePoints: entry.response?.shifts?.length || 0 });
   };
   if (workers === 1 || teamIds.length === 1) {
     for (const team of teamIds) save(team, await buildFirstSeedProfile(source, { team, seed, baselineResult: baseline }));

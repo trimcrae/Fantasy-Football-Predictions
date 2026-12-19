@@ -53,7 +53,7 @@ test('a title offset leaves inferred game odds alone and cannot undo a missed pl
   assert.ok(thresholds.includes(Infinity));
   assert.ok(thresholds.some(t => t < -1) && thresholds.some(t => t > 1 && t < Infinity));
   const original = createSimulator(data).run(100);
-  assert.deepEqual(createSimulator(adjusted(data, 'BUF', 4, 'bounded')).run(100), original);
+  assert.deepEqual(createSimulator(adjusted(data, 'BUF', 4, 'infeasible')).run(100), original);
   const noFinal = { ...data, teams: teams.slice(0, 5) };
   assert.deepEqual([...titleThresholds(noFinal, { samples: 2 })], [Infinity, Infinity]);
   assert.throws(() => titleThresholds(data, { focusTeam: 'unknown' }), /Unknown team/);

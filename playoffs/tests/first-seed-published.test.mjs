@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildFirstSeedProfile } from '../first-seed-fit.mjs';
+import { buildFirstSeedProfile, fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
 import { publishedFirstSeedSnapshot, applyFirstSeedCalibration, validateFirstSeedBaseline } from '../first-seed.mjs';
 import { snapshotKey } from '../simulation-inputs.mjs';
 import { snapshotKey as simulationKey } from '../leverage.mjs';
@@ -42,15 +42,17 @@ test('browser replay has only pure dependencies and returns the validated publis
 
 test('a quote-only update uses a covered response instantly without pretending its old baseline still applies', () => {
   const published = publication(), latest = structuredClone(published);
-  const upper = built.response.points.at(-1), target = (built.calibration.target + upper.probability) / 2;
+  const target = .605017;
   latest.futures.quotes[0].probability = target;
   latest.futures.quotes[0].quoteAsOf = '2026-12-07T21:15:00Z';
   const result = publishedFirstSeedSnapshot(latest, { team: 'BUF', seed });
-  assert.equal(result.matched, true); assert.equal(result.reason, 'interpolated');
+  assert.equal(result.matched, true); assert.equal(result.reason, 'published-quantile');
   assert.equal(result.data.model.firstSeedCalibration.target, target);
-  assert.equal(result.data.model.firstSeedCalibration.method, 'published-interpolation');
-  assert.equal(result.data.model.firstSeedCalibration.validation, null, 'interpolation is not a new Monte Carlo validation');
-  assert.equal(result.data.model.firstSeedCalibration.publishedValidation.passed, true);
+  assert.equal(result.data.model.firstSeedCalibration.method, 'published-quantile');
+  const refit = fitFirstSeedSnapshot(latest, { team: 'BUF', seed });
+  assert.deepEqual(result.data.games, refit.games);
+  assert.deepEqual(result.data.model.firstSeedCalibration.validation, refit.model.firstSeedCalibration.validation);
+  assert.equal(result.data.model.firstSeedCalibration.training.probability, Math.round(20000 * target) / 20000);
   assert.equal(result.baseline, null, 'no artificial raw sample counts are made for changed probabilities');
   assert.deepEqual(result.data.teams, source.teams);
   assert.deepEqual(result.data.games.find(game => game.id === 'g3'), source.games.find(game => game.id === 'g3'));

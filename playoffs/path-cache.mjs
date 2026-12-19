@@ -4,7 +4,7 @@ import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStr
 import { snapshotKey } from './leverage.mjs?v=20261219-title';
 import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261219-title';
 import { relevantPathGoal } from './path-probability.mjs?v=20261219-title';
-import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-title';
+import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-seed';
 
 export const PATH_CACHE_SCHEMA_VERSION = 1;
 export const PATH_CACHE_MAX_GAMES = 8;

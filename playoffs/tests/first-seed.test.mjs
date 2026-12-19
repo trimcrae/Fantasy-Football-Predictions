@@ -2,7 +2,7 @@ import { fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { firstSeedCalibrationKey, sourceFirstSeedSnapshot, applyFirstSeedCalibration } from '../first-seed.mjs';
-import { snapshotKey } from '../leverage.mjs';
+import { firstSeedMarketAnchor } from '../anchors.mjs';
 import { createSimulator } from '../engine.mjs';
 
 function fixture() {
@@ -40,7 +40,9 @@ test('a common fitted game model reaches the No1 quote while preserving ratings,
   assert.equal(calibration.validation.passed, true);
   assert.ok(Math.abs(calibration.validation.probability - .6) <= calibration.validation.tolerance);
   assert.ok(Math.abs(fitted.games[0].homeWinProbability - .6) < .015, 'the fixture No1 event is precisely winning g1');
-  assert.ok(Math.abs(calibration.pointOffset) <= 5);
+  assert.ok(calibration.logOddsShift < 0);
+  assert.equal(calibration.training.probability, .6);
+  assert.equal(firstSeedMarketAnchor(fitted, 'BUF').probability, .6);
   assert.deepEqual(calibration.changedGameIds, ['g1']);
   assert.deepEqual(fitted.teams, data.teams, 'postseason team strengths remain unchanged');
   assert.deepEqual(fitted.model.futuresCalibration, data.model.futuresCalibration);
@@ -82,34 +84,53 @@ test('restoring an overlay cannot overwrite a newly quoted game or confirmed fin
   assert.deepEqual(sourceFirstSeedSnapshot({ ...fitted, games: [final, ...fitted.games.slice(1)] }).games[0], final);
 });
 
-test('skipped and bounded fits return replayable honest no-op plans', () => {
+test('missing quotes and locked games return replayable no-op plans', () => {
   const data = fixture();
   const variants = [
     [{ ...data, futures: undefined }, 'no-quote'],
     [{ ...data, games: data.games.map(game => game.id === 'g1' ? { ...game, probabilitySource: 'kalshi' } : game) }, 'no-eligible-games'],
-    [{ ...data, futures: { ...data.futures, quotes: [{ ...data.futures.quotes[0], probability: .01 }] } }, 'bounded'],
   ];
   for (const [source, status] of variants) {
     const fitted = fitFirstSeedSnapshot(source), plan = fitted.model.firstSeedCalibration;
     assert.equal(plan.status, status);
-    assert.equal(plan.pointOffset, 0);
+    assert.equal(plan.logOddsShift, 0);
     assert.deepEqual(plan.changedGameIds, []);
     assert.deepEqual(fitted.games, source.games);
     assert.deepEqual(applyFirstSeedCalibration(source, plan), fitted);
   }
 });
 
-test('only a source-keyed same-seed raw20k baseline may save the initial evaluation', () => {
-  const data = fixture(), sourceKey = snapshotKey(data), seed = 20261205;
-  const result = createSimulator(data, { seed, focusTeam: 'BUF', trackImpacts: false }).run(20000);
-  const baselineResult = { sourceKey, seed, result };
-  const fitted = fitFirstSeedSnapshot(data, { baselineResult });
-  assert.equal(fitted.model.firstSeedCalibration.training.usedProvidedBaseline, true);
-  for (const untrusted of [result, { ...baselineResult, sourceKey: 'different' }, { ...baselineResult, seed: seed + 1 }]) {
-    const checked = fitFirstSeedSnapshot(data, { baselineResult: untrusted });
-    assert.equal(checked.model.firstSeedCalibration.training.usedProvidedBaseline, false);
-    assert.equal(checked.model.firstSeedCalibration.pointOffset, fitted.model.firstSeedCalibration.pointOffset);
+test('market targets in both tails are reachable without a point limit or a spread change', () => {
+  const data = fixture();
+  data.games[0].homeMargin = 6.8;
+  for (const target of [.01, .995, .6632676580605815, .6649343247272482]) {
+    Object.assign(data.futures.quotes[0], { probability: target, yesBid: target - .005, yesAsk: target + .005 });
+    const fitted = fitFirstSeedSnapshot(data), fit = fitted.model.firstSeedCalibration;
+    assert.equal(fit.status, 'accepted');
+    assert.equal(fit.logOddsShift > 0, target > .7);
+    assert.equal(fitted.games[0].homeMargin, data.games[0].homeMargin);
+    assert.deepEqual(fitted.games.slice(1), data.games.slice(1));
+    const raw = createSimulator(fitted, { trackImpacts: false }).run(20000).teams;
+    assert.equal(raw[0].bye, Math.round(20000 * target) / 20000);
+    assert.equal(raw[0].bye + raw[1].bye, 1);
+    assert.equal(firstSeedMarketAnchor(fitted, 'BUF').probability, target);
+    assert.equal(fit.training.probability, raw[0].bye);
+    assert.deepEqual(applyFirstSeedCalibration(data, fit), fitted);
+    assert.equal(fitFirstSeedSnapshot(fitted).model.firstSeedCalibration.logOddsShift, fit.logOddsShift);
   }
+});
+
+test('a market inconsistent with fixed results cannot silently change a priced game', () => {
+  const data = fixture();
+  // The directly priced head-to-head decides the bye even with an unpriced interconference game.
+  data.games[0].probabilitySource = 'kalshi';
+  data.games[2].probabilitySource = 'rating';
+  const fitted = fitFirstSeedSnapshot(data), diagnostic = fitted.model.firstSeedCalibration;
+  assert.equal(diagnostic.status, 'infeasible');
+  assert.equal(diagnostic.training.min, diagnostic.training.max);
+  assert.equal(firstSeedMarketAnchor(fitted, 'BUF'), null);
+  assert.deepEqual(fitted.games, data.games);
+  assert.deepEqual(applyFirstSeedCalibration(data, diagnostic), fitted);
 });
 
 test('a mathematical elimination overrides an active quote without fitting or changing games', () => {

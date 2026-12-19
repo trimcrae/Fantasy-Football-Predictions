@@ -60,7 +60,7 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   next.books['AFC-Polymarket'].prices.BUF.ask = .61;
   const repriced = merge(saved, next);
   const replay = publishedFirstSeedSnapshot(repriced);
-  assert.equal(replay.reason, 'interpolated');
+  assert.equal(replay.reason, 'published-quantile');
   assert.equal(replay.baseline, null);
   approx(firstSeedMarketAnchor(replay.data, 'BUF').probability, firstSeedQuote(repriced, 'BUF').probability);
 });

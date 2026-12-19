@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from '../tree.mjs';
 import { snapshotKey } from '../leverage.mjs';
 import { projectPrecomputedPaths, terminalPathNodes, PATH_CACHE_SCHEMA_VERSION } from '../path-cache.mjs';
-import { createSimulator, normalCDF } from '../engine.mjs';
-import { applyFirstSeedCalibration, firstSeedCalibrationKey, FIRST_SEED_CALIBRATION_VERSION } from '../first-seed.mjs';
+import { createSimulator } from '../engine.mjs';
+import { fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
 
 function fixture() {
   const ids = ['BUF','NE','MIA','KC','DEN'];
@@ -156,16 +156,8 @@ test('published previews never admit changed ratings, structure, ties, results o
 test('an own-game market fit reuses forced leaves with new likelihoods but never their old baseline', () => {
   const { data, payload } = fixture(), samples = payload.iterationsPerPath;
   data.model = { tieProbability: 0, homeFieldPoints: 1.5, spreadSigma: 13.5 };
-  data.games = data.games.map(game => {
-    let low = -10, high = 10;
-    for (let i = 0; i < 60; i++) {
-      const middle = (low + high) / 2;
-      if (normalCDF(middle) < game.homeWinProbability) low = middle;
-      else high = middle;
-    }
-    return { ...game, homeMargin: (low + high) / 2 * data.model.spreadSigma,
-      probabilitySource: game.id === 'external' ? 'kalshi' : 'rating' };
-  });
+  data.games = data.games.map((game, index) => ({ ...game, homeMargin: [7, -3.5, 0][index],
+    probabilitySource: game.id === 'external' ? 'kalshi' : 'rating' }));
   const before = createTreeModel(data, { team: 'BUF', overview: true });
   const baseline = createSimulator(data, { seed: payload.seed, trackImpacts: false }).run(samples);
   const target = baseline.teams.find(row => row.id === 'BUF').bye - .03;
@@ -183,20 +175,10 @@ test('an own-game market fit reuses forced leaves with new likelihoods but never
     return { nodeId: node.id, row: result.teams.find(row => row.id === 'BUF'),
       deepTiebreakCount: result.deepTiebreakCount };
   });
-  // This test isolates cache invariance from optimizer acceptance. Replay a
-  // structurally valid one-point plan, then compare its actual season samples.
-  const pointOffset = -1;
-  const gameAdjustments = data.games.filter(game => game.id !== 'external').map(game => {
-    const homeMargin = game.homeMargin + (game.home === 'BUF' ? pointOffset : -pointOffset);
-    return { gameId: game.id, home: game.home, away: game.away,
-      original: { homeWinProbability: game.homeWinProbability, homeMargin: game.homeMargin },
-      fitted: { homeWinProbability: normalCDF(homeMargin / data.model.spreadSigma), homeMargin } };
-  });
-  const fitted = applyFirstSeedCalibration(data, { version: FIRST_SEED_CALIBRATION_VERSION,
-    key: firstSeedCalibrationKey(data, { team: 'BUF', seed: payload.seed }), sourceKey: payload.snapshotKey,
-    focusTeam: 'BUF', seed: payload.seed, target, pointOffset, status: 'accepted',
-    changedGameIds: gameAdjustments.map(entry => entry.gameId), gameAdjustments });
-  assert.ok(fitted);
+  // Force the same leaves before and after a change in the team's win odds.
+  const fitted = fitFirstSeedSnapshot(data, { team: 'BUF', seed: payload.seed });
+  assert.equal(fitted.model.firstSeedCalibration.status, 'accepted');
+  assert.deepEqual(fitted.games.map(game => game.homeMargin), data.games.map(game => game.homeMargin));
   assert.notEqual(snapshotKey(fitted), payload.snapshotKey, 'the fixture must actually move the game model');
   const after = createTreeModel(fitted, { team: 'BUF', overview: true });
   const result = projectPrecomputedPaths(fitted, payload, { team: 'BUF' });

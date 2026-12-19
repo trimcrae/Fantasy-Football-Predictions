@@ -531,66 +531,51 @@ help panel and main source details show each contributor and its normalized weig
 
 ### Dedicated No. 1 seed starting point
 
-The general futures fit can improve its overall objective while leaving a particular
-No. 1 seed market outside its book: that market was averaged with other seed constraints.
-[`first-seed-fit.mjs`](first-seed-fit.mjs) therefore adds a focused fit for each team
-before publication or any hypothetical picks. Its target is the No. 1 seed market average
-or the available single-source price. The accepted general futures
-snapshot is the starting input, not a previously applied residual adjustment.
+The selected team's market average, or its single available price, sets the
+No. 1 seed baseline. The general futures fit supplies initial estimates for games
+with no posted prices. [The No. 1 fitter](first-seed-fit.mjs) then solves for
+the game odds needed to reach the market probability before applying any picks.
 
-One bounded spread-point adjustment changes only that team's remaining **unpriced**
-regular-season game probabilities. A positive adjustment raises its win chance; a
-negative adjustment lowers it. Venue/rest effects, tie probabilities, direct game
-quotes, confirmed results, and all team/postseason ratings remain unchanged. The
-same effective snapshot drives the main worker, leverage, tree forecasts, and path
-likelihoods, including scenarios that fix other teams' games. A new selected team
-uses its own No. 1 market constraint; arbitrary collections of raw futures midpoints
-are not assumed to form one feasible conference distribution.
+For each unpriced game, let `p` be the team's chance of winning given that the
+game does not end in a tie. Multiply its win odds `p / (1 − p)` by the same
+positive factor `m` in every such game. The new probability is
+`m × p / (1 − p + m × p)`. This preserves the order of easier and harder
+matchups. There is no point limit. The fit leaves direct game prices, spreads,
+team ratings, tie probabilities, other teams' games and final results unchanged.
 
-The fitter uses common random numbers, 20,000 seasons per evaluation, a bounded
-one-dimensional bracket/secant search, and a separate 30,000–50,000-season check.
-Training targets a residual within 0.15 percentage point. Independent acceptance
-uses the larger of 0.2 percentage point and the validation interval radius, and
-checks improvement against the original model on that same independent seed.
-Thus the direct market starting quote is exact while the simulated fit has sampling
-uncertainty. A target outside the available adjustment range, no unpriced games,
-or a mathematical certainty is reported as such; no displayed probability is
-artificially shifted to hide an infeasible fit.
+[The engine](engine.mjs) draws 20,000 seasons with its usual random numbers.
+Within each draw, each eligible win or loss switches at a particular multiplier.
+Ties stay fixed. Starting with losses, flip those games to wins in order. Once
+the team earns a bye, another win cannot cost it the bye. The team improves
+its record while its opponents can only lose ground. The engine resolves ties
+for first using the same division and conference tiebreakers as the full model.
+This gives one threshold per season, including seasons where a bye is certain
+or impossible for every multiplier.
 
-[`build-first-seed.mjs`](build-first-seed.mjs) generates the collection for every team
-after the general futures fit. One certified 20,000-season source baseline is shared
-across jobs, and the builder uses a bounded worker pool. It publishes calibration
-plans, a small response profile near an accepted fit, and effective-model baselines
-inside `model.firstSeedProfiles` in `latest.json`. Unchanged models reference the
-shared source baseline instead of duplicating it. The source snapshot fingerprint,
-seed, selected team, and adjustable-game identities must match before a saved plan
-or baseline can be used.
+[The solver](market-thresholds.mjs) sorts the thresholds and chooses a multiplier
+that yields the market probability rounded to the nearest of 20,000 simulated
+seasons. The displayed market price keeps its full precision before formatting.
+An independent 50,000-season run checks sensitivity to sampling noise. For target
+`p`, it flags deviations exceeding the larger of 0.15 percentage points and
+`3 × sqrt(p × (1 − p) × (1/20000 + 1/50000))` in probability units. The check is
+diagnostic. It cannot replace a reachable market target with the original model.
 
-The browser first checks for a matching plan in [`first-seed.mjs`](first-seed.mjs).
-A quote-only move inside the published range can use interpolation. A larger
-move, a changed game input or a newly quoted game invalidates the old adjustment.
-When a No. 1 quote is available and no plan matches, [`worker.mjs`](worker.mjs)
-runs the same bounded fit and independent check for just the selected team.
-It starts with the latest unpicked game inputs. A failed check or an unreachable
-target leaves those inputs unchanged.
+If the target lies outside the simulated range, or all games have prices, the
+market remains visible alongside the unpicked model and scenario changes use that
+model. Mathematical clinches and eliminations take priority. Each selected team
+has its own fit. All teams in a single scenario share the same unweighted seasons
+and there is exactly one No. 1 seed per conference.
 
-To keep this practical during live games, `createFirstSeedCounter` draws the same
-regular-season results as the full simulator and compares the team's record
-with its conference. Only a tie for first requires replaying all the drawn results
-through the usual division and conference tiebreakers. The counter skips wild-card
-ordering and postseason games. The resulting frequency is used only to fit and
-validate the adjustment. The full simulator still generates the baseline and
-all conditional forecasts.
-
-The app rejects obsolete preparation replies and maintains separate source inputs
-so adjustments cannot compound. Clock-only updates reuse the fit. Picks made
-during preparation are applied afterward to the same model used by Paths and
-Leverage. The profile's publication time never changes the snapshot date or any
-quote observation time.
-
-Accepted No. 1 scenarios use the market baseline for their main-page changes. They remain ordinary, unweighted season
-frequencies: one No. 1 seed per conference, unchanged tiebreaking, and structural
-zero/one outcomes. No rare terminal-state likelihood ratios are introduced.
+[The publisher](build-first-seed.mjs) stores the baseline and the solved
+multipliers for nearby prices in `model.firstSeedProfiles`. It covers each
+attainable count within one percentage point of the saved target. This window
+only controls cache size. [The browser](first-seed.mjs) can look up those
+solutions directly without interpolating or fabricating simulated counts. A
+larger price move, changed game input or newly priced game triggers the same
+calculation in [the worker](worker.mjs). The app checks the seed, source inputs,
+team, eligible games and market target before accepting a plan. A changed
+multiplier invalidates the saved baseline. The underlying game model stays
+fixed across picks and clock-only refreshes.
 
 ### Super Bowl starting point
 
@@ -598,7 +583,7 @@ After preparing the regular-season probabilities, the simulator looks for one
 fresh, active Kalshi `KXSB` contract for the selected team and championship year.
 It targets the midpoint of the Yes bid and ask. A missing or one-sided quote
 leaves the playoff ratings unchanged. The title fit can run even if the No. 1
-seed price is unavailable or beyond the model's limits.
+seed price is unavailable or incompatible with posted game prices.
 
 For each of 20,000 seasons, [the engine](engine.mjs) uses the usual regular-season
 draws, standings and playoff bracket. It computes the smallest postseason rating
@@ -606,13 +591,15 @@ adjustment that would let the team win every game on its path, including the
 neutral-site Super Bowl. Missing the playoffs makes a title impossible for that
 draw. [The fitter](title-fit.mjs) sorts those thresholds and selects the adjustment
 that reproduces the target number of championships within one simulated season.
-It limits the adjustment to five points in either direction.
+The adjustment has no point limit. A title probability cannot exceed the
+team’s chance of making the playoffs.
 
 A second 20,000-season sample with a different random seed checks the result.
 For a target probability `p`, the allowed error is the greater of 0.15 percentage
 points and `3 × sqrt(2 × p × (1 − p) / 20000)` in probability units. This accounts
-for sampling error in both runs. If the target is unreachable or validation fails,
-the model keeps its original playoff ratings.
+for sampling error in both runs. The independent check flags larger discrepancies
+without replacing the target. If the bracket cannot produce the required number
+of titles, the model keeps its original playoff ratings.
 
 The selected team's adjustment stays fixed across picks. All teams share a single
 bracket in each simulated season, with one champion. The other teams' prices

@@ -62,11 +62,26 @@ test('only one active two-sided Kalshi title midpoint for this team and season c
   assert.equal(fitTitleSnapshot(data), data);
 });
 
-test('an unreachable quote leaves the simulation unchanged and unanchored', () => {
+test('a reachable Kalshi price takes precedence even beyond five playoff rating points', () => {
   const source = fixture();
   Object.assign(source.futures.quotes[0], { probability: .90, yesBid: .89, yesAsk: .91 });
   const fitted = fitTitleSnapshot(source);
-  assert.equal(fitted.model.titleCalibration.status, 'bounded');
+  assert.equal(fitted.model.titleCalibration.status, 'accepted');
+  assert.ok(fitted.model.titleCalibration.pointOffset > 5);
+  assert.deepEqual(fitted.games, source.games);
+  assert.equal(createSimulator(fitted, { trackImpacts: false }).run(TITLE_SAMPLES).teams[0].champion, .90);
+  assert.deepEqual(applyTitleCalibration(source, fitted.model.titleCalibration, options), fitted);
+});
+
+test('a market cannot award the title to a team that missed the playoffs', () => {
+  const source = fixture();
+  source.teams = ['BUF', 'NE', 'NYJ', 'MIA', 'OTHER', 'GB'].map((id, i) =>
+    ({ id, division: 'East', conference: i === 5 ? 'NFC' : 'AFC', rating: 0 }));
+  source.games = source.teams.slice(1, 5).map(({ id }, i) => ({
+    id: 'g' + i, home: 'BUF', away: id, status: 'final', homeScore: 7, awayScore: 21,
+  }));
+  const fitted = fitTitleSnapshot(source);
+  assert.equal(fitted.model.titleCalibration.status, 'infeasible');
   assert.equal(titleMarketAnchor(fitted, 'BUF'), null);
   assert.equal(snapshotKey(fitted), snapshotKey(source));
 });

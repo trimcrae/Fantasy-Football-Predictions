@@ -2,8 +2,7 @@
 import { futureIdentity } from './futures.mjs?v=20261214-seed-consensus';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
 
-export const TITLE_VERSION = 1;
-export const TITLE_OFFSET_LIMIT = 5;
+export const TITLE_VERSION = 2;
 export const TITLE_SAMPLES = 20000;
 export const TITLE_VALIDATION_SEED = 0x43d77e93;
 
@@ -46,7 +45,7 @@ export function applyTitleCalibration(data, fit, { team, seed }) {
   const source = withoutTitleCalibration(data), quote = titleQuote(source, team);
   if (!fit || !quote || fit.version !== TITLE_VERSION || fit.focusTeam !== team || fit.seed !== (seed >>> 0)
     || fit.sourceKey !== snapshotKey(source) || fit.target !== quote.probability
-    || !Number.isFinite(fit.pointOffset) || Math.abs(fit.pointOffset) > TITLE_OFFSET_LIMIT) return null;
+    || !Number.isFinite(fit.pointOffset)) return null;
   if (fit.status !== 'accepted' && fit.pointOffset !== 0) return null;
   if (fit.status === 'accepted' || fit.status === 'aligned') {
     const { training, validation } = fit;
@@ -54,8 +53,8 @@ export function applyTitleCalibration(data, fit, { team, seed }) {
       || !Number.isFinite(training.probability)
       || Math.abs(training.probability - fit.target) > 1 / TITLE_SAMPLES
       || validation?.samples !== TITLE_SAMPLES || validation.seed !== ((fit.seed ^ TITLE_VALIDATION_SEED) >>> 0)
-      || !validation.passed || !Number.isFinite(validation.probability)
-      || Math.abs(validation.probability - fit.target) > titleTolerance(fit.target)) return null;
-  } else if (!['bounded', 'validation-failed'].includes(fit.status)) return null;
+      || !Number.isFinite(validation.probability) || validation.probability < 0 || validation.probability > 1
+      || validation.passed !== (Math.abs(validation.probability - fit.target) <= titleTolerance(fit.target))) return null;
+  } else if (fit.status !== 'infeasible') return null;
   return { ...source, model: { ...source.model, titleCalibration: fit } };
 }
