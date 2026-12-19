@@ -1,6 +1,16 @@
 /** Pure numeric helpers shared by simulation and instant published-plan replay. */
 export const SIMULATION_VERSION = '3';
 
+// A posted line or live update takes priority even when the numeric price has not changed.
+export function isInferredMatchup(game) {
+  const inferred = source => source === 'rating' || source === 'market-calibrated-rating';
+  return (game.status === 'scheduled' || game.status == null) && inferred(game.probabilitySource)
+    && game.homeWinProbability > 0 && game.homeWinProbability < 1 && Number.isFinite(game.homeWinProbability)
+    && !['homeMoneyline', 'awayMoneyline', 'postedHomeMargin'].some(field => Number.isFinite(game[field]))
+    && !game.live?.available && !['kalshi', 'espn'].includes(game.live?.source)
+    && (!game.live?.pregame?.probabilitySource || inferred(game.live.pregame.probabilitySource));
+}
+
 function canonicalJSON(value) {
   return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
@@ -27,7 +37,8 @@ export function snapshotKey(data) {
       ? [title.focusTeam, title.pointOffset] : undefined,
     version: SIMULATION_VERSION, season: data.season,
     model: { homeFieldPoints: data.model?.homeFieldPoints, spreadSigma: data.model?.spreadSigma,
-      tieProbability: data.model?.tieProbability },
+      tieProbability: data.model?.tieProbability,
+      byeRestPoints: data.model?.byeRestPoints || undefined },
     teams: data.teams.map(team => ({ id: team.id, conference: team.conference,
       division: team.division, rating: team.rating })),
     games: data.games.map(game => ({ id: game.id, week: game.week, kickoff: game.kickoff,
@@ -35,6 +46,7 @@ export function snapshotKey(data) {
       homeScore: game.homeScore, awayScore: game.awayScore,
       homeWinProbability: game.homeWinProbability, tieProbability: game.tieProbability,
       homeMargin: game.homeMargin,
+      restEligible: data.model?.byeRestPoints && game.week === 18 && isInferredMatchup(game) ? true : undefined,
       liveScore: game.status === 'in_progress' && game.live
         ? [game.live.homeScore, game.live.awayScore] : undefined,
     })),

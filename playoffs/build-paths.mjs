@@ -2,16 +2,25 @@
 /** Publish complete conditional paths so phones only need to select and display them. */
 import { readFile, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { createSimulator } from './engine.mjs?v=20261207-first-seed-precomputed';
-import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261207-published-paths';
-import { snapshotKey } from './leverage.mjs?v=20261207-first-seed-precomputed';
+import { createSimulator } from './engine.mjs?v=20261219-race';
+import { publishedFirstSeedSnapshot, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
+import { withoutTitleCalibration } from './title.mjs';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261219-race';
+import { snapshotKey } from './leverage.mjs?v=20261219-race';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-function buildTeam(data, teamId, samples, seed) {
+
+/** Paths shows regular-season goals. Replay the same team-specific game model
+ * as the browser, including every fitted rival. Without a valid profile the
+ * published snapshot remains a usable, independently identified fallback. */
+export function buildTeamPaths(source, teamId, samples, seed) {
+  const plan = publishedFirstSeedSnapshot(source, { team: teamId, seed });
+  const data = withoutTitleCalibration(plan.data);
+  const key = snapshotKey(data);
   const model = createTreeModel(data, { team: teamId, seed, overview: true });
   const nodes = terminalPathNodes(model);
   if (!nodes.length) return null;
@@ -19,16 +28,25 @@ function buildTeam(data, teamId, samples, seed) {
     const raw = createSimulator(data, { picks: node.picks, focusTeam: teamId, seed, trackImpacts: false }).run(samples);
     return { nodeId: node.id, row: raw.teams.find(row => row.id === teamId), deepTiebreakCount: raw.deepTiebreakCount };
   });
-  return { teamId, terminalInputKey: terminalPathInputKey(data, teamId),
+  // The source baseline remains shared. A changed regular season needs its
+  // own unpicked row, including ties. Never average the forced W/L leaves.
+  let baseline;
+  if (key !== snapshotKey(source)) {
+    const raw = plan.baseline?.sourceKey === key && plan.baseline.result.iterations === samples
+      ? plan.baseline.result : createSimulator(data, { focusTeam: teamId, seed, trackImpacts: false }).run(samples);
+    baseline = { iterations: samples, teams: raw.teams.filter(row => row.id === teamId),
+      deepTiebreakCount: raw.deepTiebreakCount, deepTiebreakRate: raw.deepTiebreakRate };
+  }
+  return { teamId, snapshotKey: key, baseline, terminalInputKey: terminalPathInputKey(data, teamId),
     gameIds: model.games.map(game => game.id), paths };
 }
 
-if (!isMainThread) {
+if (!isMainThread && workerData?.pathBuilder) {
   parentPort.on('message', ({ teamId }) => {
-    try { parentPort.postMessage({ teamId, result: buildTeam(workerData.data, teamId, workerData.samples, workerData.seed) }); }
+    try { parentPort.postMessage({ teamId, result: buildTeamPaths(workerData.data, teamId, workerData.samples, workerData.seed) }); }
     catch (error) { parentPort.postMessage({ teamId, error: error?.stack || String(error) }); }
   });
-} else {
+} else if (isMainThread && process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2);
   const option = (name, fallback) => {
     const index = args.indexOf(name);
@@ -45,19 +63,22 @@ if (!isMainThread) {
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('--workers must be 1 through 16.');
     const input = resolve(option('--input', `${root}/data/latest.json`));
     const output = resolve(option('--output', `${root}/data/paths.json`));
-    const data = JSON.parse(await readFile(input, 'utf8'));
+    const originalText = await readFile(input, 'utf8');
+    const data = sourceFirstSeedSnapshot(JSON.parse(originalText));
     if (data.schemaVersion !== 1 || data.teams.length !== 32 || data.games.length !== 272) throw new Error('A complete regular-season snapshot is required.');
     if (chosen.some(teamId => !data.teams.some(team => team.id === teamId))) throw new Error('Unknown --team identifier.');
     const teamIds = data.teams.filter(team => !chosen.length || chosen.includes(team.id))
       .filter(team => data.games.filter(game => game.status !== 'final' && [game.home, game.away].includes(team.id)).length <= PATH_CACHE_MAX_GAMES)
       .map(team => team.id);
     const started = Date.now(), identity = snapshotKey(data);
-    const baseline = createSimulator(data, { seed, trackImpacts: false }).run(samples);
+    const shared = validateFirstSeedBaseline(data, data.model?.firstSeedProfiles?.baseline, { seed });
+    const baseline = shared?.result.iterations === samples ? shared.result
+      : createSimulator(data, { seed, trackImpacts: false }).run(samples);
     const teams = [], workers = [];
     let cursor = 0;
     try {
       await Promise.all(Array.from({ length: Math.min(concurrency, teamIds.length) }, () => new Promise((resolveWorker, rejectWorker) => {
-        const worker = new Worker(new URL(import.meta.url), { workerData: { data, samples, seed } });
+        const worker = new Worker(new URL(import.meta.url), { workerData: { pathBuilder: true, data, samples, seed } });
         workers.push(worker);
         const next = () => {
           if (cursor >= teamIds.length) { resolveWorker(); return; }
@@ -82,8 +103,8 @@ if (!isMainThread) {
       baseline: { iterations: samples, teams: baseline.teams, deepTiebreakCount: baseline.deepTiebreakCount,
         deepTiebreakRate: baseline.deepTiebreakRate }, teams };
     if (teams.length !== teamIds.length || teams.some(team => team.paths.length !== 2 ** team.gameIds.length)) throw new Error('Incomplete path cache; previous file preserved.');
-    const endingData = JSON.parse(await readFile(input, 'utf8'));
-    if (snapshotKey(endingData) !== identity || endingData.generatedAt !== payload.asOf) throw new Error('Snapshot changed while calculating paths; rerun with the new snapshot.');
+    // The shared source key omits fitted profiles, which can also change during the build.
+    if (await readFile(input, 'utf8') !== originalText) throw new Error('Snapshot changed while calculating paths; rerun with the new snapshot.');
     await mkdir(dirname(output), { recursive: true });
     const temporary = `${output}.${process.pid}.tmp`, content = JSON.stringify(payload) + '\n';
     try { await writeFile(temporary, content); await rename(temporary, output); }

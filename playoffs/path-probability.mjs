@@ -1,5 +1,5 @@
 /** Conditional game-odds likelihoods for a tree whose row picks may be nonconsecutive. */
-import { normalizeTreePicks, outcomeProbability } from './tree.mjs?v=20261219-exchanges';
+import { normalizeTreePicks, outcomeProbability } from './tree.mjs?v=20261219-race';
 import { largestImpactGoal, orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
 
 export const PATH_GOALS = Object.freeze(['playoff', 'division', 'bye']);
@@ -25,12 +25,10 @@ export function compatiblePath(nodeOrPath, picks = {}) {
  * Build once per render, then query each node. Probabilities are products of
  * unpicked outcome probabilities, never a division of tiny joint likelihoods.
  *
- * Games are independent under the current fixed game-probability model. A
- * matching selected outcome contributes one, even when its original probability
- * is zero. That last case is an explicitly FORCED scenario, not conditioning on
- * an event with positive model probability; zeroProbabilityPicks identifies it.
- * Other-game selections cancel from own-team path likelihoods but remain part
- * of the conditioning metadata. No postseason/futures probability is computed here.
+ * A matching pick contributes one even when the outcome was impossible in
+ * the original model. A forced Week 18 result never changes earlier games.
+ * For an open finale, the chance of resting starters depends on the results
+ * leading into it, including picks elsewhere and earlier steps of this path.
  */
 export function createPathProbabilities(model, { picks = model?.selectionPicks || model?.basePicks || {} } = {}) {
   if (!model?.data || !Array.isArray(model.games)) throw new TypeError('A tree model is required.');
@@ -38,11 +36,13 @@ export function createPathProbabilities(model, { picks = model?.selectionPicks |
   const allGames = new Map(model.data.games.map(game => [game.id, game]));
   const treeGames = new Map(model.games.map(game => [game.id, game]));
   const outcomes = new Map();
-  function raw(game, winner) {
+  function raw(game, winner, prefix) {
     if (![game.home, game.away, 'tie'].includes(winner)) throw new Error(`Invalid branch outcome for ${game.id}.`);
-    const key = `${game.id}:${winner}`;
+    // Only the finale can vary between prefixes in a single render.
+    const key = `${game.id}:${winner}` + (prefix ? JSON.stringify(prefix) : '');
     if (!outcomes.has(key)) {
-      const value = outcomeProbability(model.data, game, winner);
+      const picks = prefix ? { ...selected, ...prefix } : selected;
+      const value = outcomeProbability(model.data, game, winner, picks);
       if (!probability(value)) throw new Error(`Invalid outcome probability for ${game.id}.`);
       outcomes.set(key, value);
     }
@@ -70,13 +70,13 @@ export function createPathProbabilities(model, { picks = model?.selectionPicks |
     return own(selected, game.id) ? Number(selected[game.id] === winner) : p;
   }
   function forNode(nodeOrPath) {
-    const steps = pathSteps(nodeOrPath), seen = new Set();
+    const steps = pathSteps(nodeOrPath), prefix = Object.create(null);
     let logProbability = 0, compatible = true;
     for (const step of steps) {
       const game = treeGames.get(step?.gameId);
-      if (!game || seen.has(game.id)) throw new Error('A path must contain unique games from the current tree schedule.');
-      seen.add(game.id);
-      const p = raw(game, step.winner);
+      if (!game || own(prefix, game.id)) throw new Error('A path must contain unique games from the current tree schedule.');
+      const p = raw(game, step.winner, game.week === 18 ? prefix : null);
+      prefix[game.id] = step.winner;
       if (own(selected, game.id)) {
         if (selected[game.id] !== step.winner) compatible = false;
       } else logProbability += logOf(p);

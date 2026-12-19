@@ -1,14 +1,13 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
-import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-exchanges';
+import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-race';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
+import { snapshotKey, isInferredMatchup } from './simulation-inputs.mjs?v=20261219-race';
 
-export const FIRST_SEED_CALIBRATION_VERSION = 2;
+export const FIRST_SEED_CALIBRATION_VERSION = 3;
 export const FIRST_SEED_PROFILE_VERSION = 1;
 export const FIRST_SEED_SAMPLES = 20000;
 export const FIRST_SEED_VALIDATION_SAMPLES = 50000;
 const DEFAULT_SEED = 20261205;
-const INFERRED = new Set(['rating', 'market-calibrated-rating']);
 const STATUSES = new Set(['accepted', 'aligned', 'no-quote', 'no-eligible-games', 'mathematical', 'infeasible']);
 const FIELDS = ['homeWinProbability', 'homeMargin'];
 const finite = value => typeof value === 'number' && Number.isFinite(value);
@@ -26,13 +25,10 @@ export function firstSeedQuote(data, team) {
       || String(a.ticker || '').localeCompare(String(b.ticker || '')))[0] || null;
 }
 
-function eligible(game, team) {
-  return game.status !== 'final' && [game.home, game.away].includes(team)
-    && INFERRED.has(game.probabilitySource)
-    && !['homeMoneyline', 'awayMoneyline', 'postedHomeMargin'].some(field => finite(game[field]))
-    && !(['kalshi', 'espn'].includes(game.live?.source) && game.live?.available)
-    && (!game.live?.pregame?.probabilitySource || INFERRED.has(game.live.pregame.probabilitySource))
-    && probability(game.homeWinProbability);
+export function firstSeedGames(data, team) {
+  const conference = data.teams.find(t => t.id === team)?.conference;
+  const members = new Set(data.teams.filter(t => t.conference === conference).map(t => t.id));
+  return data.games.filter(game => (members.has(game.home) || members.has(game.away)) && isInferredMatchup(game));
 }
 
 function validAdjustment(entry) {
@@ -47,13 +43,13 @@ export function sourceFirstSeedSnapshot(data) {
   data = withoutTitleCalibration(data);
   const calibration = data?.model?.firstSeedCalibration;
   if (!calibration) return data;
-  // A previously fitted v1 snapshot can still be restored, never reused as a v2 plan.
-  const adjustments = new Map([1, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
+  // Older overlays can be restored, never reused for a new fit.
+  const adjustments = new Map([1, 2, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
     && Array.isArray(calibration.gameAdjustments)
     ? calibration.gameAdjustments.filter(validAdjustment).map(entry => [entry.gameId, entry]) : []);
   const games = data.games.map(game => {
     const entry = adjustments.get(game.id);
-    if (!entry || game.home !== entry.home || game.away !== entry.away || !eligible(game, calibration.focusTeam)
+    if (!entry || game.home !== entry.home || game.away !== entry.away || !isInferredMatchup({ ...game, ...entry.original })
       || FIELDS.some(field => game[field] !== entry.fitted[field])) return game;
     const restored = { ...game };
     for (const field of FIELDS) {
@@ -70,8 +66,7 @@ export function sourceFirstSeedSnapshot(data) {
 /** Numeric price/input identity: quote retrieval clocks do not trigger a fit. */
 export function firstSeedCalibrationKey(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
   const source = sourceFirstSeedSnapshot(data), quote = firstSeedQuote(source, team);
-  const eligibleIds = source.games.filter(game => eligible(game, team)
-    && game.homeWinProbability > 0 && game.homeWinProbability < 1).map(game => game.id).sort();
+  const eligibleIds = firstSeedGames(source, team).map(game => game.id).sort();
   return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${encodeURIComponent(team)}:${seedValue(seed)}:${quote?.probability ?? 'none'}:${JSON.stringify(eligibleIds)}`;
 }
 
@@ -90,11 +85,16 @@ export function replayScenarioModel(data, model, { team, seed }) {
   return model?.titleCalibration ? applyTitleCalibration(regular, model.titleCalibration, { team, seed }) : regular;
 }
 
-/** Only adjust inferred win probabilities. The posted prices, margins, ratings,
- * results and tie chances are immutable. A common multiplier on the selected
- * team's win odds preserves the ordering of its unpriced matchups. */
-export function firstSeedCandidates(source, team) {
-  const games = source.games.filter(game => eligible(game, team) && game.homeWinProbability > 0 && game.homeWinProbability < 1);
+/** Reuse the measured direction without rerunning the pilot in the UI. */
+export function firstSeedCandidates(source, team, direction) {
+  const eligible = firstSeedGames(source, team);
+  const weights = direction ?? Object.fromEntries(eligible.filter(g => [g.home, g.away].includes(team))
+    .map(g => [g.id, g.home === team ? 1 : -1]));
+  const games = eligible.filter(g => Object.hasOwn(weights, g.id));
+  if (games.length !== Object.keys(weights).length || games.some(g => {
+    const w = weights[g.id];
+    return !finite(w) || !w || Math.abs(w) > 1 || (g.home === team && w < 0) || (g.away === team && w > 0);
+  })) return null;
   const adjustable = new Set(games);
   return { games, at(logOddsShift) {
     if (logOddsShift === 0) return { data: source, gameAdjustments: [] };
@@ -102,7 +102,7 @@ export function firstSeedCandidates(source, team) {
     const changed = source.games.map(game => {
       if (!adjustable.has(game)) return game;
       const p = game.homeWinProbability;
-      const homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(game.home === team ? -logOddsShift : logOddsShift));
+      const homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(-weights[game.id] * logOddsShift));
       const original = Object.fromEntries(FIELDS.filter(field => Object.hasOwn(game, field)).map(field => [field, game[field]]));
       const fitted = { ...original, homeWinProbability };
       gameAdjustments.push({ gameId: game.id, home: game.home, away: game.away, original, fitted });
@@ -140,8 +140,8 @@ export function applyFirstSeedCalibration(data, calibration) {
       (!quote || calibration.training?.samples !== FIRST_SEED_SAMPLES
         || calibration.training.seed !== calibration.seed
         || calibration.training.probability !== Math.round(quote.probability * FIRST_SEED_SAMPLES) / FIRST_SEED_SAMPLES)) return null;
-  const candidate = firstSeedCandidates(source, calibration.focusTeam).at(calibration.logOddsShift);
-  if (!sameAdjustments(calibration.gameAdjustments, candidate.gameAdjustments)
+  const candidate = firstSeedCandidates(source, calibration.focusTeam, calibration.direction)?.at(calibration.logOddsShift);
+  if (!candidate || !sameAdjustments(calibration.gameAdjustments, candidate.gameAdjustments)
     || !Array.isArray(calibration.changedGameIds)
     || JSON.stringify([...calibration.changedGameIds].sort()) !== JSON.stringify(candidate.gameAdjustments.map(entry => entry.gameId).sort())) return null;
   return { ...candidate.data, model: { ...source.model, firstSeedCalibration: {
@@ -206,7 +206,7 @@ function responseCalibration(source, profile, team, seed) {
   const index = count - response.firstCount;
   const logOddsShift = response.shifts[index], successes = response.validationCounts[index];
   if (!finite(logOddsShift) || !Number.isInteger(successes) || successes < 0 || successes > FIRST_SEED_VALIDATION_SAMPLES) return null;
-  const candidate = firstSeedCandidates(source, team).at(logOddsShift);
+  const candidate = firstSeedCandidates(source, team, previous.direction).at(logOddsShift);
   const frequency = count / FIRST_SEED_SAMPLES;
   return { ...previous, key: firstSeedCalibrationKey(source, { team, seed }), target, quote: { ...quote },
     logOddsShift, status: logOddsShift === 0 ? 'aligned' : 'accepted', method: 'published-quantile',

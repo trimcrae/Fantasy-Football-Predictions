@@ -560,6 +560,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
         "schemaVersion": 1, "season": season, "generatedAt": iso(now), "asOf": iso(now),
         "currentWeek": week, "sources": sources,
         "model": {"ratingSource": rating_source, "homeFieldPoints": hfa, "spreadSigma": sigma,
+                  "byeRestPoints": calibration["week18_rest"]["bye"],
                   "restPointsPerDay": rest_effect, "ratingAsOf": ratings_date, **history,
                   "ratingCenteringOffset": centering_offset,
                   "calibration": "../eliminator/calibration.json", "marketFit": fallback_detail,

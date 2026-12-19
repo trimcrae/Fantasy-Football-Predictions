@@ -1,12 +1,14 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
 import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStructureKey,
-  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261219-exchanges';
-import { snapshotKey } from './leverage.mjs?v=20261219-exchanges';
-import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261219-exchanges';
-import { relevantPathGoal } from './path-probability.mjs?v=20261219-exchanges';
-import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-exchanges';
+  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261219-race';
+import { snapshotKey } from './leverage.mjs?v=20261219-race';
+import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261219-race';
+import { relevantPathGoal } from './path-probability.mjs?v=20261219-race';
+import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-race';
 
-export const PATH_CACHE_SCHEMA_VERSION = 1;
+// V1 stores every team against the source model. V2 fingerprints each team's
+// fitted regular season separately and reserves the root baseline for the source.
+export const PATH_CACHE_SCHEMA_VERSION = 2;
 export const PATH_CACHE_MAX_GAMES = 8;
 const finiteProbability = value => Number.isFinite(value) && value >= 0 && value <= 1;
 const projectedCache = new WeakMap();
@@ -47,13 +49,13 @@ function validRow(row, teamId, samples) {
 }
 
 /**
- * A complete own-team path fixes every game affected by its No. 1 market fit.
- * Those conditional samples survive the fit; their unpicked mixture does not.
+ * Legacy entries without a terminal fingerprint are reusable only when
+ * the selected team's forced games cover the entire No. 1 adjustment.
  * Verify the source fingerprint AND that restoring only these forced probability
  * inputs recovers that fingerprint, so a rating, score, tie, or other-game change
  * can never borrow this exception.
  */
-function fittedLeafSnapshotMatches(data, payload, model, seed) {
+function legacyFittedLeavesMatch(data, payload, model, seed) {
   const fit = data.model?.firstSeedCalibration;
   if (!fit || fit.focusTeam !== model.team || fit.sourceKey !== payload.snapshotKey) return false;
   const source = sourceFirstSeedSnapshot(data);
@@ -85,7 +87,7 @@ function fittedLeafSnapshotMatches(data, payload, model, seed) {
 export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {}, seed = 20261205,
   metric = 'playoff', allowPublished = false } = {}) {
   try {
-    if (!payload || payload.schemaVersion !== PATH_CACHE_SCHEMA_VERSION || payload.season !== data?.season
+    if (!payload || ![1, PATH_CACHE_SCHEMA_VERSION].includes(payload.schemaVersion) || payload.season !== data?.season
       || payload.seed !== ((Number(seed) || 0) >>> 0)
       || !Number.isSafeInteger(payload.iterationsPerPath) || payload.iterationsPerPath < TREE_INITIAL_SAMPLES
       || !Number.isFinite(Date.parse(payload.generatedAt)) || !Array.isArray(payload.teams)) return null;
@@ -95,15 +97,20 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
     if (!entry || !Array.isArray(entry.gameIds) || entry.gameIds.length !== model.games.length
       || entry.gameIds.some((id, index) => id !== model.games[index].id)
       || !Array.isArray(entry.paths) || entry.paths.length !== 2 ** model.games.length) return null;
-    const baselineMatches = payload.snapshotKey === snapshotKey(data);
-    const leavesMatch = baselineMatches || entry.terminalInputKey === terminalPathInputKey(data, team)
-      || fittedLeafSnapshotMatches(data, payload, model, seed);
+    const legacy = payload.schemaVersion === 1;
+    const sourceSnapshotKey = legacy ? payload.snapshotKey : entry.snapshotKey;
+    if (typeof sourceSnapshotKey !== 'string' || (!legacy && typeof entry.terminalInputKey !== 'string')) return null;
+    const baselineMatches = sourceSnapshotKey === snapshotKey(data);
+    const leavesMatch = entry.terminalInputKey === terminalPathInputKey(data, team)
+      || (legacy && !entry.terminalInputKey && (baselineMatches || legacyFittedLeavesMatch(data, payload, model, seed)));
+    if (baselineMatches && !leavesMatch) return null;
     const publishedPreview = !leavesMatch && allowPublished === true
       && payload.structureKey === publishedPathStructureKey(data);
     if (!leavesMatch && !publishedPreview) return null;
     const freshness = publishedPreview ? 'published' : 'current';
     const asOf = Number.isFinite(Date.parse(payload.asOf)) ? payload.asOf : payload.generatedAt;
-    const samples = payload.iterationsPerPath, baseline = payload.baseline;
+    const samples = payload.iterationsPerPath;
+    const baseline = sourceSnapshotKey === payload.snapshotKey ? payload.baseline : entry.baseline;
     if (!baseline || baseline.iterations !== samples || !Array.isArray(baseline.teams)
       || !validRow(baseline.teams.find(row => row.id === team), team, samples)) return null;
     const nodes = terminalPathNodes(model), saved = new Map(entry.paths.map(path => [path.nodeId, path]));
@@ -147,7 +154,7 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
         deepTiebreakRate: raw.deepTiebreakRate,
         branchProbability: node.branchProbability, cumulativeProbability: node.cumulativeProbability,
         precomputed: true, publishedPreview, freshness, asOf,
-        sourceSnapshotKey: payload.snapshotKey, generatedAt: payload.generatedAt, marketKey });
+        sourceSnapshotKey, generatedAt: payload.generatedAt, marketKey });
     }
     const baselineRow = baselineMatches ? projectResult(data, { ...baseline, teams: baseline.teams.filter(row => row.id === team) },
       { baseline, picks: {}, focusTeam: team }).teams[0] : null;
@@ -166,11 +173,11 @@ export function projectPrecomputedPaths(data, payload, { team = 'BUF', picks = {
       calibration: baselineRow.calibration || null, deepTiebreakRate: baseline.deepTiebreakRate,
       expectedWins: baselineRow.expectedWins, branchProbability: 1, cumulativeProbability: 1,
       precomputed: true, publishedPreview: false, freshness: 'current', asOf,
-      sourceSnapshotKey: payload.snapshotKey, generatedAt: payload.generatedAt, marketKey } : null;
+      sourceSnapshotKey, generatedAt: payload.generatedAt, marketKey } : null;
     results.generatedAt = payload.generatedAt;
     results.freshness = freshness;
     results.asOf = asOf;
-    results.sourceSnapshotKey = payload.snapshotKey;
+    results.sourceSnapshotKey = sourceSnapshotKey;
     cachedProjections.set(projectionKey, { results, baselineRow });
     while (cachedProjections.size > 12) cachedProjections.delete(cachedProjections.keys().next().value);
     return chooseGoal(results, model, baselineRow);

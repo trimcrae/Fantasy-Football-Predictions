@@ -153,3 +153,48 @@ test('a mathematical elimination overrides an active quote without fitting or ch
   assert.deepEqual(fitted.games, data.games);
   assert.deepEqual(applyFirstSeedCalibration(data, fitted.model.firstSeedCalibration), fitted);
 });
+
+function conferenceRace() {
+  const data = fixture();
+  data.teams[1].id = 'DEN';
+  // Two contenders with identical schedules. A final head-to-head tie leaves
+  // both teams' out-of-conference results important to the race.
+  data.games = [
+    { id: 'played', home: 'BUF', away: 'DEN', week: 15, status: 'final', homeScore: 20, awayScore: 20 },
+    ...[['BUF','LA'], ['SF','DEN'], ['SF','BUF'], ['DEN','LA'], ['SF','LA']].map(([home, away], i) =>
+      ({ id: 'race' + i, home, away, week: 16 + Math.floor(i / 2), status: 'scheduled',
+        probabilitySource: i < 2 ? 'kalshi' : 'rating', homeWinProbability: .5, tieProbability: .01 })),
+  ];
+  return data;
+}
+
+test('the conference fit shares the move with a pivotal rival while posted odds and unrelated games stay fixed', () => {
+  const data = conferenceRace(), original = structuredClone(data);
+  const fitted = fitFirstSeedSnapshot(data), plan = fitted.model.firstSeedCalibration;
+  assert.equal(plan.status, 'accepted');
+  assert.deepEqual(plan.changedGameIds, ['race2', 'race3']);
+  assert.ok(fitted.games[3].homeWinProbability < .5, 'Buffalo more likely to win away');
+  assert.ok(fitted.games[4].homeWinProbability < .5, 'Denver less likely to win at home');
+  for (const i of [0, 1, 2, 5]) assert.deepEqual(fitted.games[i], data.games[i]);
+  assert.deepEqual(data, original);
+  assert.deepEqual(sourceFirstSeedSnapshot(fitted), original);
+  assert.deepEqual(applyFirstSeedCalibration(data, plan), fitted);
+  assert.equal(createSimulator(fitted, { trackImpacts: false }).run(20000).teams[0].bye, .6);
+  const posted = structuredClone(data);
+  posted.games[4].postedHomeMargin = 0;
+  assert.notEqual(firstSeedCalibrationKey(data), firstSeedCalibrationKey(posted));
+  assert.equal(applyFirstSeedCalibration(posted, plan), null);
+  const updated = structuredClone(fitted);
+  updated.games[4] = { ...updated.games[4], probabilitySource: 'kalshi', homeWinProbability: .43 };
+  assert.deepEqual(sourceFirstSeedSnapshot(updated).games[4], updated.games[4]);
+  assert.equal(applyFirstSeedCalibration(data, { ...plan, version: 2 }), null);
+});
+
+test('a rival game can anchor the seed when every game for the selected team has a price', () => {
+  const data = conferenceRace();
+  data.games[3].probabilitySource = 'moneyline';
+  const result = fitFirstSeedSnapshot(data);
+  assert.deepEqual(result.model.firstSeedCalibration.changedGameIds, ['race3']);
+  assert.deepEqual(result.games[3], data.games[3]);
+  assert.equal(result.model.firstSeedCalibration.training.probability, .6);
+});

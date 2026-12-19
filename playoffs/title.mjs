@@ -1,6 +1,6 @@
 /** Super Bowl price selection and replay. No simulations on the main thread. */
 import { futureIdentity } from './futures.mjs?v=20261219-exchanges';
-import { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
+import { snapshotKey } from './simulation-inputs.mjs?v=20261219-race';
 
 export const TITLE_VERSION = 2;
 export const TITLE_SAMPLES = 20000;

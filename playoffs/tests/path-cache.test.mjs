@@ -4,7 +4,10 @@ import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from
 import { snapshotKey } from '../leverage.mjs';
 import { projectPrecomputedPaths, terminalPathNodes, PATH_CACHE_SCHEMA_VERSION } from '../path-cache.mjs';
 import { createSimulator } from '../engine.mjs';
-import { fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
+import { fitFirstSeedSnapshot, buildFirstSeedProfile } from '../first-seed-fit.mjs';
+import { publishedFirstSeedSnapshot } from '../first-seed.mjs';
+import { withoutTitleCalibration } from '../title.mjs';
+import { buildTeamPaths } from '../build-paths.mjs';
 
 function fixture() {
   const ids = ['BUF','NE','MIA','KC','DEN'];
@@ -17,7 +20,7 @@ function fixture() {
   const row = id => ({ id, expectedWins: 1, playoff: .5, division: .5, bye: .5, conference: 0, champion: 0,
     seeds: [.5,0,0,0,0,0,0], jointCounts: [10000,0,0,10000,...Array(20).fill(0)] });
   const model = createTreeModel(data, { team: 'BUF', overview: true });
-  const payload = { schemaVersion: PATH_CACHE_SCHEMA_VERSION, season: 2026, seed: 20261205,
+  const payload = { schemaVersion: 1, season: 2026, seed: 20261205,
     generatedAt: '2026-12-05T12:01:00Z', asOf: data.generatedAt, snapshotKey: snapshotKey(data),
     iterationsPerPath: samples, baseline: { iterations: samples, teams: ids.map(row) },
     teams: [{ teamId: 'BUF', gameIds: model.games.map(game => game.id),
@@ -211,4 +214,54 @@ test('an own-game market fit reuses forced leaves with new likelihoods but never
     assert.equal(projectPrecomputedPaths(changed, payload, { team: 'BUF' }), null,
       'the own-game exception must not admit unrelated or obsolete inputs');
   }
+});
+
+test('published paths use the selected team’s regular-season fit, including rival odds and excluding playoff strength', () => {
+  const seed = 20261205, samples = 20000;
+  const data = { season: 2026, generatedAt: '2026-12-19T12:00:00Z', model: { tieProbability: 0, homeFieldPoints: 0 },
+    teams: ['BUF', 'NE', 'DEN', 'KC', 'SEA', 'LA'].map((id, i) => ({ id, rating: 0,
+      conference: i < 4 ? 'AFC' : 'NFC', division: i < 2 ? 'East' : 'West' })),
+    games: [['BUF', 'NE'], ['DEN', 'KC'], ['BUF', 'KC'], ['DEN', 'NE'], ['SEA', 'LA']].map(([home, away], i) => ({
+      id: home + away, home, away, week: i < 2 ? 17 : 16, probabilitySource: 'rating', homeWinProbability: .6,
+      ...(i < 2 ? { status: 'scheduled' } : { status: 'final', homeScore: 21, awayScore: 10 }) })),
+    futures: { schemaVersion: 1, season: 2026, quotes: [
+      { teamId: 'BUF', metric: 'bye', status: 'active', probability: .6, yesBid: .59, yesAsk: .61 },
+      { teamId: 'BUF', metric: 'champion', ticker: 'KXSB-27-BUF', eventTicker: 'KXSB-27',
+        status: 'active', probability: .2, yesBid: .19, yesAsk: .21 },
+    ] } };
+  const profile = buildFirstSeedProfile(data, { seed });
+  assert.ok(profile.calibration.changedGameIds.includes('DENKC'));
+  assert.equal(profile.titleCalibration.status, 'accepted');
+  data.model.firstSeedProfiles = { version: 1, seed, sourceKey: snapshotKey(data), teams: [profile] };
+  const regular = withoutTitleCalibration(publishedFirstSeedSnapshot(data, { seed }).data);
+  const entry = buildTeamPaths(data, 'BUF', samples, seed);
+  assert.equal(entry.snapshotKey, snapshotKey(regular));
+  assert.equal(entry.terminalInputKey, terminalPathInputKey(regular, 'BUF'));
+  const baseline = createSimulator(data, { seed, trackImpacts: false }).run(samples);
+  const payload = { schemaVersion: PATH_CACHE_SCHEMA_VERSION, seed, season: data.season, generatedAt: data.generatedAt,
+    snapshotKey: snapshotKey(data), structureKey: publishedPathStructureKey(data), baseline, iterationsPerPath: samples,
+    teams: [entry, buildTeamPaths(data, 'DEN', samples, seed)] };
+  assert.notEqual(baseline.teams[0].bye, entry.baseline.teams[0].bye);
+  assert.equal(entry.baseline.teams[0].bye, .6);
+  const saved = projectPrecomputedPaths(regular, payload);
+  assert.equal(saved.freshness, 'current');
+  assert.equal(saved.baselineResult.sourceSnapshotKey, entry.snapshotKey);
+  assert.equal(saved.baselineResult.estimates.bye.rawProbability, .6);
+  const model = createTreeModel(regular, { overview: true });
+  for (const node of terminalPathNodes(model)) {
+    const direct = createSimulator(regular, { seed, picks: node.picks, trackImpacts: false }).run(samples);
+    assert.deepEqual(entry.paths.find(path => path.nodeId === node.id).row, direct.teams[0]);
+    assert.equal(saved.get(node.key).estimates.bye.probability, direct.teams[0].bye);
+  }
+  assert.equal(projectPrecomputedPaths(data, payload), null, 'raw baseline cannot validate a fitted rival');
+  const noProfile = projectPrecomputedPaths(data, payload, { team: 'DEN' });
+  assert.equal(noProfile.freshness, 'current');
+  assert.equal(noProfile.baselineResult.sourceSnapshotKey, payload.snapshotKey);
+  const live = { ...regular, games: regular.games.map(g => g.id === 'DENKC' ? { ...g, homeWinProbability: .42 } : g) };
+  assert.equal(projectPrecomputedPaths(live, payload), null);
+  const preview = projectPrecomputedPaths(live, payload, { allowPublished: true });
+  assert.equal(preview.freshness, 'published');
+  assert.equal(preview.baselineResult, null);
+  assert.equal(preview.sourceSnapshotKey, entry.snapshotKey);
+  assert.equal(projectPrecomputedPaths(live, payload, { allowPublished: true, picks: { DENKC: 'DEN' } }), null);
 });

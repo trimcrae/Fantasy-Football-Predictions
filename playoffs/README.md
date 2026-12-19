@@ -36,7 +36,7 @@ Leverage endpoints and terminal combinations use direct conditional simulations.
 
 For phone safety, the canvas draws up to eight games (511 prefixes); every remaining week stays editable, but final combinations appear only when the complete remaining schedule fits that bound. Five games produce 32 complete combinations in one column; six games retain all 127 prefixes and 64 combinations, with 32 outcomes on each side. Both defaults fill the available phone height. Longer schedules may scroll vertically; neither layout requires horizontal scrolling.
 
-The simulator first fits the selected team's No. 1 seed probability to the current market average using its unpriced regular-season games. It then fits the team's playoff strength to its Kalshi Super Bowl price. Neither step changes a posted game price or a final score. The main page and Leverage use both adjustments. Paths covers only regular-season goals, so its forecasts depend only on the first adjustment. "Unpicked" means all picks cleared.
+The simulator first fits the selected team's No. 1 seed probability to the current market average using unpriced games that affect its conference race. It then fits the team's playoff strength to its Kalshi Super Bowl price. Neither step changes a posted game price or a final score. The main page and Leverage use both adjustments. Paths covers only regular-season goals, so its forecasts depend only on the first adjustment. "Unpicked" means all picks cleared.
 
 Every simulated combination starts with the same picks for **other teams' games** held fixed, then imposes all of the followed team's results along that path. Changing the followed team's game selections preserves these existing samples. Branches keep their positions, and alternatives stay visible in gray. Tapping an endpoint traces its branch without changing the game picks. Switching layouts preserves picks and accumulated estimates.
 
@@ -77,13 +77,13 @@ The AFC and NFC No. 1 seed baselines use only Kalshi and Polymarket. Wider bidâ€
 
 The publisher prepares No. 1 seed and Super Bowl fits for every team in `build-first-seed.mjs`. The browser reuses the saved 20,000-season baseline when inputs match. For a small No. 1 price move, it looks up the solution for that exact count of byes. Other changes trigger a fresh fit in the background worker. Changing picks or refreshing timestamps alone leaves the fit in place.
 
-The No. 1 seed market sets the starting probability. The simulator solves for a common multiplier on the selected team's win odds in its remaining unpriced games. Posted game prices, point spreads, tie chances and final scores stay fixed. The [Super Bowl fit](METHODOLOGY.md#super-bowl-starting-point) then sets the team's playoff strength using a fresh two-sided Kalshi quote. Neither fit has a point limit. Independent simulations measure sampling error.
+The No. 1 seed market sets the starting probability. The simulator measures how much each unpriced game affects the race and shares the adjustment across the selected team and its rivals. Posted game prices, point spreads, tie chances and final scores stay fixed. The [Super Bowl fit](METHODOLOGY.md#super-bowl-starting-point) then sets the team's playoff strength using a fresh two-sided Kalshi quote. Neither fit has a point limit. Independent simulations measure sampling error.
 
 The displayed baseline uses the market price. A reachable fit reproduces it to the nearest season in the initial 20,000 draws. If no games can be adjusted or the fixed inputs prevent a match, the summary shows the unpicked simulation alongside the quote. Mathematical certainties take priority. Saved win/loss paths still apply when they fix every adjusted game and the other inputs match.
 
 Completed results stay fixed. Simulations apply division and conference tiebreakers through strength of victory and strength of schedule, followed by a seeded random fallback for the deeper score-based criteria. The page reports how often that fallback was needed. Future games can tie. The postseason uses the seven-team format, division champions in seeds 1â€“4, a first-round bye for seed 1, reseeding, and a neutral-field Super Bowl.
 
-Sampled probabilities remain estimates under the published model and observed markets; mathematical certificates are identified separately. The model does not forecast future injuries or coaching decisions to rest starters. A hypothetical win changes the scenario; it does not automatically improve the team's strength rating.
+Sampled probabilities remain estimates under the published model and observed markets; mathematical certificates are identified separately. In unpriced Week 18 games, a team that has already clinched the bye in a simulated season receives the [historical rest adjustment](METHODOLOGY.md#rest-after-clinching-a-first-round-bye). Earlier picks change the chance of that happening. The model does not predict specific lineups or injuries.
 
 ## Live games
 

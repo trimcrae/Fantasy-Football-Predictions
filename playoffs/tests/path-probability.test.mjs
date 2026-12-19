@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTreeModel } from '../tree.mjs';
+import { selectedOutcomeSummary } from '../tree-ui.mjs';
 import { createPathProbabilities, conditionalPathProbability, compatiblePath, cycleRowPick,
   relevantPathGoal } from '../path-probability.mjs';
 
@@ -112,6 +113,52 @@ test('outside picks condition the metadata and preserve independent own-team pat
   close(context.conditionProbability, .01); close(context.forNode(path(model, 'W')).probability, .6);
   assert.equal(context.binaryMass, 1); assert.equal(context.omittedTieMass, 0);
   assert.throws(() => context.forNode([{ gameId: 'outside', winner: 'LA' }]), /tree schedule/);
+});
+
+test('each path uses its own Week 18 starter status, including rival picks and the separate tie chance', () => {
+  // T0 leads T4 by half a game. Only a T0 win and T4 loss in Week 17 clinch the bye.
+  const teams = Array.from({ length: 32 }, (_, i) => ({ id: `T${i}`, conference: i < 16 ? 'AFC' : 'NFC',
+    division: `D${Math.floor(i / 4)}`, rating: 0 }));
+  const ring = teams.map(t => t.id), games = [];
+  for (let week = 2; week <= 18; week++) {
+    for (let i = 0; i < 16; i++) {
+      // The finale pairs division rivals in the same conference.
+      const home = week === 18 ? teams[2 * i].id : ring[i];
+      const away = week === 18 ? teams[2 * i + 1].id : ring[31 - i];
+      const favorite = [home, away].find(id => id === 'T0' || id === 'T4');
+      const winner = week > 2 ? favorite : favorite === 'T4' ? (favorite === home ? away : home) : null;
+      games.push({ id: `w${week}-${i}`, home, away, week, homeWinProbability: week === 18 ? .8 : .6,
+        probabilitySource: 'rating', tieProbability: week === 18 ? .01 : 0,
+        ...(week >= 17 ? { status: 'scheduled' } : { status: 'final', homeScore: winner === home ? 21 : 10,
+          awayScore: winner === away ? 21 : 10 }) });
+    }
+    ring.splice(1, 0, ring.pop());
+  }
+  const data = { season: 2026, teams, games, model: { byeRestPoints: 9.6, spreadSigma: 13 } };
+  const rival = games.find(g => g.week === 17 && [g.home, g.away].includes('T4'));
+  const withPicks = picks => createTreeModel(data, { team: 'T0', overview: true, picks });
+  const model = withPicks({ [rival.id]: 'T28' }), [first, last] = model.games;
+  const [win, loss] = model.children(model.node());
+  const [ww, wl] = model.children(win), [lw] = model.children(loss);
+  const resting = ww.branchProbability, playing = .8 * .99;
+  assert.ok(resting < playing);
+  close(lw.branchProbability, playing);
+  close(resting + wl.branchProbability, .99);
+  const context = createPathProbabilities(model);
+  close(context.forNode(ww).probability, .6 * resting);
+  close(context.forNode(lw).probability, .4 * playing);
+  close(context.forNode(wl).probability, .6 * (.99 - resting));
+  close(leaves(model).reduce((sum, node) => sum + context.forNode(node).probability, 0), .99);
+  const clinched = { ...model.selectionPicks, [first.id]: 'T0' };
+  const locked = createPathProbabilities(model, { picks: clinched });
+  close(locked.forOutcome(last, 'T0'), resting);
+  close(locked.forNode(ww).probability, resting);
+  close(locked.forNode(lw).probability, 0);
+  const both = withPicks({ ...clinched, [last.id]: 'T0' });
+  close(selectedOutcomeSummary(both).likelihood, .6 * resting);
+  close(createPathProbabilities(both).forNode(ww).probability, 1);
+  const contested = withPicks({ [first.id]: 'T0', [rival.id]: 'T4' });
+  close(createPathProbabilities(contested).forOutcome(last, 'T0'), playing);
 });
 
 test('malformed paths and conflicting actual finals cannot enter a conditional calculation', () => {

@@ -1,8 +1,8 @@
-import { fingerprint, snapshotKey, SIMULATION_VERSION } from './simulation-inputs.mjs?v=20261219-title';
-export { snapshotKey } from './simulation-inputs.mjs?v=20261219-title';
-import { createSimulator } from './engine.mjs?v=20261219-title';
+import { fingerprint, snapshotKey, SIMULATION_VERSION } from './simulation-inputs.mjs?v=20261219-race';
+export { snapshotKey } from './simulation-inputs.mjs?v=20261219-race';
+import { createSimulator } from './engine.mjs?v=20261219-race';
 import { differenceInterval } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261219-exchanges';
+import { projectResult, estimateFor, estimateDifference, createAnchorReference } from './anchors.mjs?v=20261219-race';
 
 export const LEVERAGE_SCHEMA_VERSION = 2;
 export const LEVERAGE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

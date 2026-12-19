@@ -1,7 +1,7 @@
-import { createSimulator, normalCDF } from './engine.mjs?v=20261219-title';
-import { scenarioKey, snapshotKey } from './leverage.mjs?v=20261219-exchanges';
+import { createSimulator, normalCDF, week18Forecast } from './engine.mjs?v=20261219-race';
+import { scenarioKey, snapshotKey } from './leverage.mjs?v=20261219-race';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261219-exchanges';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261219-race';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);
@@ -54,16 +54,21 @@ export function normalizeTreePicks(data, picks = {}) {
 }
 
 /** Branch likelihoods include the separate tie mass, unlike a two-way moneyline. */
-export function outcomeProbability(data, game, winner) {
+export function outcomeProbability(data, game, winner, picks = {}) {
   if (![game.home, game.away, 'tie'].includes(winner)) throw new Error(`Invalid branch outcome for ${game.id}.`);
-  const ratings = new Map(data.teams.map(team => [team.id, team.rating || 0]));
-  const hfa = Number.isFinite(data.model?.homeFieldPoints) ? data.model.homeFieldPoints : 1.5;
-  const sigma = Math.max(0.1, data.model?.spreadSigma || 13.5);
-  const margin = Number.isFinite(game.homeMargin) ? game.homeMargin
-    : ratings.get(game.home) - ratings.get(game.away) + (game.neutral ? 0 : hfa);
-  const p = safeProbability(game.homeWinProbability, normalCDF(margin / sigma));
   const tie = safeProbability(game.tieProbability, safeProbability(data.model?.tieProbability, 0.005));
-  return winner === 'tie' ? tie : (1 - tie) * (winner === game.home ? p : 1 - p);
+  if (winner === 'tie') return tie;
+  const forecast = game.week === 18 ? week18Forecast(data, game, picks) : null;
+  let p = safeProbability(forecast?.homeWinProbability ?? game.homeWinProbability, null);
+  if (p === null) {
+    const ratings = new Map(data.teams.map(team => [team.id, team.rating || 0]));
+    const hfa = Number.isFinite(data.model?.homeFieldPoints) ? data.model.homeFieldPoints : 1.5;
+    const sigma = Math.max(0.1, data.model?.spreadSigma || 13.5);
+    const margin = Number.isFinite(game.homeMargin) ? game.homeMargin
+      : ratings.get(game.home) - ratings.get(game.away) + (game.neutral ? 0 : hfa);
+    p = normalCDF(margin / sigma);
+  }
+  return (1 - tie) * (winner === game.home ? p : 1 - p);
 }
 
 /**
@@ -103,7 +108,7 @@ export function createTreeModel(data, { picks = {}, team = 'BUF', seed = 2026120
       if (game.id !== games[index]?.id) throw new Error('A tree path must follow the remaining games in order.');
       if (![game.home, game.away, 'tie'].includes(step.winner)) throw new Error(`Invalid winner for ${game.id}.`);
       const outcome = step.winner === 'tie' ? 'tie' : step.winner === team ? 'win' : 'loss';
-      branchProbability = outcomeProbability(data, game, step.winner);
+      branchProbability = outcomeProbability(data, game, step.winner, merged);
       cumulativeProbability *= branchProbability;
       letters += outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : 'T';
       normalizedPath.push({ gameId: game.id, winner: step.winner, outcome });

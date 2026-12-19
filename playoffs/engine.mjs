@@ -1,5 +1,7 @@
-import { normalCDF } from './simulation-inputs.mjs?v=20261219-title';
-export { normalCDF } from './simulation-inputs.mjs?v=20261219-title';
+import { countAt } from './market-thresholds.mjs?v=20261219-seed';
+import { createByeRest } from './bye-rest.mjs?v=20261219-race';
+import { normalCDF, isInferredMatchup } from './simulation-inputs.mjs?v=20261219-race';
+export { normalCDF } from './simulation-inputs.mjs?v=20261219-race';
 /**
  * Seeded NFL season simulation for both the browser worker and Node.
  *
@@ -156,7 +158,7 @@ function prepare(data) {
     };
   });
   const prepared = { teams, n: teams.length, indexes, divisions, conferences, games,
-    future: games.filter(game => game.result === null), homeField, spreadSigma };
+    future: games.filter(game => game.result === null), homeField, spreadSigma, rest: createByeRest(data) };
   prepared.base = emptyState(prepared.n);
   games.forEach(game => {
     if (game.result !== null) applyResult(prepared, prepared.base, game, game.result);
@@ -497,10 +499,62 @@ function conferencePlayoffs(prepared, seeds, seed, iteration, conferenceIndex, h
   return alive[0];
 }
 
-function sampleGame(game, seed, iteration) {
+function sampleGame(game, seed, iteration, homeProbability = game.homeProbability) {
   const draw = randomAt(seed, iteration, game.index);
   return draw < game.tieProbability ? 0
-    : draw < game.tieProbability + (1 - game.tieProbability) * game.homeProbability ? 1 : -1;
+    : draw < game.tieProbability + (1 - game.tieProbability) * homeProbability ? 1 : -1;
+}
+
+// Week 18 can depend on earlier results, including picks. Draws retain their
+// original slots, even for out-of-order schedules. Forced outcomes always win.
+function drawSeason(prepared, outcomes, seed, iteration, forced) {
+  for (const game of prepared.future) {
+    outcomes[game.index] = forced?.get(game.index) ?? sampleGame(game, seed, iteration);
+  }
+  const rest = prepared.rest;
+  if (!rest) return;
+  const flags = rest.clinched(outcomes);
+  for (const entry of rest.games.values()) {
+    if (forced?.has(entry.index)) continue;
+    const p = flags[entry.home] ? entry.homeRest : flags[entry.away] ? entry.awayRest : null;
+    if (p !== null) outcomes[entry.index] = sampleGame(prepared.games[entry.index], seed, iteration, p);
+  }
+}
+
+// Estimate the mixture for a game card or a path prefix. Share the same early
+// results across every Week 18 game, and ignore picks made in the finale itself.
+const restForecasts = new WeakMap();
+export function week18Forecast(data, game, picks = {}) {
+  if (game.week !== 18 || !(data.model?.byeRestPoints > 0) || !isInferredMatchup(game)) return null;
+  if (!restForecasts.has(data)) {
+    const prepared = prepare(data);
+    restForecasts.set(data, { prepared, earlier: prepared.future.filter(g => data.games[g.index].week < 18),
+      cache: new Map() });
+  }
+  const { prepared, earlier, cache } = restForecasts.get(data);
+  const rest = prepared.rest, entry = rest?.games.get(game.id);
+  if (!entry) return null;
+  const forced = new Map();
+  for (const g of earlier) if (picks[g.id] !== undefined) forced.set(g.index, pickedResult(prepared, g, picks[g.id]));
+  const key = JSON.stringify([...forced]);
+  if (!cache.has(key)) {
+    const counts = new Uint32Array(prepared.n), outcomes = new Int8Array(data.games.length);
+    const open = earlier.filter(g => !forced.has(g.index));
+    for (const [index, result] of forced) outcomes[index] = result;
+    const samples = open.length ? 4096 : 1;
+    for (let i = 0; i < samples; i++) {
+      for (const g of open) outcomes[g.index] = sampleGame(g, 20261205, i);
+      const flags = rest.clinched(outcomes);
+      for (let t = 0; t < counts.length; t++) counts[t] += flags[t];
+    }
+    cache.set(key, Array.from(counts, count => count / samples));
+    if (cache.size > 128) cache.delete(cache.keys().next().value);
+  }
+  const chances = cache.get(key), { homeRest, awayRest } = entry;
+  const homeClinch = chances[entry.home], awayClinch = chances[entry.away];
+  return { homeClinch, awayClinch, homeRest, awayRest,
+    homeWinProbability: (1 - homeClinch - awayClinch) * game.homeWinProbability
+      + homeClinch * homeRest + awayClinch * awayRest };
 }
 
 /**
@@ -519,9 +573,11 @@ export function titleThresholds(data, { focusTeam = 'BUF', seed = 20261205, samp
   const conference = prepared.teams[focus].conference;
   const state = emptyState(prepared.n), fields = Object.keys(state);
   const path = { focus, threshold: -Infinity };
+  const outcomes = new Int8Array(prepared.games.length);
   for (let iteration = 0; iteration < samples; iteration++) {
     for (const key of fields) state[key].set(prepared.base[key]);
-    for (const game of prepared.future) applyResult(prepared, state, game, sampleGame(game, numericSeed, iteration));
+    drawSeason(prepared, outcomes, numericSeed, iteration);
+    for (const game of prepared.future) applyResult(prepared, state, game, outcomes[game.index]);
     const { conferences } = rank(prepared, state, numericSeed, iteration);
     if (!conferences.get(conference).includes(focus)) continue;
     const [first, second] = conferences.values();
@@ -552,7 +608,16 @@ function firstSeedEvaluator(data, focusTeam, seed) {
   function winsTiebreak(iteration) {
     // Replay all games, including the opposite conference, in the original order.
     for (const key of fields) state[key].set(base[key]);
-    for (const game of future) applyResult(prepared, state, game, outcomes[game.index]);
+    // A clinch within the focus conference already fixes the bye. Rest in
+    // the opposite conference can still change strength-of-victory tiebreaks.
+    const flags = prepared.rest?.clinched(outcomes);
+    for (const game of future) {
+      const rest = flags && (flags[game.home] || flags[game.away]) && prepared.rest.games.get(game.id);
+      const result = rest && !conference.includes(game.home)
+        ? sampleGame(game, numericSeed, iteration, flags[game.home] ? rest.homeRest : rest.awayRest)
+        : outcomes[game.index];
+      applyResult(prepared, state, game, result);
+    }
     const context = rankingContext(prepared, numericSeed, iteration);
     const leaders = best(conference, id => ratio(units[id], games[id]));
     const divisions = new Map();
@@ -617,46 +682,121 @@ export function createFirstSeedCounter(data, { focusTeam = 'BUF', seed = 2026120
 }
 
 /**
- * Minimum change in the team's log win odds for a bye in each unpicked season.
- * A loss becoming a win strictly improves its record and cannot improve any
- * rival's, so after it takes first place no later flip can cost it the bye.
- * -Infinity wins even with all losses. Infinity cannot win even with all wins.
+ * Measure actual leverage with paired draws. Toggle just one result at a time
+ * and use the full tiebreak rules, avoiding correlations from unrelated games.
+ * dP(bye)/d logit(p) = (1-tie) p (1-p) [P(bye|home) - P(bye|away)].
+ * The gradient is the smallest squared log-odds change to first order. Keep
+ * one common strength change for the focus team's unpriced schedule.
  */
-export function firstSeedThresholds(data, { focusTeam = 'BUF', seed = 20261205, samples = 20000, gameIds = [] } = {}) {
-  if (!Number.isSafeInteger(samples) || samples < 0) throw new Error('Invalid first-seed sample count.');
-  const { draw, replace, winsBye, focus, future, outcomes, numericSeed } = firstSeedEvaluator(data, focusTeam, seed);
+export function firstSeedDirection(data, { focusTeam, seed, gameIds, samples = 2048 }) {
+  const { draw, replace, winsBye, focus, future, outcomes } = firstSeedEvaluator(data, focusTeam, seed);
   const ids = new Set(gameIds);
-  const adjustable = future.filter(game => ids.has(game.id) && (game.home === focus || game.away === focus)
-    && game.homeProbability > 0 && game.homeProbability < 1).map(game => ({
-      game, win: game.home === focus ? 1 : -1,
-      logOdds: Math.log(game.homeProbability / (1 - game.homeProbability)), threshold: 0,
-    }));
-  const thresholds = new Float64Array(samples).fill(Infinity);
+  const games = future.filter(game => ids.has(game.id));
+  const swings = new Int32Array(games.length);
+  for (let i = 0; i < samples; i++) {
+    draw(i);
+    const prior = Number(winsBye(i));
+    for (let j = 0; j < games.length; j++) {
+      const game = games[j], original = outcomes[game.index];
+      if (!original) continue;
+      replace(game, -original);
+      swings[j] += original * (prior - Number(winsBye(i)));
+      replace(game, original);
+    }
+  }
+  const own = game => game.home === focus || game.away === focus;
+  const slopes = games.map(({ homeProbability: p }, j) => swings[j] * p * (1 - p));
+  let sum = 0, count = 0;
+  games.forEach((game, j) => {
+    if (own(game)) { sum += Math.abs(slopes[j]); count++; }
+  });
+  const average = count ? sum / count : 0;
+  const scale = Math.max(average, ...slopes.map(Math.abs));
+  // Even a rare team with no pivotal pilot draws can still win out.
+  const strength = average || scale || 1;
+  return Object.fromEntries(games.map((game, j) => [game.id, (own(game)
+    ? (game.home === focus ? strength : -strength) : slopes[j]) / (scale || 1)]).filter(([, w]) => w !== 0));
+}
+
+// Enumerate changes in first place as each game's log odds move along the
+// supplied direction. An own-games-only caller can stop at the first bye.
+function firstSeedTransitions(data, { focusTeam, seed, samples, direction }, recordChange) {
+  if (!Number.isSafeInteger(samples) || samples < 0) throw new Error('Invalid first-seed sample count.');
+  const { draw, replace, winsBye, future, outcomes, numericSeed } = firstSeedEvaluator(data, focusTeam, seed);
+  const entries = future.filter(game => Object.hasOwn(direction, game.id)).map(game => ({
+    game, weight: direction[game.id], win: Math.sign(direction[game.id]),
+    logOdds: Math.log(game.homeProbability / (1 - game.homeProbability)), threshold: 0,
+  }));
   const flips = [];
   for (let i = 0; i < samples; i++) {
     draw(i);
     flips.length = 0;
-    for (const entry of adjustable) {
-      const { game, win, logOdds } = entry;
-      const original = outcomes[game.index];
-      if (!original) continue; // The tie draw never changes.
+    for (const entry of entries) {
+      const { game, weight, logOdds, win } = entry, original = outcomes[game.index];
+      if (!original) continue;
       const u = randomAt(numericSeed, i, game.index);
-      // Invert u = tie + (1 - tie) * P(home wins | no tie).
-      const required = win * (Math.log((u - game.tieProbability) / (1 - u)) - logOdds);
-      // At a boundary the engine awards equality to the away team. Preserve
-      // its exact unshifted result even if inversion rounded across zero.
-      entry.threshold = original === win ? Math.min(0, required) : Math.max(Number.MIN_VALUE, required);
+      // Invert the actual draw against the home CDF, keeping ties and exact zero-shift results.
+      const threshold = (Math.log((u - game.tieProbability) / (1 - u)) - logOdds) / weight;
+      entry.threshold = original === win ? Math.min(0, threshold) : Math.max(Number.MIN_VALUE, threshold);
       replace(game, -win);
       flips.push(entry);
     }
-    if (winsBye(i)) { thresholds[i] = -Infinity; continue; }
+    let prior = Number(winsBye(i));
+    if (prior && recordChange(i, -Infinity, 1)) continue;
     flips.sort((a, b) => a.threshold - b.threshold);
     for (const { game, win, threshold } of flips) {
       replace(game, win);
-      if (winsBye(i)) { thresholds[i] = threshold; break; }
+      const current = Number(winsBye(i));
+      if (current !== prior && recordChange(i, threshold, current - prior)) break;
+      prior = current;
     }
   }
+}
+
+/** With only own games adjustable, another victory can never cost a bye. */
+export function firstSeedThresholds(data, { focusTeam = 'BUF', seed = 20261205, samples = 20000, gameIds = [] } = {}) {
+  const ids = new Set(gameIds);
+  const direction = Object.fromEntries(data.games.filter(g => ids.has(g.id) && [g.home, g.away].includes(focusTeam)
+    && g.homeWinProbability > 0 && g.homeWinProbability < 1).map(g => [g.id, g.home === focusTeam ? 1 : -1]));
+  if (!Number.isSafeInteger(samples) || samples < 0) throw new Error('Invalid first-seed sample count.');
+  const thresholds = new Float64Array(samples).fill(Infinity);
+  firstSeedTransitions(data, { focusTeam, seed, samples, direction }, (i, threshold) => {
+    thresholds[i] = threshold;
+    return true;
+  });
   return thresholds;
+}
+
+/**
+ * Opponents can exchange places in the standings. A season can therefore
+ * switch between a bye and no bye more than once along the fit direction.
+ * Record every signed change and retain the closest solution to zero.
+ */
+export function firstSeedCurve(data, { focusTeam, seed, samples, direction }) {
+  const events = [];
+  let initial = 0;
+  firstSeedTransitions(data, { focusTeam, seed, samples, direction }, (i, threshold, delta) => {
+    if (threshold === -Infinity) initial += delta;
+    else events.push({ threshold, delta });
+  });
+  events.sort((a, b) => a.threshold - b.threshold);
+  const shifts = new Map(), edges = [], counts = [initial];
+  let total = initial, min = total, max = total, lower = -Infinity;
+  for (let j = 0; ; ) {
+    const upper = events[j]?.threshold ?? Infinity;
+    const shift = lower <= 0 && upper > 0 ? 0 : lower === -Infinity ? upper - 1e-8
+      : upper === Infinity ? lower + 1e-8 : (lower + upper) / 2;
+    if (lower < upper && Math.abs(shift) < Math.abs(shifts.get(total) ?? Infinity)) shifts.set(total, shift);
+    if (j === events.length) break;
+    do { total += events[j++].delta; } while (events[j]?.threshold === upper);
+    lower = upper;
+    edges.push(upper);
+    counts.push(total);
+    min = Math.min(min, total);
+    max = Math.max(max, total);
+  }
+  return { min, max, shiftFor: count => shifts.get(count) ?? null,
+    countAt: shift => counts[countAt(edges, shift)] };
 }
 
 /**
@@ -740,11 +880,8 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
       const target = iterations + count;
       for (; iterations < target; iterations++) {
         const state = cloneState(prepared.base);
-        for (const game of prepared.future) {
-          const outcome = forced.has(game.index) ? forced.get(game.index) : sampleGame(game, numericSeed, iterations);
-          futureResults[game.index] = outcome;
-          applyResult(prepared, state, game, outcome);
-        }
+        drawSeason(prepared, futureResults, numericSeed, iterations, forced);
+        for (const game of prepared.future) applyResult(prepared, state, game, futureResults[game.index]);
         const ranking = rank(prepared, state, numericSeed, iterations);
         seasonSeeds.fill(0); postseasonStages.fill(0);
         if (ranking.context.deepTiebreak) deepTiebreakCount++;

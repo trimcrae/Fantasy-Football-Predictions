@@ -519,25 +519,41 @@ No. 1 seed baseline. The general futures fit supplies initial estimates for game
 with no posted prices. [The No. 1 fitter](first-seed-fit.mjs) then solves for
 the game odds needed to reach the market probability before applying any picks.
 
-For each unpriced game, let `p` be the team's chance of winning given that the
-game does not end in a tie. Multiply its win odds `p / (1 − p)` by the same
-positive factor `m` in every such game. The new probability is
-`m × p / (1 − p + m × p)`. This preserves the order of easier and harder
-matchups. There is no point limit. The fit leaves direct game prices, spreads,
-team ratings, tie probabilities, other teams' games and final results unchanged.
+The fit can move any unpriced, scheduled game involving a team in the same
+conference. It leaves posted prices, live estimates, spreads, team ratings,
+tie probabilities and final scores unchanged. Games entirely in the other
+conference stay fixed.
 
-[The engine](engine.mjs) draws 20,000 seasons with its usual random numbers.
-Within each draw, each eligible win or loss switches at a particular multiplier.
-Ties stay fixed. Starting with losses, flip those games to wins in order. Once
-the team earns a bye, another win cannot cost it the bye. The team improves
-its record while its opponents can only lose ground. The engine resolves ties
-for first using the same division and conference tiebreakers as the full model.
-This gives one threshold per season, including seasons where a bye is certain
-or impossible for every multiplier.
+[The engine](engine.mjs) first samples 2,048 seasons. For each eligible game,
+it compares the selected team's chance of earning the bye when the home team
+wins with its chance when the away team wins, holding the rest of the draw
+fixed. Ties contribute zero. This measures how much a rival's result actually
+matters, including any tiebreak effects.
 
-[The solver](market-thresholds.mjs) sorts the thresholds and chooses a multiplier
-that yields the market probability rounded to the nearest of 20,000 simulated
-seasons. The displayed market price keeps its full precision before formatting.
+Let `p` be the home win probability excluding ties. The signed difference
+averaged over the draws, multiplied by `p × (1 − p)`, estimates the sensitivity
+of the bye probability to the home team's log odds. A game with no measured
+effect gets no adjustment outside the selected team's schedule. The selected
+team's games share their mean sensitivity from that team's perspective, so
+they retain their order from easier to harder. For a rare team with no pivotal
+draws of its own, those games keep a common weight so a win-out can still be
+tested.
+
+The fit scales these weights together. Moving along the sensitivity vector
+minimizes the sum of squared changes in log odds in a local linear approximation
+with that common-team constraint. It does not identify unique game odds from
+one futures price. The full simulation determines how far to move. A game with
+weight `w` has home win odds `p / (1 − p) × exp(w × shift)`.
+
+For each of 20,000 draws, the engine solves for the shifts at which game
+results flip, keeping tie draws fixed. It recomputes the bye after each flip
+with the same division and conference tiebreakers. A rival's win can help or
+hurt the selected team, so the solver tracks both gains and losses of a bye.
+It keeps the solution closest to zero among the tested intervals that reproduce
+the market target, rounded to the nearest simulated season. There is no point
+limit. Each selected team has its own fit. Rival futures inform the league-wide
+rating fit, and their midpoints need not all hold simultaneously in this fit.
+
 An independent 50,000-season run checks sensitivity to sampling noise. For target
 `p`, it flags deviations exceeding the larger of 0.15 percentage points and
 `3 × sqrt(p × (1 − p) × (1/20000 + 1/50000))` in probability units. The check is
@@ -545,12 +561,11 @@ diagnostic. It cannot replace a reachable market target with the original model.
 
 If the target lies outside the simulated range, or all games have prices, the
 market remains visible alongside the unpicked model and scenario changes use that
-model. Mathematical clinches and eliminations take priority. Each selected team
-has its own fit. All teams in a single scenario share the same unweighted seasons
+model. Mathematical clinches and eliminations take priority. All teams in a single scenario share the same unweighted seasons
 and there is exactly one No. 1 seed per conference.
 
 [The publisher](build-first-seed.mjs) stores the baseline and the solved
-multipliers for nearby prices in `model.firstSeedProfiles`. It covers each
+directions and shifts for nearby prices in `model.firstSeedProfiles`. It covers each
 attainable count within one percentage point of the saved target. This window
 only controls cache size. [The browser](first-seed.mjs) can look up those
 solutions directly without interpolating or fabricating simulated counts. A
@@ -638,12 +653,33 @@ is independent JavaScript so GitHub Pages needs no running R or Python service.
 ## Simulation, ties, and interpretation
 
 Each simulation retains confirmed results, applies the user's picks, and samples the
-remaining games. Games use fixed snapshot probabilities; shared future injuries, latent
-team-strength changes, and late-season decisions to rest starters are not sampled.
-Current quoted prices can contain those expectations, but an unquoted future game does
-not receive an invented injury or rest-of-starters adjustment. Selecting a hypothetical
-win conditions the schedule and standings; it does not automatically upgrade that team's
-rating for subsequent games.
+remaining games. Picks never change the underlying team ratings. The model
+does not simulate injuries or coaching decisions.
+
+### Rest after clinching a first-round bye
+
+For each unpriced Week 18 game, [the model](bye-rest.mjs) checks the standings
+through Week 17 in that simulated season. A team qualifies if it would finish
+first even with a loss and every rival winning. For a possible tie, the check
+requires a head-to-head sweep over every possible co-leader. It conservatively
+leaves more complex tiebreaks unresolved. It never looks ahead at a Week 18
+pick or result to decide whether a team has clinched.
+
+The [historical calibration](../eliminator/calibration.json) estimates that
+teams with a bye secured closed 9.6 points below their ordinary rating in
+the final regular-season week over 2011–2025. We convert the fitted win
+probability to a margin with the inverse normal CDF and the model's spread
+scale, deduct this average effect from the clinched team's margin, and
+convert back to a win probability. This is a market-based proxy for reduced
+starter usage. It does not predict a particular lineup. The team has already
+secured the bye in these draws, so resting cannot lower its chance of earning
+the bye. Posted game lines and tie chances stay fixed.
+
+The game card and Paths use 4,096 shared draws of earlier results to estimate
+how often each side enters Week 18 with the bye secured, including earlier
+choices on that path. They mix the two win probabilities using those
+frequencies. The full simulator applies the adjustment separately within each
+draw. A picked Week 18 result overrides the draw without changing earlier odds.
 
 Two-way football moneylines usually treat a tie as a push. Accordingly,
 `homeWinProbability` is conditional on the game not ending tied. A separate constant
@@ -675,10 +711,9 @@ postseason matchups use the snapshot team strengths, including accepted futures-
 offsets; no nonexistent postseason moneyline is labelled a direct market quote.
 
 Simulation draws are seeded and aligned across scenario changes. That makes comparisons
-stable and reproducible for the same data and settings. Regular-season games are sampled
-independently at their snapshot probabilities. This assumption makes directly fixing
-selected results and simulating every other game a valid conditional calculation within
-this model. A path of unlikely upsets still receives the entire requested sample count.
+stable and reproducible for the same data and settings. The simulator draws regular-season results independently
+until the final week, when a clinched bye can affect an unpriced matchup.
+Picks impose results directly on the simulated schedule. A path of unlikely upsets still receives the entire requested sample count.
 No simulated seasons are discarded just because they failed to match that path, and
 terminal outcomes receive no additional market-prior weights.
 
@@ -812,8 +847,8 @@ with zero input probability is treated as an explicitly forced hypothetical scen
 not as ordinary conditioning on an event of positive model probability. The helper
 records those zero-probability picks separately.
 
-Both path likelihood and conditional playoff outcomes use the same fixed independent
-game-input model. The latter also applies standings, tiebreakers and the postseason.
+Both path likelihood and simulated playoff outcomes use the same game inputs,
+including any Week 18 adjustment based on earlier results. The latter also applies standings, tiebreakers and the postseason.
 Marginal futures prices do not identify a global probability for each sequence. The
 same external-game assumptions apply across all branches.
 
@@ -844,8 +879,8 @@ fingerprints, then reads the saved conditional frequencies and mathematical cert
 without starting branch workers. Own-team picks reuse the existing conditional paths.
 Each team's terminal fingerprint excludes probability inputs for its unfinished games:
 every complete leaf forces those outcomes, so changing their prices or tie probabilities
-does not change its conditional forecast. This also preserves leaf samples after the
-No. 1 fit. The unpicked baseline still requires the full fingerprint and is discarded
+does not change its conditional forecast. A change in an unforced rival game can invalidate those samples.
+The publisher uses the fitted regular-season inputs for each team. The unpicked baseline still requires the full fingerprint and is discarded
 when any simulation input changes.
 
 A separate structural fingerprint permits saved forecasts to remain visible when only
