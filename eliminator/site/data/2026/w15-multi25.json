@@ -13,7 +13,7 @@
   17,
   18
  ],
- "generated_at": "2026-12-20T14:26:10-05:00",
+ "generated_at": "2026-12-20T14:59:07-05:00",
  "ratings_source": "inpredictable",
  "n_lines_posted": 224,
  "n_priced_games": 13,
@@ -83,8 +83,8 @@
    "opp": "NE",
    "home": true,
    "neutral": false,
-   "prob": 0.8275,
-   "spread": 10.9255,
+   "prob": 0.8272,
+   "spread": 10.9138,
    "source": "moneyline",
    "kickoff": "2026-12-21T20:15:00-05:00",
    "locked": false,
@@ -109,8 +109,8 @@
    "opp": "LV",
    "home": false,
    "neutral": false,
-   "prob": 0.7173,
-   "spread": 6.6505,
+   "prob": 0.718,
+   "spread": 6.6768,
    "source": "moneyline",
    "kickoff": "2026-12-20T16:25:00-05:00",
    "locked": false,
@@ -148,8 +148,8 @@
    "opp": "DAL",
    "home": true,
    "neutral": false,
-   "prob": 0.6534,
-   "spread": 4.5642,
+   "prob": 0.658,
+   "spread": 4.7078,
    "source": "moneyline",
    "kickoff": "2026-12-20T16:25:00-05:00",
    "locked": false,
@@ -317,8 +317,8 @@
    "opp": "LA",
    "home": false,
    "neutral": false,
-   "prob": 0.3466,
-   "spread": -4.5642,
+   "prob": 0.342,
+   "spread": -4.7078,
    "source": "moneyline",
    "kickoff": "2026-12-20T16:25:00-05:00",
    "locked": false,
@@ -356,8 +356,8 @@
    "opp": "DEN",
    "home": true,
    "neutral": false,
-   "prob": 0.2827,
-   "spread": -6.6505,
+   "prob": 0.282,
+   "spread": -6.6768,
    "source": "moneyline",
    "kickoff": "2026-12-20T16:25:00-05:00",
    "locked": false,
@@ -382,8 +382,8 @@
    "opp": "KC",
    "home": false,
    "neutral": false,
-   "prob": 0.1725,
-   "spread": -10.9255,
+   "prob": 0.1728,
+   "spread": -10.9138,
    "source": "moneyline",
    "kickoff": "2026-12-21T20:15:00-05:00",
    "locked": false,
@@ -1381,7 +1381,7 @@
    "bye": 0.0,
    "locked": 0.2575,
    "out": 0.0004,
-   "points": 1.7746
+   "points": 1.7743
   },
   "CHI": {
    "bye": 0.0,
@@ -1404,26 +1404,26 @@
   "DAL": {
    "bye": 0.0,
    "locked": 0.0002,
-   "out": 0.5828,
-   "points": 0.6248
+   "out": 0.5843,
+   "points": 0.6265
   },
   "DEN": {
-   "bye": 0.0106,
+   "bye": 0.0107,
    "locked": 0.0113,
    "out": 0.0,
-   "points": 0.1803
+   "points": 0.1805
   },
   "DET": {
    "bye": 0.0,
-   "locked": 0.0492,
+   "locked": 0.0491,
    "out": 0.0,
-   "points": 0.3387
+   "points": 0.338
   },
   "GB": {
    "bye": 0.0,
    "locked": 0.0,
-   "out": 0.7526,
-   "points": 0.8055
+   "out": 0.7529,
+   "points": 0.8059
   },
   "HOU": {
    "bye": 0.0,
@@ -1441,19 +1441,19 @@
    "bye": 0.0,
    "locked": 0.1754,
    "out": 0.0,
-   "points": 1.2085
+   "points": 1.2084
   },
   "KC": {
    "bye": 0.0,
-   "locked": 0.0692,
+   "locked": 0.0693,
    "out": 0.0001,
-   "points": 0.4769
+   "points": 0.4775
   },
   "LA": {
    "bye": 0.0,
    "locked": 0.0091,
-   "out": 0.5774,
-   "points": 0.6805
+   "out": 0.5763,
+   "points": 0.6794
   },
   "LAC": {
    "bye": 0.0,
@@ -1464,8 +1464,8 @@
   "LV": {
    "bye": 0.0,
    "locked": 0.0,
-   "out": 0.9322,
-   "points": 0.9975
+   "out": 0.9323,
+   "points": 0.9976
   },
   "MIA": {
    "bye": 0.0,
@@ -1477,13 +1477,13 @@
    "bye": 0.0,
    "locked": 0.0661,
    "out": 0.0,
-   "points": 0.4557
+   "points": 0.4556
   },
   "NE": {
    "bye": 0.0,
    "locked": 0.0055,
-   "out": 0.4093,
-   "points": 0.4761
+   "out": 0.4091,
+   "points": 0.4759
   },
   "NO": {
    "bye": 0.0,
@@ -1493,9 +1493,9 @@
   },
   "NYG": {
    "bye": 0.0,
-   "locked": 0.0901,
-   "out": 0.1472,
-   "points": 0.7781
+   "locked": 0.0902,
+   "out": 0.1468,
+   "points": 0.7782
   },
   "NYJ": {
    "bye": 0.0,
@@ -1517,9 +1517,9 @@
   },
   "SEA": {
    "bye": 0.0,
-   "locked": 0.0388,
-   "out": 0.0436,
-   "points": 0.3137
+   "locked": 0.0386,
+   "out": 0.0438,
+   "points": 0.3129
   },
   "SF": {
    "bye": 0.7841,
@@ -1543,7 +1543,7 @@
    "bye": 0.0,
    "locked": 0.0031,
    "out": 0.3023,
-   "points": 0.3445
+   "points": 0.3448
   }
  },
  "horizon": 1,
@@ -1614,6 +1614,10 @@
   },
   {
    "generated_at": "2026-12-20T12:42:01-05:00",
+   "picks": ""
+  },
+  {
+   "generated_at": "2026-12-20T14:26:10-05:00",
    "picks": ""
   }
  ]
