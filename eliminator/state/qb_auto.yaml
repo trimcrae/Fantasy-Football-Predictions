@@ -8,6 +8,20 @@
   injury: concussion
   injured_week: 15
   note: 'auto: nflverse injury report, average tier'
+- team: MIA
+  player: Malik Willis
+  penalty: 3.5
+  status: questionable
+  injury: groin
+  injured_week: 15
+  note: 'auto: nflverse injury report, average tier'
+- team: NE
+  player: Tommy DeVito
+  penalty: 3.5
+  status: questionable
+  injury: chest
+  injured_week: 15
+  note: 'auto: nflverse injury report, average tier'
 - team: 'NO'
   player: Tyler Shough
   penalty: 3.5
