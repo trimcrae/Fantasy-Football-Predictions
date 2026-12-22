@@ -50,7 +50,7 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   const seed = 20261205, profile = buildFirstSeedProfile(data, { seed });
   approx(profile.calibration.target, expected);
   const saved = { ...data, model: { ...data.model,
-    firstSeedProfiles: { version: 1, seed, sourceKey: snapshotKey(data), teams: [profile] } } };
+    firstSeedProfiles: { version: 2, seed, sourceKey: snapshotKey(data), ...profile } } };
   const plan = publishedFirstSeedSnapshot(saved);
   assert.ok(plan.matched);
   assert.equal(profile.calibration.status, 'accepted');

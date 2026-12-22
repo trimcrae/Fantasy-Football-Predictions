@@ -9,11 +9,12 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { titleMarketAnchor } from './title.mjs?v=20261219-race';
+import { firstSeedDiagnostic } from './first-seed.mjs?v=20261222-league';
+import { titleMarketAnchor } from './title.mjs?v=20261222-league';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { createSimulator } from './engine.mjs?v=20261219-race';
+import { createSimulator } from './engine.mjs?v=20261222-league';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
-import { clinchedOutcomes } from './clinch.mjs?v=20261219-race';
+import { clinchedOutcomes } from './clinch.mjs?v=20261222-league';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;
@@ -239,8 +240,8 @@ function directQuote(quotes, metric, slots) {
 
 /** A market fitted into the game inputs, never a terminal probability multiplier. */
 export function firstSeedMarketAnchor(data, team) {
-  const fit = data?.model?.firstSeedCalibration;
-  if (!fit || fit.focusTeam !== team || !['accepted', 'aligned'].includes(fit.status)) return null;
+  const fit = firstSeedDiagnostic(data, team);
+  if (!fit || !['accepted', 'aligned'].includes(fit.status)) return null;
   const anchor = directQuote(cleanQuotes(data).filter(quote => quote.teamId === team), 'bye', divisionSlots(data, team));
   return anchor && Number.isFinite(fit.target) && Math.abs(anchor.probability - fit.target) < 1e-10 ? anchor.quote : null;
 }

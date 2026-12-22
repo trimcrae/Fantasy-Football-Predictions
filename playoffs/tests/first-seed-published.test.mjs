@@ -22,8 +22,8 @@ const source = { season: 2026,
 let built;
 function publication() {
   built ||= buildFirstSeedProfile(source, { team: 'BUF', seed });
-  return { ...source, model: { ...source.model, firstSeedProfiles: { version: 1,
-    sourceKey: snapshotKey(source), seed, generatedAt: '2026-12-07T21:10:00Z', teams: [built] } } };
+  return { ...source, model: { ...source.model, firstSeedProfiles: { version: 2,
+    sourceKey: snapshotKey(source), seed, generatedAt: '2026-12-07T21:10:00Z', ...built } } };
 }
 
 test('browser replay has only pure dependencies and returns the validated published baseline immediately', () => {
@@ -64,14 +64,14 @@ test('out-of-window quotes, wrong teams, changed games and new direct quotes can
   const outside = structuredClone(published); outside.futures.quotes[0].probability = .99;
   const changed = structuredClone(published); changed.games[1].homeWinProbability = .61;
   const quoted = structuredClone(published); quoted.games[0].probabilitySource = 'kalshi';
-  const malformed = structuredClone(published); malformed.model.firstSeedProfiles.teams[0].calibration.focusTeam = 'MIA';
+  const malformed = structuredClone(published); malformed.model.firstSeedProfiles.calibration.focusTeam = 'MIA';
   for (const data of [outside, changed, quoted, malformed]) {
     const result = publishedFirstSeedSnapshot(data, { team: 'BUF', seed });
     assert.equal(result.matched, false);
     assert.equal(result.baseline, null);
     assert.deepEqual(result.data.games, data.games);
   }
-  assert.equal(publishedFirstSeedSnapshot(published, { team: 'MIA', seed }).matched, false);
+  assert.deepEqual(publishedFirstSeedSnapshot(published, { team: 'MIA', seed }), publishedFirstSeedSnapshot(published, { team: 'BUF', seed }));
 });
 
 test('raw baseline validation rejects wrong effective inputs, seeds and inconsistent counts', () => {
@@ -83,12 +83,14 @@ test('raw baseline validation rejects wrong effective inputs, seeds and inconsis
   assert.equal(validateFirstSeedBaseline(result.data, broken, { seed }), null);
 });
 
-test('unchanged plans may use the shared published raw baseline without duplication', () => {
-  const noOp = buildFirstSeedProfile(source, { team: 'MIA', seed });
-  const published = { ...source, model: { ...source.model, firstSeedProfiles: { version: 1,
-    sourceKey: snapshotKey(source), seed, generatedAt: '2026-12-07T21:10:00Z', baseline: noOp.baseline,
-    teams: [{ ...noOp, baseline: { sourceKey: noOp.baseline.sourceKey, seed, shared: true } }] } } };
-  const result = publishedFirstSeedSnapshot(published, { team: 'MIA', seed });
-  assert.equal(result.matched, true); assert.equal(result.baseline, noOp.baseline);
-  assert.deepEqual(result.data.games, source.games);
+test('legacy team-specific profiles cannot reactivate a different model when changing views', () => {
+  const data = structuredClone(publication()), profile = data.model.firstSeedProfiles;
+  data.model.firstSeedProfiles = { version: 1, sourceKey: profile.sourceKey, seed,
+    teams: [{ ...profile, teamId: 'BUF' }] };
+  for (const team of ['BUF', 'MIA']) {
+    const result = publishedFirstSeedSnapshot(data, { team, seed });
+    assert.equal(result.matched, false);
+    assert.deepEqual(result.data.games, source.games);
+    assert.equal(result.baseline, null);
+  }
 });

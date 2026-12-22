@@ -54,7 +54,7 @@ test('a common fitted game model reaches the No1 quote while preserving ratings,
   assert.deepEqual(applyFirstSeedCalibration(fitted, calibration), fitted, 'reapplying an overlay never compounds it');
 });
 
-test('calibration identity ignores quote clocks but changes with source odds, target, team and seed', () => {
+test('calibration identity ignores quote clocks but changes with source odds, target and seed', () => {
   const data = fixture(), key = firstSeedCalibrationKey(data);
   const refreshed = structuredClone(data);
   refreshed.futures.quotes[0].quoteAsOf = '2026-12-07T21:10:00Z';
@@ -65,7 +65,7 @@ test('calibration identity ignores quote clocks but changes with source odds, ta
     { ...data, games: data.games.map(game => game.id === 'g1' ? { ...game, probabilitySource: 'kalshi' } : game) },
     { ...data, futures: { ...data.futures, quotes: [{ ...data.futures.quotes[0], probability: .61 }] } },
   ]) assert.notEqual(firstSeedCalibrationKey(changed), key);
-  assert.notEqual(firstSeedCalibrationKey(data, { team: 'MIA' }), key);
+  assert.equal(firstSeedCalibrationKey(data, { team: 'MIA' }), key, 'the viewer is not an input');
   assert.notEqual(firstSeedCalibrationKey(data, { seed: 7 }), key);
   const fitted = fittedFixture(), plan = fitted.model.firstSeedCalibration;
   assert.equal(firstSeedCalibrationKey(fitted), key);

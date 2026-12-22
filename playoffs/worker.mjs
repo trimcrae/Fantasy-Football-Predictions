@@ -1,11 +1,11 @@
-import { createSimulator } from './engine.mjs?v=20261219-race';
-import { fitTitleSnapshot } from './title-fit.mjs?v=20261219-race';
-import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261219-race';
+import { createSimulator } from './engine.mjs?v=20261222-league';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261222-league';
+import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261222-league';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261219-race';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261219-race';
+import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261222-league';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261222-league';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { scenarioCalibrationKey, firstSeedQuote, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261219-race';
+import { scenarioCalibrationKey, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261222-league';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.
@@ -35,7 +35,10 @@ function initialize(snapshot, nextSeed, { focusTeam = 'BUF', savedBaseline = nul
   // Construct first, so malformed data can never leave a usable old simulator.
   const nextBaseline = createSimulator(snapshot, { picks: {}, focusTeam, seed: nextSeed });
   data = snapshot; seed = nextSeed; baseline = nextBaseline;
-  baselineFocus = focusTeam; publishedBaseline = savedBaseline;
+  baselineFocus = focusTeam;
+  // Published team rows are reusable across all views. An impact vector from
+  // a legacy saved result describes only the team followed when it was made.
+  publishedBaseline = savedBaseline?.impacts?.length ? { ...savedBaseline, impacts: [] } : savedBaseline;
   // Saved results are available immediately, but do not hydrate the engine's
   // accumulator. Conditional runs/Run more create actual draws only as needed.
   if (publishedBaseline) baselineSnapshots.set(publishedBaseline.iterations, compactBaseline(publishedBaseline));
@@ -51,19 +54,17 @@ function prepareSnapshot(message) {
     throw new Error('Preparing scenarios needs a season snapshot and a team in that snapshot.');
   }
   const sourceKey = snapshotKey(source);
-  const calibrationKey = scenarioCalibrationKey(source, { team: focusTeam, seed: nextSeed });
-  // Reuse an exact plan or covered interpolation first. A live change can
+  const options = { seed: nextSeed };
+  const calibrationKey = scenarioCalibrationKey(source, options);
+  // Reuse a published plan or a nearby solved price first. A live change can
   // invalidate both. Fit the new unpicked inputs once, before any scenario,
   // path or leverage worker can use them. Never carry over a previous offset.
-  const options = { team: focusTeam, seed: nextSeed };
   const published = publishedFirstSeedSnapshot(source, options);
-  const refit = !published.matched && firstSeedQuote(published.data, focusTeam);
-  const regular = refit
-    ? fitFirstSeedSnapshot(published.data, options)
-    : published.data;
+  // A team with no quote still plays in the same fitted league as every other team.
+  const regular = published.matched ? published.data : fitFirstSeedSnapshot(published.data, options);
   const effective = regular.model?.titleCalibration ? regular : fitTitleSnapshot(regular, options);
-  const saved = validateFirstSeedBaseline(effective, message.baseline, { seed: nextSeed })
-    || validateFirstSeedBaseline(effective, published.baseline, { seed: nextSeed });
+  const saved = validateFirstSeedBaseline(effective, message.baseline, options)
+    || validateFirstSeedBaseline(effective, published.baseline, options);
   initialize(effective, nextSeed, { focusTeam, savedBaseline: saved?.result || null });
   self.postMessage({ type: 'prepared', generation: message.generation, focusTeam, sourceKey,
     calibrationKey, data: effective, baseline: publishedBaseline,
@@ -214,6 +215,13 @@ function accept(message) {
     }
   } else if (message.type === 'scenario') {
     const picks = message.picks || {};
+    // Follow the latest selection if the user switched during prepare. Once
+    // draws exist, keep that accumulator and simulate other teams' impacts
+    // separately. Only the team rows are shared across different focuses.
+    if (!baselineResult && message.focusTeam !== baselineFocus) {
+      baselineFocus = message.focusTeam;
+      baseline = createSimulator(data, { picks: {}, focusTeam: baselineFocus, seed });
+    }
     const isBaseline = Object.keys(picks).length === 0 && message.focusTeam === baselineFocus;
     const saved = (baselineResult?.iterations || 0) >= (publishedBaseline?.iterations || 0)
       ? baselineResult : publishedBaseline;

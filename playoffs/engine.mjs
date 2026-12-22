@@ -1,7 +1,7 @@
 import { countAt } from './market-thresholds.mjs?v=20261219-seed';
-import { createByeRest } from './bye-rest.mjs?v=20261219-race';
-import { normalCDF, isInferredMatchup } from './simulation-inputs.mjs?v=20261219-race';
-export { normalCDF } from './simulation-inputs.mjs?v=20261219-race';
+import { createByeRest } from './bye-rest.mjs?v=20261222-league';
+import { normalCDF, isInferredMatchup } from './simulation-inputs.mjs?v=20261222-league';
+export { normalCDF } from './simulation-inputs.mjs?v=20261222-league';
 /**
  * Seeded NFL season simulation for both the browser worker and Node.
  *
@@ -168,7 +168,7 @@ function prepare(data) {
   // Apply the title fit only after every regular-season game has been priced.
   const title = data.model?.titleCalibration;
   const playoffRatings = teams.map(team => team.rating + (title?.status === 'accepted'
-    && title.focusTeam === team.id ? finite(title.pointOffset, 0) : 0));
+    ? finite(title.offsets?.[team.id], title.focusTeam === team.id ? finite(title.pointOffset, 0) : 0) : 0));
   for (let h = 0; h < prepared.n; h++) {
     for (let a = 0; a < prepared.n; a++) {
       const margin = playoffRatings[h] - playoffRatings[a];
@@ -590,14 +590,43 @@ export function titleThresholds(data, { focusTeam = 'BUF', seed = 20261205, samp
   return thresholds;
 }
 
+// Cache seeded fields, retaining the draw index of every simulated season.
+// Rating updates replay exactly the same brackets as createSimulator, including
+// reseeding, ties in the regular season and the neutral Super Bowl.
+export function createTitleBrackets(data, { seed = 20261205, samples = 20000 } = {}) {
+  const prepared = prepare(data), state = emptyState(prepared.n), fields = Object.keys(state);
+  const outcomes = new Int8Array(prepared.games.length), brackets = [];
+  const qualified = new Uint32Array(prepared.n);
+  if (prepared.conferences.size === 2) {
+    for (let iteration = 0; iteration < samples; iteration++) {
+      for (const key of fields) state[key].set(prepared.base[key]);
+      drawSeason(prepared, outcomes, seed, iteration);
+      for (const game of prepared.future) applyResult(prepared, state, game, outcomes[game.index]);
+      const { conferences } = rank(prepared, state, seed, iteration);
+      for (const seeds of conferences.values()) {
+        brackets.push(seeds);
+        for (const team of seeds) qualified[team]++;
+      }
+    }
+  }
+  function champions(offsets) {
+    const prices = prepare({ ...data, model: { ...data.model, titleCalibration: { status: 'accepted', offsets } } });
+    const counts = new Uint32Array(prepared.n);
+    for (let j = 0; j < brackets.length; j += 2) {
+      const home = conferencePlayoffs(prices, brackets[j], seed, j / 2, 0);
+      const away = conferencePlayoffs(prices, brackets[j + 1], seed, j / 2, 1);
+      counts[superBowlWinner(prices, home, away, seed, j / 2)]++;
+    }
+    return counts;
+  }
+  return { champions, qualified, spreadSigma: prepared.spreadSigma };
+}
+
 // Only a tie for the conference's best record needs full tiebreak statistics.
 // Both the counter and the inverse calculation resolve these ties identically.
-function firstSeedEvaluator(data, focusTeam, seed) {
+function firstSeedStandings(data, seed) {
   const prepared = prepare(data);
   const { teams, base, future } = prepared;
-  const focus = prepared.indexes.get(focusTeam);
-  if (focus === undefined) throw new Error(`Unknown team ${focusTeam}.`);
-  const conference = prepared.conferences.get(teams[focus].conference);
   const numericSeed = (Number(seed) || 0) >>> 0;
   const games = base.games.slice(), units = base.units.slice();
   for (const game of future) { games[game.home]++; games[game.away]++; }
@@ -605,7 +634,7 @@ function firstSeedEvaluator(data, focusTeam, seed) {
   const state = emptyState(prepared.n);
   const fields = Object.keys(state);
 
-  function winsTiebreak(iteration) {
+  function tiebreakWinner(conference, iteration) {
     // Replay all games, including the opposite conference, in the original order.
     for (const key of fields) state[key].set(base[key]);
     // A clinch within the focus conference already fixes the bye. Rest in
@@ -630,7 +659,7 @@ function firstSeedEvaluator(data, focusTeam, seed) {
       context.divisionRanks[divisionWinner(prepared, state, ids, context)] = 1;
     }
     const champions = leaders.filter(id => context.divisionRanks[id] === 1);
-    return conferenceWinner(prepared, state, champions, context) === focus;
+    return conferenceWinner(prepared, state, champions, context);
   }
 
   function draw(iteration) {
@@ -650,18 +679,64 @@ function firstSeedEvaluator(data, focusTeam, seed) {
     outcomes[game.index] = result;
   }
 
-  function winsBye(iteration) {
-    const record = ratio(units[focus], games[focus]);
-    let tied = false;
+  function winner(conference, iteration) {
+    let leader = -1, record = -Infinity, tied = false;
     for (const id of conference) {
-      if (id === focus) continue;
       const other = ratio(units[id], games[id]);
-      if (other > record + EPSILON) return false;
-      if (Math.abs(other - record) <= EPSILON) tied = true;
+      if (other > record + EPSILON) { leader = id; record = other; tied = false; }
+      else if (Math.abs(other - record) <= EPSILON) tied = true;
     }
-    return !tied || winsTiebreak(iteration);
+    return tied ? tiebreakWinner(conference, iteration) : leader;
   }
-  return { draw, replace, winsBye, focus, future, outcomes, numericSeed };
+  return { prepared, draw, replace, winner, future, outcomes, numericSeed };
+}
+
+function firstSeedEvaluator(data, focusTeam, seed) {
+  const race = firstSeedStandings(data, seed);
+  const { prepared } = race;
+  const focus = prepared.indexes.get(focusTeam);
+  if (focus === undefined) throw new Error(`Unknown team ${focusTeam}.`);
+  const conference = prepared.conferences.get(prepared.teams[focus].conference);
+  return { ...race, focus, winsBye: iteration => race.winner(conference, iteration) === focus };
+}
+
+/**
+ * One winner per conference per draw. In a subset of the draws, reverse each
+ * adjustable game and measure the change for BOTH teams gaining/losing a bye.
+ * The same counterfactual handles cross-conference games in both races.
+ */
+export function sampleFirstSeeds(data, { seed, samples, gameIds = [], pilot = 0 }) {
+  const { prepared, draw, replace, winner, future, outcomes } = firstSeedStandings(data, seed);
+  const { teams, conferences } = prepared;
+  const ids = new Map(gameIds.map((id, j) => [id, j]));
+  const races = Array.from(conferences, ([name, members]) => ({
+    members, games: future.filter(g => ids.has(g.id) &&
+      (teams[g.home].conference === name || teams[g.away].conference === name)),
+  }));
+  const counts = new Uint32Array(teams.length);
+  const gradients = teams.map(() => new Float64Array(gameIds.length));
+  for (let i = 0; i < samples; i++) {
+    draw(i);
+    for (const { members, games } of races) {
+      const original = winner(members, i);
+      counts[original]++;
+      if (i >= pilot) continue;
+      for (const game of games) {
+        const result = outcomes[game.index];
+        if (!result) continue;
+        replace(game, -result);
+        const other = winner(members, i);
+        replace(game, result);
+        if (original === other) continue;
+        const j = ids.get(game.id), p = game.homeProbability;
+        const change = result * p * (1 - p) / pilot;
+        gradients[original][j] += change;
+        gradients[other][j] -= change;
+      }
+    }
+  }
+  return Object.fromEntries(teams.map((team, i) => [team.id,
+    { probability: counts[i] / samples, gradient: gradients[i] }]));
 }
 
 /** Cumulative unpicked No. 1 frequency for the same draws as createSimulator. */

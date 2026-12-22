@@ -1,13 +1,13 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261219-race';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261222-league';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
-import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261219-race';
-import { firstSeedQuote } from './first-seed.mjs?v=20261219-race';
+import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261222-league';
+import { firstSeedQuote } from './first-seed.mjs?v=20261222-league';
 import { anchorLabel, firstSeedDetails, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261219-race';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261219-race';
-import { clinchedOutcomes } from './clinch.mjs?v=20261219-race';
-import { snapshotKey } from './leverage.mjs?v=20261219-race';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261222-league';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261222-league';
+import { clinchedOutcomes } from './clinch.mjs?v=20261222-league';
+import { snapshotKey } from './leverage.mjs?v=20261222-league';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: '#1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -320,7 +320,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   function details() {
     const market = firstSeedQuote(state.model.data, state.model.team);
     const sources = firstSeedDetails(market, escape);
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div>${sources ? `<p>${sources}</p>` : ''}<p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>Before picks, Overall shows a matching market price when available. The #1 seed average uses only Kalshi and Polymarket. When only one exchange has a usable price, we use that quote. The market sets the baseline. Unpriced games across the conference can change based on how much each affects the race. Week 18 estimates account for teams that clinch the bye early and may rest starters. If fixed odds or results prevent a match, Unpicked model shows the simulation with all picks cleared.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div>${sources ? `<p>${sources}</p>` : ''}<p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>Before picks, Overall shows a matching market price when available. The #1 seed average uses only Kalshi and Polymarket. When only one exchange has a usable price, we use that quote. We fit unpriced games to all teams’ #1 seed prices together. Switching teams keeps the same game odds. Week 18 estimates account for teams that clinch the bye early and may rest starters. When prices conflict or fixed games prevent a match, Unpicked model shows the shared simulation with all picks cleared.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
@@ -428,7 +428,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261219-race', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261222-league', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
@@ -560,9 +560,13 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       }
       const key = contextKey();
       if (sameSelections && state.goalContext !== key && iterations >= TREE_INITIAL_SAMPLES) {
-        const goal = relevantPathGoal(projected, { teamId: state.model.team, row, picks: selections,
-          automaticGoal: state.metricHint });
-        state.goalContext = key;
+        // Shared baseline rows can arrive before impacts for the new team.
+        // Keep its saved goal (or use its outlook) until those impacts arrive.
+        const sharedBaseline = projected && !projected.impacts?.length && !Object.keys(selections).length;
+        const goal = sharedBaseline && state.precomputedMatch ? state.metric
+          : relevantPathGoal(projected, { teamId: state.model.team, row, picks: selections,
+            automaticGoal: sharedBaseline ? null : state.metricHint });
+        if (!sharedBaseline) state.goalContext = key;
         if (goal !== state.metric) {
           state.metric = goal;
           if (state.active) { state.generation++; configure(); requestLeaves(); }

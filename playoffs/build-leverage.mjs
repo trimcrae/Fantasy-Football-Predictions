@@ -3,8 +3,9 @@
 import { readFile, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLeverageJob, snapshotKey, scenarioKey, LEVERAGE_SCHEMA_VERSION } from './leverage.mjs?v=20261219-race';
-import { createAnchorReference } from './anchors.mjs?v=20261219-race';
+import { createLeverageJob, snapshotKey, scenarioKey, LEVERAGE_SCHEMA_VERSION } from './leverage.mjs?v=20261222-league';
+import { publishedFirstSeedSnapshot } from './first-seed.mjs';
+import { createAnchorReference } from './anchors.mjs?v=20261222-league';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -24,13 +25,16 @@ async function main() {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid seed.');
   const input = resolve(option('--input', `${root}/data/latest.json`));
   const output = resolve(option('--output', `${root}/data/leverage.json`));
-  const data = JSON.parse(await readFile(input, 'utf8'));
-  if (data.schemaVersion !== 1 || data.teams.length !== 32 || data.games.length !== 272) {
+  const originalText = await readFile(input, 'utf8');
+  const source = JSON.parse(originalText);
+  if (source.schemaVersion !== 1 || source.teams.length !== 32 || source.games.length !== 272) {
     throw new Error('A complete, validated regular-season snapshot is required.');
   }
+  const { data, baseline: saved } = publishedFirstSeedSnapshot(source, { seed });
   const remaining = data.games.filter(game => game.status !== 'final');
   const started = Date.now();
-  const baseline = createAnchorReference(data, { seed }).runTo(samples);
+  const baseline = saved?.result.iterations === samples ? saved.result
+    : createAnchorReference(data, { seed }).runTo(samples);
   const games = [];
   for (const game of remaining) {
     const result = createLeverageJob(data, { gameId: game.id, seed, baselineProvider: () => baseline }).run(samples);
@@ -59,8 +63,7 @@ async function main() {
   }
   // If another process refreshed the input while we calculated, do not publish
   // old charts beside the new snapshot. Browser checks the same content key.
-  const endingData = JSON.parse(await readFile(input, 'utf8'));
-  if (snapshotKey(endingData) !== payload.snapshotKey || endingData.generatedAt !== payload.asOf) {
+  if (await readFile(input, 'utf8') !== originalText) {
     throw new Error('The snapshot changed during leverage calculation; rerun against the new snapshot.');
   }
   await mkdir(dirname(output), { recursive: true });

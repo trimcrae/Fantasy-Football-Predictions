@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { publishedFirstSeedSnapshot } from '../first-seed.mjs';
 import { createLeverageJob, projectLeverageResult, LEVERAGE_SCHEMA_VERSION, LEVERAGE_GOALS,
   leverageKey, scenarioKey, snapshotKey } from '../leverage.mjs';
 
-const data = JSON.parse(readFileSync(new URL('../data/latest.json', import.meta.url), 'utf8'));
+const source = JSON.parse(readFileSync(new URL('../data/latest.json', import.meta.url), 'utf8'));
 const cache = JSON.parse(readFileSync(new URL('../data/leverage.json', import.meta.url), 'utf8'));
+// Before the shared fit existed the leverage cache used the unmodified league.
+const shared = source.model.firstSeedProfiles?.version === 2
+  ? publishedFirstSeedSnapshot(source, { seed: cache.seed }) : null;
+const data = shared?.data || source;
 const remaining = data.games.filter(game => game.status !== 'final');
 
 test('published leverage cache matches the published model inputs and includes every remaining game', () => {
+  if (shared) {
+    assert.ok(shared.matched);
+    assert.equal(shared.baseline.sourceKey, cache.snapshotKey);
+    if (shared.baseline.result.iterations === cache.iterationsPerBranch)
+      assert.deepEqual(cache.baseline.teams, shared.baseline.result.teams);
+  }
   assert.equal(cache.schemaVersion, LEVERAGE_SCHEMA_VERSION);
   assert.equal(cache.season, data.season);
   assert.equal(cache.asOf, data.generatedAt);

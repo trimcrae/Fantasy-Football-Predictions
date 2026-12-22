@@ -384,9 +384,13 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   assert.doesNotMatch(details.textContent, /Sky Bet|Betfair|Oddschecker/);
   assert.match(details.textContent, /Polymarket 66% · 33.3% weight · 56–76¢ bid–ask · Dec 13/);
   assert.deepEqual(details.querySelectorAll('a').map(a => a.getAttribute('href')), [poly.url]);
-  const fitted = { ...data, model: { ...data.model, firstSeedCalibration: {
-    focusTeam: 'BUF', status: 'aligned', target: firstSeedQuote(data, 'BUF').probability } } };
-  view.update({ data: fitted });
+  assert.match(details.textContent, /Switching teams keeps the same game odds/);
+  const target = firstSeedQuote(data, 'BUF').probability;
+  const jointFit = status => ({ ...data, model: { ...data.model, firstSeedCalibration: {
+    focusTeam: null, status: 'joint', byTeam: { BUF: { status, target }, MIA: { status: 'accepted', target: .2 } } } } });
+  view.update({ data: jointFit('compromise') });
+  assert.equal(source(), 'Market average · Unpicked model 62%');
+  view.update({ data: jointFit('aligned') });
   assert.equal(source(), 'Market average');
   view.update({ picks: { g1: 'BUF' } });
   view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .72 }) });
@@ -402,6 +406,9 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
 
 test('the largest available game swing chooses the relevant goal and keeps it stable while sampling', async t => {
   const view = harness(t), row = scenarioRow();
+  view.explorer.updateScenario({ row, result: { teams: [row], impacts: [] }, iterations: 20000, picks: {} });
+  await flushPaint();
+  assert.equal(view.query('[data-path-goal]').textContent, 'Playoffs', 'shared rows use the new team’s own outlook until its impacts arrive');
   const impact = { gameId: 'g1', homeSamples: 1000, awaySamples: 1000,
     homePlayoff: .95, awayPlayoff: .85, homeDivision: .8, awayDivision: .1, homeBye: .5, awayBye: .4 };
   view.explorer.updateScenario({ row, result: { teams: [row], impacts: [impact] }, iterations: 20000, picks: {} });

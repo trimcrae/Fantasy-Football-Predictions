@@ -83,11 +83,11 @@ test('metadata-only snapshots preserve the full simulation fingerprint and malfo
   assert.equal(mergeSeasonSnapshot(current, current, { now: NOW }).snapshotChanged, false);
 });
 
-test('new saved calibration arrives without changing source observation times', () => {
+test('new shared calibration arrives without changing source observation times', () => {
   const current = fixture(), incoming = structuredClone(current);
   delete current.model.firstSeedProfiles;
-  incoming.model.firstSeedProfiles = { version: 1, season: current.season,
-    sourceKey: simulationFingerprint(current), generatedAt: stamp(NOW), teams: [] };
+  incoming.model.firstSeedProfiles = { version: 2, seed: 20261205,
+    sourceKey: simulationFingerprint(current), generatedAt: stamp(NOW) };
   const result = mergeSeasonSnapshot(current, incoming, { now: NOW });
   assert.equal(result.snapshotChanged, true);
   assert.equal(result.data.generatedAt, current.generatedAt);
@@ -97,6 +97,7 @@ test('new saved calibration arrives without changing source observation times', 
   assert.equal(simulationFingerprint(result.data), simulationFingerprint(current));
   assert.equal(mergeSeasonSnapshot(result.data, incoming, { now: NOW }).snapshotChanged, false);
   for (const mutate of [
+    data => { data.model.firstSeedProfiles.version = 1; },
     data => { data.model.firstSeedProfiles.sourceKey = 'wrong-inputs'; },
     data => { data.model.firstSeedProfiles.generatedAt = stamp(NOW + 120000); },
     data => { data.generatedAt = stamp(NOW - 1200000); },

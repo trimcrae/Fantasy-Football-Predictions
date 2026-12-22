@@ -4,7 +4,7 @@ import { createSimulator } from '../engine.mjs';
 import { buildFirstSeedProfile } from '../first-seed-fit.mjs';
 import { publishedFirstSeedSnapshot, replayScenarioModel, scenarioCalibrationKey } from '../first-seed.mjs';
 import { snapshotKey } from '../simulation-inputs.mjs';
-import { applyTitleCalibration, titleMarketAnchor, titleQuote, TITLE_SAMPLES } from '../title.mjs';
+import { applyTitleCalibration, titleCalibrationKey, titleDiagnostic, titleMarketAnchor, titleQuote, TITLE_SAMPLES } from '../title.mjs';
 import { fitTitleSnapshot } from '../title-fit.mjs';
 
 const options = { team: 'BUF', seed: 20261205 };
@@ -45,7 +45,8 @@ test('Bills loss used to exceed the quote despite hurting their chances within t
   assert.equal(raw.bye, baseline.bye);
   assert.equal(rawLoss.bye, afterLoss.bye);
   assert.deepEqual(fitTitleSnapshot(fitted), fitted);
-  assert.deepEqual(fitTitleSnapshot(fitted, { team: 'DEN' }), source);
+  assert.deepEqual(fitTitleSnapshot(fitted, { team: 'DEN' }), fitted);
+  assert.deepEqual(applyTitleCalibration(source, fit, { team: 'DEN' }), fitted);
 });
 
 test('only one active two-sided Kalshi title midpoint for this team and season can drive a fit', () => {
@@ -88,7 +89,7 @@ test('a market cannot award the title to a team that missed the playoffs', () =>
 
 test('published title baselines replay only with matching prices, inputs and validation', () => {
   const source = fixture(), plan = buildFirstSeedProfile(source);
-  source.model.firstSeedProfiles = { version: 1, seed: options.seed, sourceKey: snapshotKey(source), teams: [plan] };
+  source.model.firstSeedProfiles = { version: 2, seed: options.seed, sourceKey: snapshotKey(source), ...plan };
   const first = publishedFirstSeedSnapshot(source);
   assert.equal(first.matched, true);
   assert.equal(first.baseline.result.teams[0].champion, .195);
@@ -114,4 +115,68 @@ test('published title baselines replay only with matching prices, inputs and val
   assert.equal(repriced.data.model.titleCalibration, undefined);
   source.futures.quotes = [];
   assert.equal(publishedFirstSeedSnapshot(source).baseline, null);
+});
+
+function addTitlePrice(data, teamId, probability) {
+  data.futures.quotes.push({ ...data.futures.quotes[0], teamId, ticker: 'KXSB-27-' + teamId,
+    probability, yesBid: probability - .005, yesAsk: probability + .005 });
+}
+
+test('one postseason model fits every quoted team and replays identically across team selections', () => {
+  const source = fixture();
+  addTitlePrice(source, 'DEN', .25);
+  const fitted = fitTitleSnapshot(source, options), fit = fitted.model.titleCalibration;
+  const denver = { ...options, team: 'DEN' };
+  assert.deepEqual(fitTitleSnapshot(source, denver), fitted);
+  assert.deepEqual(applyTitleCalibration(source, fit, denver), fitted);
+  assert.notEqual(snapshotKey(fitted), snapshotKey(source));
+  assert.deepEqual(fitted.games, source.games);
+  assert.deepEqual(fitted.teams, source.teams);
+  assert.equal(titleDiagnostic(fitted, 'CHI'), null);
+  const forecast = data => createSimulator(data, { trackImpacts: false }).run(TITLE_SAMPLES).teams;
+  const prior = forecast(source), result = forecast(fitted);
+  assert.ok(Math.abs(result.reduce((sum, t) => sum + t.champion, 0) - 1) < 1e-12);
+  for (const [i, team] of result.entries()) {
+    assert.equal(team.bye, prior[i].bye);
+    const record = titleDiagnostic(fitted, source.teams[i].id);
+    if (!record) continue;
+    assert.equal(record.training.sourceProbability, prior[i].champion);
+    assert.equal(record.training.probability, team.champion);
+    assert.equal(record.training.goal, source.futures.quotes[i].probability);
+    assert.ok(Math.abs(record.training.residual) < .001);
+    assert.ok(record.validation.passed);
+  }
+  assert.deepEqual(Object.keys(fit.offsets), ['BUF', 'DEN']);
+  const tampered = structuredClone(fit);
+  tampered.offsets.DEN += 1;
+  assert.equal(applyTitleCalibration(source, tampered, options), null);
+  const key = titleCalibrationKey(source);
+  source.futures.quotes.reverse();
+  assert.equal(titleCalibrationKey(source), key);
+  assert.deepEqual(applyTitleCalibration(source, fit, options).model.titleCalibration, fit);
+  source.futures.quotes[0].stale = true;
+  assert.notEqual(titleCalibrationKey(source), key);
+  assert.equal(applyTitleCalibration(source, fit, options), null);
+});
+
+test('incompatible league midpoints share the residual and keep one champion per draw', () => {
+  const source = fixture();
+  addTitlePrice(source, 'DEN', .20);
+  addTitlePrice(source, 'CHI', .30);
+  addTitlePrice(source, 'SF', .405);
+  const fitted = fitTitleSnapshot(source);
+  const result = createSimulator(fitted, { trackImpacts: false }).run(TITLE_SAMPLES).teams;
+  let total = 0;
+  for (const [index, quote] of source.futures.quotes.entries()) {
+    const row = titleDiagnostic(fitted, quote.teamId);
+    // 110% total, with ample room to subtract 2.5 percentage points from each quote.
+    assert.equal(row.status, 'approximate');
+    assert.ok(Math.abs(row.training.goal - (quote.probability - .025)) < 1e-10);
+    assert.ok(Math.abs(row.training.residual + .025) < .001);
+    assert.equal(row.training.probability, result[index].champion);
+    assert.equal(titleMarketAnchor(fitted, quote.teamId), null);
+    total += row.training.probability;
+  }
+  assert.ok(Math.abs(total - 1) < 1e-12);
+  assert.deepEqual(applyTitleCalibration(source, fitted.model.titleCalibration), fitted);
 });

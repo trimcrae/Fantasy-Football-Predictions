@@ -1,10 +1,10 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
-import { titleQuote, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261219-race';
+import { titleCalibrationKey, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261222-league';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { snapshotKey, isInferredMatchup } from './simulation-inputs.mjs?v=20261219-race';
+import { snapshotKey, isInferredMatchup } from './simulation-inputs.mjs?v=20261222-league';
 
-export const FIRST_SEED_CALIBRATION_VERSION = 3;
-export const FIRST_SEED_PROFILE_VERSION = 1;
+export const FIRST_SEED_CALIBRATION_VERSION = 4;
+export const FIRST_SEED_PROFILE_VERSION = 2;
 export const FIRST_SEED_SAMPLES = 20000;
 export const FIRST_SEED_VALIDATION_SAMPLES = 50000;
 const DEFAULT_SEED = 20261205;
@@ -17,8 +17,12 @@ const seedValue = seed => (Number(seed) || 0) >>> 0;
 export function firstSeedQuote(data, team) {
   const futures = data?.futures;
   if (futures?.schemaVersion !== 1 || futures.season !== data.season || !Array.isArray(futures.quotes)) return null;
+  return chooseSeedQuote(marketQuotes(futures), team);
+}
+
+function chooseSeedQuote(quotes, team) {
   const metrics = ['bye', 'seed1', 'seedLe1'];
-  return marketQuotes(futures).filter(quote => quote?.teamId === team && metrics.includes(quote.metric)
+  return quotes.filter(quote => quote?.teamId === team && metrics.includes(quote.metric)
     && quote.status === 'active' && probability(quote.probability))
     .sort((a, b) => metrics.indexOf(a.metric) - metrics.indexOf(b.metric)
       || String(b.quoteAsOf || '').localeCompare(String(a.quoteAsOf || ''))
@@ -44,7 +48,7 @@ export function sourceFirstSeedSnapshot(data) {
   const calibration = data?.model?.firstSeedCalibration;
   if (!calibration) return data;
   // Older overlays can be restored, never reused for a new fit.
-  const adjustments = new Map([1, 2, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
+  const adjustments = new Map([1, 2, 3, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
     && Array.isArray(calibration.gameAdjustments)
     ? calibration.gameAdjustments.filter(validAdjustment).map(entry => [entry.gameId, entry]) : []);
   const games = data.games.map(game => {
@@ -63,26 +67,63 @@ export function sourceFirstSeedSnapshot(data) {
   return { ...data, model, games };
 }
 
-/** Numeric price/input identity: quote retrieval clocks do not trigger a fit. */
-export function firstSeedCalibrationKey(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
-  const source = sourceFirstSeedSnapshot(data), quote = firstSeedQuote(source, team);
-  const eligibleIds = firstSeedGames(source, team).map(game => game.id).sort();
-  return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${encodeURIComponent(team)}:${seedValue(seed)}:${quote?.probability ?? 'none'}:${JSON.stringify(eligibleIds)}`;
+// Every fitted price and every adjustable game is an input, regardless of
+// which row is selected. Quote timestamps alone must not discard a fit.
+export function firstSeedMarkets(data) {
+  const futures = data.futures;
+  if (futures?.schemaVersion !== 1 || futures.season !== data.season || !Array.isArray(futures.quotes)) return [];
+  const quotes = marketQuotes(futures);
+  return data.teams.map(t => chooseSeedQuote(quotes, t.id)).filter(Boolean)
+    .sort((a, b) => a.teamId.localeCompare(b.teamId));
 }
 
-/** Only numerical changes to either target require preparing a new scenario model. */
-export function scenarioCalibrationKey(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
-  const key = firstSeedCalibrationKey(data, { team, seed }), quote = titleQuote(data, team);
-  return quote ? key + ':title:' + quote.probability : key;
+export function firstSeedDiagnostic(data, team) {
+  const fit = data?.model?.firstSeedCalibration;
+  return fit?.byTeam?.[team] ?? (fit?.focusTeam === team ? fit : null);
 }
 
-/** Reapply the two independent plans in order to current games and quote metadata. */
-export function replayScenarioModel(data, model, { team, seed }) {
+export function firstSeedUncertainty(quote) {
+  const width = quote.yesAsk - quote.yesBid;
+  return Number.isFinite(width) && width > 0 ? Math.max(.005, width / 2) : .005;
+}
+
+export function firstSeedCalibrationKey(data, { seed = DEFAULT_SEED } = {}) {
+  const source = sourceFirstSeedSnapshot(data), markets = firstSeedMarkets(source);
+  const prices = markets.map(q => [q.teamId, q.probability, markets.length > 1 ? firstSeedUncertainty(q) : null]);
+  const games = source.games.filter(isInferredMatchup).map(game => game.id).sort();
+  return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${seedValue(seed)}:${JSON.stringify([prices, games])}`;
+}
+
+export function scenarioCalibrationKey(data, { seed = DEFAULT_SEED } = {}) {
+  const key = firstSeedCalibrationKey(data, { seed }), titles = titleCalibrationKey(data);
+  return titles === 'none' ? key : key + ':title:' + titles;
+}
+
+/** Replay only when all league inputs still match, refreshing the quote metadata. */
+export function replayScenarioModel(data, model, { team, seed = DEFAULT_SEED } = {}) {
   const seedFit = model?.firstSeedCalibration;
-  if (seedFit && (seedFit.focusTeam !== team || seedFit.seed !== seedValue(seed))) return null;
+  if (seedFit && seedFit.seed !== seedValue(seed)) return null;
   const regular = seedFit ? applyFirstSeedCalibration(data, seedFit) : sourceFirstSeedSnapshot(data);
   if (!regular) return null;
-  return model?.titleCalibration ? applyTitleCalibration(regular, model.titleCalibration, { team, seed }) : regular;
+  if (model?.titleCalibration) return applyTitleCalibration(regular, model.titleCalibration, { team, seed });
+  return titleCalibrationKey(regular) === 'none' ? regular : null;
+}
+
+/** Apply one vector of home log-odds changes to the unpriced schedule. */
+export function applySeedShifts(source, shifts) {
+  if (!shifts || typeof shifts !== 'object' || Array.isArray(shifts)) return null;
+  const gameAdjustments = [];
+  const games = source.games.map(game => {
+    if (!Object.hasOwn(shifts, game.id) || !isInferredMatchup(game) || !finite(shifts[game.id])) return game;
+    const p = game.homeWinProbability;
+    const homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(-shifts[game.id]));
+    const original = Object.fromEntries(FIELDS.filter(field => Object.hasOwn(game, field)).map(field => [field, game[field]]));
+    const fitted = { ...original, homeWinProbability };
+    gameAdjustments.push({ gameId: game.id, home: game.home, away: game.away, original, fitted });
+    return { ...game, ...fitted };
+  });
+  if (gameAdjustments.length !== Object.keys(shifts).length) return null;
+  return { data: gameAdjustments.length ? { ...source, games } : source, gameAdjustments };
 }
 
 /** Reuse the measured direction without rerunning the pilot in the UI. */
@@ -95,20 +136,9 @@ export function firstSeedCandidates(source, team, direction) {
     const w = weights[g.id];
     return !finite(w) || !w || Math.abs(w) > 1 || (g.home === team && w < 0) || (g.away === team && w > 0);
   })) return null;
-  const adjustable = new Set(games);
   return { games, at(logOddsShift) {
-    if (logOddsShift === 0) return { data: source, gameAdjustments: [] };
-    const gameAdjustments = [];
-    const changed = source.games.map(game => {
-      if (!adjustable.has(game)) return game;
-      const p = game.homeWinProbability;
-      const homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(-weights[game.id] * logOddsShift));
-      const original = Object.fromEntries(FIELDS.filter(field => Object.hasOwn(game, field)).map(field => [field, game[field]]));
-      const fitted = { ...original, homeWinProbability };
-      gameAdjustments.push({ gameId: game.id, home: game.home, away: game.away, original, fitted });
-      return { ...game, ...fitted };
-    });
-    return { data: { ...source, games: changed }, gameAdjustments };
+    return applySeedShifts(source, logOddsShift === 0 ? {} :
+      Object.fromEntries(games.map(game => [game.id, weights[game.id] * logOddsShift])));
   } };
 }
 
@@ -124,16 +154,37 @@ function sameAdjustments(left, right) {
   });
 }
 
+function replayJoint(source, fit, markets) {
+  if (fit.focusTeam !== null || markets.length < 2 || !fit.byTeam
+    || Object.keys(fit.byTeam).length !== markets.length) return null;
+  const candidate = applySeedShifts(source, fit.shifts);
+  if (!candidate || !sameAdjustments(fit.gameAdjustments, candidate.gameAdjustments)
+    || JSON.stringify(fit.changedGameIds) !== JSON.stringify(candidate.gameAdjustments.map(entry => entry.gameId))
+    || snapshotKey(candidate.data) !== fit.effectiveKey) return null;
+  const byTeam = {};
+  for (const quote of markets) {
+    const row = fit.byTeam[quote.teamId], training = row?.training;
+    if (!row || row.target !== quote.probability || !['accepted', 'aligned', 'compromise', 'mathematical', 'no-eligible-games'].includes(row.status)
+        || training?.seed !== fit.seed || training.samples !== FIRST_SEED_SAMPLES || !probability(training.probability)
+        || !probability(row.validation?.probability) || row.validation.samples !== FIRST_SEED_VALIDATION_SAMPLES
+        || (['accepted', 'aligned'].includes(row.status) && training.probability !== Math.round(row.target * FIRST_SEED_SAMPLES) / FIRST_SEED_SAMPLES)) return null;
+    byTeam[quote.teamId] = { ...row, quote: { ...quote } };
+  }
+  return { ...candidate.data, model: { ...source.model, firstSeedCalibration: { ...fit, byTeam } } };
+}
+
 /** Replay a valid plan exactly, keeping the latest source/quote metadata. */
 export function applyFirstSeedCalibration(data, calibration) {
   const source = sourceFirstSeedSnapshot(data);
-  if (!calibration || calibration.version !== FIRST_SEED_CALIBRATION_VERSION || !STATUSES.has(calibration.status)
-      || !source.teams.some(team => team.id === calibration.focusTeam)
+  if (!calibration || calibration.version !== FIRST_SEED_CALIBRATION_VERSION
       || !Number.isInteger(calibration.seed) || calibration.seed < 0 || calibration.seed > 0xffffffff
       || calibration.sourceKey !== snapshotKey(source)
-      || calibration.key !== firstSeedCalibrationKey(source, { team: calibration.focusTeam, seed: calibration.seed })
-      || !finite(calibration.logOddsShift)) return null;
-  const quote = firstSeedQuote(source, calibration.focusTeam);
+      || calibration.key !== firstSeedCalibrationKey(source, { seed: calibration.seed })) return null;
+  const markets = firstSeedMarkets(source);
+  if (calibration.status === 'joint') return replayJoint(source, calibration, markets);
+  const quote = markets[0] ?? null;
+  if (!STATUSES.has(calibration.status) || markets.length > 1 || (quote?.teamId ?? null) !== calibration.focusTeam
+      || !finite(calibration.logOddsShift) || (!quote && calibration.status !== 'no-quote')) return null;
   if (calibration.target !== (quote?.probability ?? null)) return null;
   if ((calibration.status === 'accepted') !== (calibration.logOddsShift !== 0)) return null;
   if (['accepted', 'aligned'].includes(calibration.status) &&
@@ -191,6 +242,7 @@ export function firstSeedValidation(target, seed, sourceProbability, frequency) 
 /** Look up a previously solved count. Never interpolate the old probabilities. */
 function responseCalibration(source, profile, team, seed) {
   const previous = profile.calibration, response = profile.response, quote = firstSeedQuote(source, team);
+  if (firstSeedMarkets(source).length !== 1 || previous?.focusTeam !== team) return null;
   if (!quote || previous?.version !== FIRST_SEED_CALIBRATION_VERSION
     || !['accepted', 'aligned'].includes(previous.status) || !previous.validation
     || response?.anchorKey !== previous.key || !Number.isInteger(response.firstCount)
@@ -217,20 +269,18 @@ function responseCalibration(source, profile, team, seed) {
 }
 
 /** Instant replay of an exact published plan or a nearby solved probability. */
-export function publishedFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_SEED } = {}) {
+export function publishedFirstSeedSnapshot(data, { team, seed = DEFAULT_SEED } = {}) {
   const source = sourceFirstSeedSnapshot(data), numericSeed = seedValue(seed), collection = source.model?.firstSeedProfiles;
   const unavailable = reason => ({ data: source, baseline: null, matched: false, reason });
   if (!collection || collection.version !== FIRST_SEED_PROFILE_VERSION || collection.seed !== numericSeed
-    || !Array.isArray(collection.teams)) return unavailable('missing-profile');
+    || !collection.calibration) return unavailable('missing-profile');
   if (collection.sourceKey !== snapshotKey(source)) return unavailable('source-changed');
-  const profiles = collection.teams.filter(entry => entry?.teamId === team);
-  if (profiles.length !== 1) return unavailable('missing-profile');
-  const profile = profiles[0];
-  if (profile.calibration?.focusTeam !== team || profile.calibration.seed !== numericSeed
-    || profile.calibration.sourceKey !== collection.sourceKey) return unavailable('invalid-profile');
+  const profile = collection;
+  if (profile.calibration.seed !== numericSeed || profile.calibration.sourceKey !== collection.sourceKey)
+    return unavailable('invalid-profile');
   let effective = applyFirstSeedCalibration(source, profile.calibration), reason = 'published';
   if (!effective) {
-    const calibration = responseCalibration(source, profile, team, numericSeed);
+    const calibration = responseCalibration(source, profile, profile.calibration.focusTeam, numericSeed);
     if (!calibration) return unavailable('outside-published-response');
     effective = applyFirstSeedCalibration(source, calibration); reason = 'published-quantile';
   }
@@ -240,9 +290,6 @@ export function publishedFirstSeedSnapshot(data, { team = 'BUF', seed = DEFAULT_
   if (profile.titleCalibration) {
     effective = applyTitleCalibration(effective, profile.titleCalibration, { team, seed: numericSeed }) || effective;
   }
-  let wrapper = profile.baseline;
-  if (wrapper?.shared === true) wrapper = wrapper.sourceKey === collection.baseline?.sourceKey
-    && wrapper.seed === collection.baseline?.seed ? collection.baseline : null;
-  const baseline = validateFirstSeedBaseline(effective, wrapper, { seed: numericSeed });
+  const baseline = validateFirstSeedBaseline(effective, profile.baseline, { seed: numericSeed });
   return { data: effective, baseline, matched: true, reason };
 }

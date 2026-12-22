@@ -1,13 +1,13 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
 import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStructureKey,
-  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261219-race';
-import { snapshotKey } from './leverage.mjs?v=20261219-race';
-import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261219-race';
-import { relevantPathGoal } from './path-probability.mjs?v=20261219-race';
-import { firstSeedCalibrationKey, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261219-race';
+  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261222-league';
+import { snapshotKey } from './leverage.mjs?v=20261222-league';
+import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261222-league';
+import { relevantPathGoal } from './path-probability.mjs?v=20261222-league';
+import { applyFirstSeedCalibration, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261222-league';
 
-// V1 stores every team against the source model. V2 fingerprints each team's
-// fitted regular season separately and reserves the root baseline for the source.
+// New V2 publications share one fitted snapshot and baseline. Older V2 files
+// can have different snapshot keys and must not borrow the root baseline.
 export const PATH_CACHE_SCHEMA_VERSION = 2;
 export const PATH_CACHE_MAX_GAMES = 8;
 const finiteProbability = value => Number.isFinite(value) && value >= 0 && value <= 1;
@@ -57,10 +57,10 @@ function validRow(row, teamId, samples) {
  */
 function legacyFittedLeavesMatch(data, payload, model, seed) {
   const fit = data.model?.firstSeedCalibration;
-  if (!fit || fit.focusTeam !== model.team || fit.sourceKey !== payload.snapshotKey) return false;
+  if (!fit || fit.sourceKey !== payload.snapshotKey || fit.seed !== ((Number(seed) || 0) >>> 0)) return false;
   const source = sourceFirstSeedSnapshot(data);
-  if (snapshotKey(source) !== payload.snapshotKey
-      || fit.key !== firstSeedCalibrationKey(source, { team: model.team, seed })) return false;
+  const replay = applyFirstSeedCalibration(source, fit);
+  if (!replay || snapshotKey(replay) !== snapshotKey(data)) return false;
   const sourceGames = new Map(source.games.map(game => [game.id, game]));
   const forced = new Set(model.games.map(game => game.id));
   let changed = false;

@@ -1,5 +1,6 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261219-race';
-import { firstSeedMarketAnchor, futuresKey } from './anchors.mjs?v=20261219-race';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261222-league';
+import { futuresKey } from './anchors.mjs?v=20261222-league';
+import { firstSeedDiagnostic, firstSeedQuote } from './first-seed.mjs?v=20261222-league';
 import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
@@ -103,9 +104,11 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     const providers = [...new Set(liveInputs.map(g => ['kalshi', 'kalshi-live'].includes(g.probabilitySource) ? 'Kalshi' : 'ESPN fallback'))].join(' / ');
     const hasFutures = context.data.futures?.quotes?.length > 0;
     const futureTimes = (context.data.futures?.quotes || []).map(quote => quote.quoteAsOf).filter(Boolean).sort();
-    const seed = firstSeedMarketAnchor(context.data, context.team);
-    const futuresCaption = seed ? `${context.team} #1 seed · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}`
-      : hasFutures ? `Futures · Market-informed model${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures · Model estimates';
+    const seed = firstSeedQuote(context.data, context.team), fit = firstSeedDiagnostic(context.data, context.team);
+    const comparison = fit?.status === 'compromise' && Number.isFinite(fit.training?.probability)
+      ? ` · Unpicked model ${formatPercent(fit.training.probability, { samples: fit.training.samples })}` : '';
+    const futuresCaption = seed ? `${context.team} #1 seed · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${comparison}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}`
+      : hasFutures ? `Futures · Shared league model${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures · Model estimates';
     const sourceCaption = liveInputs.length ? `Games: ${providers} / fitted model` : 'Games: market-fitted model / Inpredictable';
     const minSamples = Math.min(...rows.map(r => r.samples));
     const titleLines = mobile ? wrapText(title, 20, width - 46) : [title];

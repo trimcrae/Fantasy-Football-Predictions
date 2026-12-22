@@ -13,7 +13,7 @@
  * https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_An_Overview.PDF
  */
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261219-race';
+import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261222-league';
 
 export const CALIBRATION_DEFAULTS = Object.freeze({
   steps: 60, samples: 4000, validationSamples: 30000,

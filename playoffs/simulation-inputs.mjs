@@ -33,6 +33,7 @@ export function fingerprint(value) {
 export function snapshotKey(data) {
   const title = data.model?.titleCalibration;
   const inputs = {
+    postseasonOffsets: title?.status === 'accepted' ? title.offsets : undefined,
     postseasonOffset: title?.status === 'accepted' && title.pointOffset
       ? [title.focusTeam, title.pointOffset] : undefined,
     version: SIMULATION_VERSION, season: data.season,

@@ -101,6 +101,26 @@ test('a fitted No.1 input model labels its anchor without changing conditional s
   assert.equal(stale.estimates.bye.source, 'conditional-model', 'a changed target must be fitted before it can label the scenario');
 });
 
+test('a joint fit labels only individually matched quotes, independent of the selected team', () => {
+  const data = dataFixture([{ metric: 'bye', probability: .58 }, { teamId: 'T1', metric: 'bye', probability: .45 }]);
+  data.model.firstSeedCalibration = { status: 'joint', focusTeam: null, byTeam: {
+    BUF: { status: 'accepted', target: .58, training: { probability: .58 } },
+    T1: { status: 'compromise', target: .45, training: { probability: .42 } },
+  } };
+  const raw = resultFixture();
+  raw.teams.push({ ...raw.teams[0], id: 'T1' });
+  for (const focusTeam of ['BUF', 'T1']) {
+    const priced = projectResult(data, raw, { focusTeam });
+    assert.equal(priced.teams[0].bye, .58);
+    assert.equal(priced.teams[1].bye, .45);
+    const picked = projectResult(data, raw, { focusTeam, baseline: raw, picks: { g: 'BUF' } });
+    assert.equal(picked.teams[0].estimates.bye.source, 'conditional-market-model');
+    assert.equal(picked.teams[1].estimates.bye.source, 'conditional-model');
+    assert.equal(picked.teams[1].estimates.bye.anchor, null);
+    assert.equal(picked.teams[1].bye, raw.teams[1].bye);
+  }
+});
+
 test('conditional scenarios preserve game-model frequencies instead of transporting futures priors', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .6 }, { metric: 'champion', probability: .1 }]);
   const raw = resultFixture();

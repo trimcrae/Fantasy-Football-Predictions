@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 import { createSimulator } from '../engine.mjs';
 import { projectResult } from '../anchors.mjs';
-import { applyFirstSeedCalibration, firstSeedCalibrationKey, firstSeedCandidates, FIRST_SEED_CALIBRATION_VERSION } from '../first-seed.mjs';
+import { applyFirstSeedCalibration, firstSeedCalibrationKey, firstSeedDiagnostic, FIRST_SEED_CALIBRATION_VERSION,
+  replayScenarioModel, scenarioCalibrationKey } from '../first-seed.mjs';
+import { buildFirstSeedProfiles } from '../build-first-seed.mjs';
+import { titleDiagnostic } from '../title.mjs';
 import { snapshotKey } from '../leverage.mjs';
 
 // Run the actual browser worker module behind a small Node message adapter.
@@ -51,24 +54,9 @@ function firstSeedData() {
   return data;
 }
 
-function publishedData(seed = 0) {
-  const source = firstSeedData(), logOddsShift = Math.log(1.5);
-  const { data: candidate, gameAdjustments } = firstSeedCandidates(source, 'BUF').at(logOddsShift);
-  // This is a planted published plan, not an optimizer run. Its saved reference
-  // is generated here exactly as the offline builder generates its raw rows.
-  const result = createSimulator(candidate, { seed, focusTeam: 'BUF', trackImpacts: false }).run(20000);
-  const target = result.teams.find(team => team.id === 'BUF').bye;
-  Object.assign(source.futures.quotes[0], { probability: target, yesBid: target - .01, yesAsk: target + .01 });
-  const sourceKey = snapshotKey(source);
-  const calibration = { version: FIRST_SEED_CALIBRATION_VERSION,
-    key: firstSeedCalibrationKey(source, { team: 'BUF', seed }), sourceKey, focusTeam: 'BUF', seed,
-    target, quote: { ...source.futures.quotes[0] }, logOddsShift, status: 'accepted',
-    training: { samples: 20000, seed, probability: target, residual: 0 },
-    validation: { samples: 30000, passed: true, probability: target, residual: 0 },
-    changedGameIds: gameAdjustments.map(entry => entry.gameId), gameAdjustments };
-  const baseline = { sourceKey: snapshotKey(candidate), seed, result };
-  source.model.firstSeedProfiles = { version: 1, sourceKey, seed, generatedAt: source.generatedAt,
-    teams: [{ teamId: 'BUF', calibration, baseline }] };
+async function publishedData(seed = 0) {
+  const source = await buildFirstSeedProfiles(firstSeedData(), { seed });
+  const { calibration, baseline } = source.model.firstSeedProfiles;
   return { source, calibration, baseline, effective: applyFirstSeedCalibration(source, calibration) };
 }
 
@@ -209,7 +197,7 @@ test('quoted baseline completes at20k and futures refreshes preserve baseline an
 
 test('prepare applies a published plan and returns its saved baseline without fitting', async t => {
   const h = harness(t), seed = 0;
-  const { source, baseline: saved } = publishedData(seed);
+  const { source, baseline: saved } = await publishedData(seed);
   const prepared = await h.send({ type: 'prepare', generation: 10, data: source, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 10);
   assert.equal(prepared.focusTeam, 'BUF'); assert.equal(prepared.published, true);
@@ -261,8 +249,59 @@ test('prepare applies a published plan and returns its saved baseline without fi
   assert.equal(h.messages.filter(message => message.type === 'prepared').length, 1);
 });
 
+test('a switch during prepare uses the shared published baseline and requests impacts for the latest team', async t => {
+  const h = harness(t), seed = 0, { source, baseline } = await publishedData(seed);
+  const prepared = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'BUF', seed },
+    message => message.type === 'prepared');
+  assert.equal(prepared.calibrationKey, scenarioCalibrationKey(source, { team: 'A', seed }));
+  assert.deepEqual(replayScenarioModel(source, prepared.data.model, { team: 'A', seed }), prepared.data);
+
+  const first = await h.send({ type: 'scenario', runId: 1, picks: {}, focusTeam: 'A', metric: 'bye' },
+    message => message.runId === 1 && message.result);
+  assert.deepEqual(first.result, baseline.result);
+  const continued = await h.send({ type: 'more', runId: 1 },
+    message => message.runId === 1 && message.result?.iterations > baseline.result.iterations);
+  assert.deepEqual(continued.result, createSimulator(prepared.data, { seed, focusTeam: 'A' }).run(continued.result.iterations));
+
+  const next = await h.send({ type: 'scenario', runId: 2, picks: {}, focusTeam: 'BUF', metric: 'bye' },
+    message => message.runId === 2 && message.result);
+  assert.deepEqual(next.result, createSimulator(prepared.data, { seed, focusTeam: 'BUF' }).run(next.result.iterations));
+  assert.deepEqual(next.baseline.teams, next.result.teams);
+  assert.equal(h.messages.filter(message => message.type === 'prepared').length, 1);
+});
+
+test('opening an unquoted team fits every active market before the same picks are simulated for both teams', async t => {
+  const h = harness(t), source = firstSeedData(), seed = 20261205;
+  source.futures.quotes.push(
+    { ...source.futures.quotes[0], teamId: 'A', ticker: 'KXNFL1SEED-AFC26-A', probability: .40, yesBid: .39, yesAsk: .41 },
+    { teamId: 'BUF', metric: 'champion', ticker: 'KXSB-27-BUF', eventTicker: 'KXSB-27',
+      seriesTicker: 'KXSB', probability: .195, yesBid: .19, yesAsk: .20, status: 'active' });
+  const prepared = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'B', seed },
+    message => message.type === 'prepared');
+  assert.equal(prepared.published, false);
+  assert.equal(prepared.calibrationKey, scenarioCalibrationKey(source, { team: 'BUF', seed }));
+  assert.deepEqual(replayScenarioModel(source, prepared.data.model, { team: 'BUF', seed }), prepared.data);
+  assert.equal(firstSeedDiagnostic(prepared.data, 'B'), null);
+  assert.equal(firstSeedDiagnostic(prepared.data, 'BUF').target, .6);
+  assert.equal(firstSeedDiagnostic(prepared.data, 'A').target, .4);
+  assert.equal(titleDiagnostic(prepared.data, 'BUF').target, .195);
+  assert.notEqual(prepared.data.games[0].homeWinProbability, source.games[0].homeWinProbability);
+  assert.deepEqual(prepared.data.games[2], source.games[2]);
+
+  const picks = { g3: 'BUF' };
+  const run = (runId, focusTeam) => h.send({ type: 'scenario', runId, picks, focusTeam, metric: 'bye' },
+    message => message.runId === runId && message.result?.iterations === 2000);
+  const first = await run(1, 'B'), second = await run(2, 'BUF');
+  assert.deepEqual(first.result.teams, second.result.teams);
+  assert.deepEqual(first.baseline, second.baseline);
+  assert.deepEqual(first.result, createSimulator(prepared.data, { seed, focusTeam: 'B', picks }).run(2000));
+  assert.deepEqual(second.result, createSimulator(prepared.data, { seed, focusTeam: 'BUF', picks }).run(2000));
+  assert.notDeepEqual(first.result.impacts, second.result.impacts);
+  assert.equal(h.messages.filter(message => message.type === 'prepared').length, 1);
+});
+
 test('preparation cancels old work, reuses metadata-only updates and fits a large price move', async t => {
-  const h = harness(t), seed = 42, { source } = publishedData(seed);
+  const h = harness(t), seed = 42, { source } = await publishedData(seed);
   const first = await h.send({ type: 'prepare', generation: 1, data: source, focusTeam: 'BUF', seed },
     message => message.type === 'prepared' && message.generation === 1);
   await h.send({ type: 'scenario', runId: 201, picks: { g3: 'BUF' }, focusTeam: 'BUF', mode: 'high', metric: 'champion' },
@@ -310,15 +349,17 @@ test('preparation cancels old work, reuses metadata-only updates and fits a larg
   assert.equal(baseline.result.teams[0].bye, fit.training.probability);
   const otherTeam = await h.send({ type: 'prepare', generation: 4, data: source, focusTeam: 'A', seed },
     message => message.type === 'prepared' && message.generation === 4);
-  assert.equal(otherTeam.published, false);
-  assert.equal(otherTeam.baseline, null);
-  assert.deepEqual(otherTeam.data.games, source.games);
+  assert.equal(otherTeam.published, true);
+  assert.equal(otherTeam.calibrationKey, first.calibrationKey);
+  assert.deepEqual(otherTeam.baseline, first.baseline);
+  assert.deepEqual(otherTeam.data.games, first.data.games);
+  assert.deepEqual(otherTeam.data.model, first.data.model);
   assert.equal(h.messages.some(message => message.type === 'preparing'), false);
 });
 
 test('missing and mismatched publications fit current inputs without reusing stale baselines', async t => {
   const h = harness(t), source = firstSeedData();
-  const invalid = publishedData().source;
+  const invalid = (await publishedData()).source;
   invalid.model.firstSeedProfiles.sourceKey = 'wrong-model';
   for (const [index, data] of [source, invalid].entries()) {
     const prepared = await h.send({ type: 'prepare', generation: index + 1, data, focusTeam: 'BUF', seed: 0 },
@@ -363,7 +404,7 @@ test('a saved v1 bounded plan cannot restore the stale unpicked model over the c
 });
 
 test('live 52% quote replaces a 62% unpicked model before scenarios and leverage', async t => {
-  const h = harness(t), seed = 20261205, { source, baseline } = publishedData(seed);
+  const h = harness(t), seed = 20261205, { source, baseline } = await publishedData(seed);
   Object.assign(source.futures.quotes[0], { probability: .52, yesBid: .51, yesAsk: .53 });
   const prepare = generation => h.send({ type: 'prepare', generation, data: source, focusTeam: 'BUF', seed, baseline },
     message => message.type === 'prepared' && message.generation === generation);
@@ -411,7 +452,7 @@ test('live 52% quote replaces a 62% unpicked model before scenarios and leverage
 });
 
 test('a saved baseline must match the effective model, seed, and raw joint counts', async t => {
-  const h = harness(t), { source, calibration, baseline } = publishedData();
+  const h = harness(t), { source, calibration, baseline } = await publishedData();
   // Use an effective snapshot directly through legacy init, independently of
   // the published-profile lookup exercised above.
   const effective = applyFirstSeedCalibration(source, calibration);
@@ -451,7 +492,7 @@ test('malformed preparation reports its generation and does not leave an old sim
 });
 
 test('a live title quote refits the postseason after a saved No. 1 adjustment, before picks', async t => {
-  const h = harness(t), seed = 20261205, { source, baseline, effective } = publishedData(seed);
+  const h = harness(t), seed = 20261205, { source, baseline, effective } = await publishedData(seed);
   const quote = { teamId: 'BUF', metric: 'champion', ticker: 'KXSB-27-BUF', eventTicker: 'KXSB-27',
     seriesTicker: 'KXSB', probability: .195, yesBid: .19, yesAsk: .20, status: 'active' };
   source.futures.quotes.push(quote);

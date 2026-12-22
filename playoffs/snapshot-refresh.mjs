@@ -1,6 +1,7 @@
 /** Refresh the base season model without rolling back browser observations. */
 import { applyFuturesQuotes } from './futures.mjs?v=20261219-exchanges';
-import { snapshotKey } from './leverage.mjs?v=20261219-race';
+import { FIRST_SEED_PROFILE_VERSION } from './first-seed.mjs?v=20261222-league';
+import { snapshotKey } from './leverage.mjs?v=20261222-league';
 
 export const simulationFingerprint = snapshotKey;
 const time = value => typeof value === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(value)
@@ -83,7 +84,7 @@ export function mergeSeasonSnapshot(current, incoming, { now = Date.now(), valid
       const profiles = incoming.model?.firstSeedProfiles;
       const published = time(profiles?.generatedAt);
       const oldPublication = time(current.model?.firstSeedProfiles?.generatedAt);
-      const newerProfiles = generated === previous && profiles?.version === 1 && published !== null
+      const newerProfiles = generated === previous && profiles?.version === FIRST_SEED_PROFILE_VERSION && published !== null
         && published <= now + 60000 && published > (oldPublication ?? -Infinity)
         && profiles.sourceKey === snapshotKey(incoming)
         && profiles.sourceKey === snapshotKey(current);

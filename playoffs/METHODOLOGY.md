@@ -2,7 +2,9 @@
 
 This is an independent market-based forecast and scenario explorer. Direct game prices,
 season futures, and market-based team ratings inform the same forecast. An offline fit
-adjusts unquoted games and postseason strength. Unpicked objectives show available
+adjusts unquoted games and postseason strength. The simulator then fits the two
+No. 1 seed races together and fits one set of postseason strengths for the whole
+league. Every team view uses these same probabilities. Unpicked objectives show available
 futures directly, with a per-team joint fit for missing baseline prices. User picks
 condition the game simulation without terminal outcome reweighting and do not
 automatically change team strength. The forecast does not claim to
@@ -501,8 +503,8 @@ code](seed-consensus.mjs) gives spreads up to 10¢ a weight of 1. A wider
 spread gets 10¢ divided by its width, so a 20¢ spread gets half weight.
 Spreads over 30¢ and one-sided quotes are excluded from the average.
 
-The weighted sum divided by the total weight sets the target for the focused
-fit. The general futures fit combines the bid and ask bounds with the same
+The weighted sum divided by the total weight sets that team's target in the
+league fit. The general futures fit combines the bid and ask bounds with the same
 weights. If only one exchange qualifies, its price gets the full weight.
 
 Each observation has a 15-minute lifetime in the average. A failed check preserves
@@ -514,97 +516,90 @@ help panel and main source details show each contributor and its normalized weig
 
 ### Dedicated No. 1 seed starting point
 
-The selected team's market average, or its single available price, sets the
-No. 1 seed baseline. The general futures fit supplies initial estimates for games
-with no posted prices. [The No. 1 fitter](first-seed-fit.mjs) then solves for
-the game odds needed to reach the market probability before applying any picks.
+[The fitter](first-seed-fit.mjs) uses one target per quoted team across both
+conferences. It starts with the general futures model and can adjust only
+scheduled games with inferred odds involving a team in a quoted conference.
+Posted prices and spreads, live estimates, team ratings, tie probabilities and
+results stay fixed. A mathematical clinch or elimination takes priority.
 
-The fit can move any unpriced, scheduled game involving a team in the same
-conference. It leaves posted prices, live estimates, spreads, team ratings,
-tie probabilities and final scores unchanged. Games entirely in the other
-conference stay fixed.
+[The engine](engine.mjs) counts one bye per conference in each of 20,000
+simulated seasons. In a subset of up to 2,048 seasons it reverses each
+adjustable game's winner while holding the other draws fixed. It records
+who gains and loses each bye, including changes decided by tiebreakers.
+An interconference game can affect both races. Tied games contribute zero.
+The subset size decreases for large schedules to limit the number of reversals.
 
-[The engine](engine.mjs) first samples 2,048 seasons. For each eligible game,
-it compares the selected team's chance of earning the bye when the home team
-wins with its chance when the away team wins, holding the rest of the draw
-fixed. Ties contribute zero. This measures how much a rival's result actually
-matters, including any tiebreak effects.
+For a game with home win probability `p` excluding ties, the average signed
+change in each team's bye indicator times `p × (1 − p)` approximates the
+sensitivity to the home team's log odds. We use these sensitivities to solve
+a regularized least-squares problem for all the games at once. We score
+each proposal by simulating the full 20,000 seasons again. The score is
 
-Let `p` be the home win probability excluding ties. The signed difference
-averaged over the draws, multiplied by `p × (1 − p)`, estimates the sensitivity
-of the bye probability to the home team's log odds. A game with no measured
-effect gets no adjustment outside the selected team's schedule. The selected
-team's games share their mean sensitivity from that team's perspective, so
-they retain their order from easier to harder. For a rare team with no pivotal
-draws of its own, those games keep a common weight so a win-out can still be
-tested.
+```
+sum over markets of ((simulated probability − midpoint) / uncertainty)²
++ sum over games of (change in home win log odds)²
+```
 
-The fit scales these weights together. Moving along the sensitivity vector
-minimizes the sum of squared changes in log odds in a local linear approximation
-with that common-team constraint. It does not identify unique game odds from
-one futures price. The full simulation determines how far to move. A game with
-weight `w` has home win odds `p / (1 − p) × exp(w × shift)`.
+Uncertainty is half the bid–ask spread with a floor of 0.5 percentage points.
+A tighter market therefore gets more weight. The second term favors smaller
+changes to the original game probabilities. There is no hard point limit.
+We try up to five updates and try a half step if a full update fails to
+improve the score. We keep the best result evaluated.
 
-For each of 20,000 draws, the engine solves for the shifts at which game
-results flip, keeping tie draws fixed. It recomputes the bye after each flip
-with the same division and conference tiebreakers. A rival's win can help or
-hurt the selected team, so the solver tracks both gains and losses of a bye.
-It keeps the solution closest to zero among the tested intervals that reproduce
-the market target, rounded to the nearest simulated season. There is no point
-limit. Each selected team has its own fit. Rival futures inform the league-wide
-rating fit, and their midpoints need not all hold simultaneously in this fit.
+Separate midpoints can sum to more than 100% in a conference. Even when they
+sum to 100%, fixed game prices can prevent an exact match. The unpicked page
+keeps the exchange prices and reports differences from the simulation. If a
+price is unmatched, scenario changes use the unpicked simulation as the
+reference. Every simulated season counts equally.
 
-An independent 50,000-season run checks sensitivity to sampling noise. For target
-`p`, it flags deviations exceeding the larger of 0.15 percentage points and
-`3 × sqrt(p × (1 − p) × (1/20000 + 1/50000))` in probability units. The check is
-diagnostic. It cannot replace a reachable market target with the original model.
+An independent 50,000-season run checks the fitted frequencies for sampling
+noise. For a fitted probability `p` it flags differences larger than the
+greater of 0.15 percentage points and
+`3 × sqrt(p × (1 − p) × (1/20000 + 1/50000))` in probability units.
+The gap to the original price is recorded separately.
 
-If the target lies outside the simulated range, or all games have prices, the
-market remains visible alongside the unpicked model and scenario changes use that
-model. Mathematical clinches and eliminations take priority. All teams in a single scenario share the same unweighted seasons
-and there is exactly one No. 1 seed per conference.
+With a single seed price, the fitter can solve directly along the measured
+sensitivity direction. The quoted team's own games share a common shift from
+its perspective. The fitter checks the changes in bye counts when game draws
+flip, choosing the smallest shift that achieves the target count when possible.
+The only quote determines the team for this calculation in every view.
 
-[The publisher](build-first-seed.mjs) stores the baseline and the solved
-directions and shifts for nearby prices in `model.firstSeedProfiles`. It covers each
-attainable count within one percentage point of the saved target. This window
-only controls cache size. [The browser](first-seed.mjs) can look up those
-solutions directly without interpolating or fabricating simulated counts. A
-larger price move, changed game input or newly priced game triggers the same
-calculation in [the worker](worker.mjs). The app checks the seed, source inputs,
-team, eligible games and market target before accepting a plan. A changed
-multiplier invalidates the saved baseline. The underlying game model stays
-fixed across picks and clock-only refreshes.
+[The publisher](build-first-seed.mjs) saves one league plan and baseline in
+`model.firstSeedProfiles`. [The browser](first-seed.mjs) verifies game inputs,
+market targets, spreads used in the fit, and the simulation seed before reuse.
+A change to a rival's quote can trigger a new fit in [the worker](worker.mjs).
+For a single seed market the publisher also saves exact solutions within one
+percentage point of the target to speed up small updates. Switching teams,
+making picks or refreshing timestamps alone preserves the fitted inputs.
+Earlier picks can still affect the chance of resting starters in Week 18.
 
 ### Super Bowl starting point
 
-After preparing the regular-season probabilities, the simulator looks for one
-fresh, active Kalshi `KXSB` contract for the selected team and championship year.
-It targets the midpoint of the Yes bid and ask. A missing or one-sided quote
-leaves the playoff ratings unchanged. The title fit can run even if the No. 1
-seed price is unavailable or incompatible with posted game prices.
+After fitting the regular season, [the title fitter](title-fit.mjs) collects
+all fresh active two-sided Kalshi `KXSB` midpoints for the championship year.
+It uses the same 20,000 regular-season draws for everyone and saves the playoff
+fields. Each proposed set of postseason rating changes replays those brackets,
+including reseeding and the neutral-site Super Bowl. Each season has exactly
+one champion. This step leaves regular-season odds and seeding unchanged.
 
-For each of 20,000 seasons, [the engine](engine.mjs) uses the usual regular-season
-draws, standings and playoff bracket. It computes the smallest postseason rating
-adjustment that would let the team win every game on its path, including the
-neutral-site Super Bowl. Missing the playoffs makes a title impossible for that
-draw. [The fitter](title-fit.mjs) sorts those thresholds and selects the adjustment
-that reproduces the target number of championships within one simulated season.
-The adjustment has no point limit. A title probability cannot exceed the
-team’s chance of making the playoffs.
+A team cannot win more often than it qualifies. The fitter flags higher targets
+as infeasible. If the remaining prices exhaust the championship probability
+or every possible winner is quoted, it projects the targets onto the quoted
+teams' original combined share by least squares, respecting qualification
+limits. This leaves room for teams without prices. The displayed market
+midpoints stay unchanged.
 
-A second 20,000-season sample with a different random seed checks the result.
-For a target probability `p`, the allowed error is the greater of 0.15 percentage
-points and `3 × sqrt(2 × p × (1 − p) / 20000)` in probability units. This accounts
-for sampling error in both runs. The independent check flags larger discrepancies
-without replacing the target. If the bracket cannot produce the required number
-of titles, the model keeps its original playoff ratings.
+The fitter updates all quoted playoff strengths together using the log ratio
+of desired to observed title counts, with a half-count correction for rare
+outcomes. It tries up to 16 updates, reducing the step size when the squared
+error fails to improve. With only one quote it solves directly for the smallest
+postseason rating change that produces the target number of titles when possible.
+There is no hard point limit.
 
-The selected team's adjustment stays fixed across picks. All teams share a single
-bracket in each simulated season, with one champion. The other teams' prices
-are independent market readouts. The title fit leaves regular-season probabilities,
-qualification and seeding unchanged. New game inputs, a different team or a changed
-title price require a matching fit. A timestamp refresh alone preserves the current
-one. As the sample grows, simulated frequencies can drift slightly from the midpoint.
+A second 20,000-season sample checks differences from each midpoint `p` against
+the greater of 0.15 percentage points and `3 × sqrt(2 × p × (1 − p) / 20000)`
+in probability units. The check is diagnostic. Every view uses the same
+postseason strengths across all picks until the underlying inputs change.
 
 ### Sampling uncertainty
 
@@ -785,9 +780,8 @@ raw unpicked reference. It is keyed to the simulation inputs, effective selected
 random seed and model version. Team ratings and division assignments, ordered game
 probabilities and final scores, venue and model parameters all affect the key. Display
 metadata such as a fresh retrieval timestamp or the running game clock does not. A
-futures-only quote update ordinarily leaves the conditional branch frequencies unchanged.
-A change to the selected team's No. 1 target prepares a newly fitted game model;
-affected accumulators then restart. Accepted rating changes from a new offline fit
+change in any team's No. 1 or Super Bowl fit can change the simulation inputs.
+Affected accumulators then restart. Accepted rating changes from a new offline fit
 do change the raw simulation key. The browser uses the saved cache only for the
 matching unmodified scenario. Changing any selected results
 or material live probabilities requests fresh conditional branches for the
@@ -880,7 +874,7 @@ without starting branch workers. Own-team picks reuse the existing conditional p
 Each team's terminal fingerprint excludes probability inputs for its unfinished games:
 every complete leaf forces those outcomes, so changing their prices or tie probabilities
 does not change its conditional forecast. A change in an unforced rival game can invalidate those samples.
-The publisher uses the fitted regular-season inputs for each team. The unpicked baseline still requires the full fingerprint and is discarded
+The publisher uses the same fitted regular-season inputs for every team. The unpicked baseline still requires the full fingerprint and is discarded
 when any simulation input changes.
 
 A separate structural fingerprint permits saved forecasts to remain visible when only
@@ -936,9 +930,9 @@ node --test playoffs/tests/*.test.mjs
 The builder's `--season` and `--output` allow explicit season/output selection. The fitter
 accepts `--snapshot` and optional `--output`, `--steps`, `--samples`,
 `--validation-samples`, `--seed`, `--validation-seed`, and `--max-offset`. The workflow
-orders the general fit and all-team No. 1 profile publication before chart generation.
-The profile builder accepts `--snapshot`, optional `--output`, `--workers`, and `--seed`;
-it checks that the input file did not change during generation and replaces the output
+orders the general fit and shared league profile publication before chart generation.
+The profile builder accepts `--snapshot`, optional `--output` and `--seed`. It ignores
+the legacy `--workers` setting because there is one fit. It checks that the input file did not change during generation and replaces the output
 atomically. The standalone `python playoffs/kalshi.py --season 2026`
 exports both game and futures books. `ODDS_API_KEY` is optional
 and must remain a GitHub Actions secret or local environment variable. Request errors are

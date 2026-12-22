@@ -5,22 +5,27 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { createSimulator } from './engine.mjs?v=20261219-race';
-import { publishedFirstSeedSnapshot, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
+import { createSimulator } from './engine.mjs?v=20261222-league';
+import { publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
 import { withoutTitleCalibration } from './title.mjs';
-import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261219-race';
-import { snapshotKey } from './leverage.mjs?v=20261219-race';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261222-league';
+import { snapshotKey } from './leverage.mjs?v=20261222-league';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-/** Paths shows regular-season goals. Replay the same team-specific game model
- * as the browser, including every fitted rival. Without a valid profile the
- * published snapshot remains a usable, independently identified fallback. */
-export function buildTeamPaths(source, teamId, samples, seed) {
-  const plan = publishedFirstSeedSnapshot(source, { team: teamId, seed });
+/** All teams use one regular season. Paths has no postseason goals, so a
+ * title-only change must not invalidate its conditional samples. */
+export function pathInputs(source, samples, seed) {
+  const plan = publishedFirstSeedSnapshot(source, { seed });
   const data = withoutTitleCalibration(plan.data);
-  const key = snapshotKey(data);
+  const saved = validateFirstSeedBaseline(data, plan.baseline, { seed });
+  const baseline = saved?.result.iterations === samples ? saved.result
+    : createSimulator(data, { seed, trackImpacts: false }).run(samples);
+  return { data, baseline };
+}
+
+export function buildTeamPaths(data, teamId, samples, seed) {
   const model = createTreeModel(data, { team: teamId, seed, overview: true });
   const nodes = terminalPathNodes(model);
   if (!nodes.length) return null;
@@ -28,16 +33,7 @@ export function buildTeamPaths(source, teamId, samples, seed) {
     const raw = createSimulator(data, { picks: node.picks, focusTeam: teamId, seed, trackImpacts: false }).run(samples);
     return { nodeId: node.id, row: raw.teams.find(row => row.id === teamId), deepTiebreakCount: raw.deepTiebreakCount };
   });
-  // The source baseline remains shared. A changed regular season needs its
-  // own unpicked row, including ties. Never average the forced W/L leaves.
-  let baseline;
-  if (key !== snapshotKey(source)) {
-    const raw = plan.baseline?.sourceKey === key && plan.baseline.result.iterations === samples
-      ? plan.baseline.result : createSimulator(data, { focusTeam: teamId, seed, trackImpacts: false }).run(samples);
-    baseline = { iterations: samples, teams: raw.teams.filter(row => row.id === teamId),
-      deepTiebreakCount: raw.deepTiebreakCount, deepTiebreakRate: raw.deepTiebreakRate };
-  }
-  return { teamId, snapshotKey: key, baseline, terminalInputKey: terminalPathInputKey(data, teamId),
+  return { teamId, snapshotKey: snapshotKey(data), terminalInputKey: terminalPathInputKey(data, teamId),
     gameIds: model.games.map(game => game.id), paths };
 }
 
@@ -64,16 +60,15 @@ if (!isMainThread && workerData?.pathBuilder) {
     const input = resolve(option('--input', `${root}/data/latest.json`));
     const output = resolve(option('--output', `${root}/data/paths.json`));
     const originalText = await readFile(input, 'utf8');
-    const data = sourceFirstSeedSnapshot(JSON.parse(originalText));
-    if (data.schemaVersion !== 1 || data.teams.length !== 32 || data.games.length !== 272) throw new Error('A complete regular-season snapshot is required.');
+    const source = JSON.parse(originalText);
+    if (source.schemaVersion !== 1 || source.teams.length !== 32 || source.games.length !== 272) throw new Error('A complete regular-season snapshot is required.');
+    const started = Date.now();
+    const { data, baseline } = pathInputs(source, samples, seed);
     if (chosen.some(teamId => !data.teams.some(team => team.id === teamId))) throw new Error('Unknown --team identifier.');
     const teamIds = data.teams.filter(team => !chosen.length || chosen.includes(team.id))
       .filter(team => data.games.filter(game => game.status !== 'final' && [game.home, game.away].includes(team.id)).length <= PATH_CACHE_MAX_GAMES)
       .map(team => team.id);
-    const started = Date.now(), identity = snapshotKey(data);
-    const shared = validateFirstSeedBaseline(data, data.model?.firstSeedProfiles?.baseline, { seed });
-    const baseline = shared?.result.iterations === samples ? shared.result
-      : createSimulator(data, { seed, trackImpacts: false }).run(samples);
+    const identity = snapshotKey(data);
     const teams = [], workers = [];
     let cursor = 0;
     try {
@@ -102,8 +97,8 @@ if (!isMainThread && workerData?.pathBuilder) {
       seed, iterationsPerPath: samples, samplingMethod: 'direct complete forced W/L paths',
       baseline: { iterations: samples, teams: baseline.teams, deepTiebreakCount: baseline.deepTiebreakCount,
         deepTiebreakRate: baseline.deepTiebreakRate }, teams };
-    if (teams.length !== teamIds.length || teams.some(team => team.paths.length !== 2 ** team.gameIds.length)) throw new Error('Incomplete path cache; previous file preserved.');
-    // The shared source key omits fitted profiles, which can also change during the build.
+    if (teams.length !== teamIds.length || teams.some(team => team.snapshotKey !== identity || team.paths.length !== 2 ** team.gameIds.length)) throw new Error('Incomplete path cache; previous file preserved.');
+    // Keep observations, fitted inputs and simulated paths from the same publication.
     if (await readFile(input, 'utf8') !== originalText) throw new Error('Snapshot changed while calculating paths; rerun with the new snapshot.');
     await mkdir(dirname(output), { recursive: true });
     const temporary = `${output}.${process.pid}.tmp`, content = JSON.stringify(payload) + '\n';
