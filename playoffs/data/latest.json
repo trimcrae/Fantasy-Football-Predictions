@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "season": 2026,
-  "generatedAt": "2026-12-22T11:43:56Z",
-  "asOf": "2026-12-22T11:43:56Z",
+  "generatedAt": "2026-12-22T11:48:23Z",
+  "asOf": "2026-12-22T11:48:23Z",
   "currentWeek": 16,
   "sources": [
     {
@@ -14,7 +14,7 @@
       "gamesPriced": 28,
       "detail": "Priority for every quoted remaining game. Bid/ask midpoints; prices include half a payout for ties. Observation time is not order-change time.",
       "publicationUrl": "https://raw.githubusercontent.com/trimcrae/Fantasy-Football-Predictions/live-odds/kalshi.json",
-      "publicationRetrievedAt": "2026-12-22T11:43:56Z"
+      "publicationRetrievedAt": "2026-12-22T11:48:23Z"
     },
     {
       "name": "Kalshi NFL season markets",
@@ -25,14 +25,14 @@
       "contracts": 173,
       "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities.",
       "publicationUrl": "https://raw.githubusercontent.com/trimcrae/Fantasy-Football-Predictions/live-odds/kalshi.json",
-      "publicationRetrievedAt": "2026-12-22T11:43:56Z",
+      "publicationRetrievedAt": "2026-12-22T11:48:23Z",
       "freshContracts": 70,
       "staleContracts": 103
     },
     {
       "name": "nflverse schedule, results and market lines",
       "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
-      "fetchedAt": "2026-12-22T11:43:53Z",
+      "fetchedAt": "2026-12-22T11:48:19Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Per-quote timestamps are not supplied; fetchedAt is retrieval time"
@@ -40,7 +40,7 @@
     {
       "name": "ESPN completion-status verification",
       "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000",
-      "fetchedAt": "2026-12-22T11:43:53Z",
+      "fetchedAt": "2026-12-22T11:48:19Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Only completed=true events are locked as final"
@@ -48,7 +48,7 @@
     {
       "name": "Inpredictable betting-market rankings",
       "url": "https://stats.inpredictable.com/rankings/nfl.php",
-      "fetchedAt": "2026-12-22T11:43:53Z",
+      "fetchedAt": "2026-12-22T11:48:19Z",
       "asOf": "2026-12-21T05:00:00Z",
       "status": "fresh",
       "detail": "Date published on the rankings page"
@@ -168,7 +168,7 @@
       "version": 2,
       "sourceKey": "snapshot-v3-1ft6-c40379132d21242e",
       "seed": 20261205,
-      "generatedAt": "2026-12-22T11:44:00.149Z",
+      "generatedAt": "2026-12-22T11:48:25.764Z",
       "calibration": {
         "version": 4,
         "status": "joint",
@@ -10537,7 +10537,7 @@
     }
   ],
   "warnings": [
-    "Direct Kalshi refresh failed (Kalshi returned HTTP 429 for KXNFLNFCSOUTH (limit=600, remaining=75, reset=2.625, cost=100)); using the validated public market publication with its original observation times.",
+    "Direct Kalshi refresh failed (Kalshi returned HTTP 429 for KXNFLNFCSOUTH (limit=600, remaining=81, reset=2.595, cost=100)); using the validated public market publication with its original observation times.",
     "Some season markets retain older observations at their original times. Futures fitting is skipped while the collection contains stale quotes."
   ],
   "futures": {
@@ -10624,7 +10624,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "BUF",
@@ -10645,7 +10645,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "BUF",
@@ -10666,7 +10666,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "BUF",
@@ -10687,7 +10687,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CAR",
@@ -10748,7 +10748,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CAR",
@@ -10769,7 +10769,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CAR",
@@ -10790,7 +10790,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CAR",
@@ -10811,7 +10811,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -10932,7 +10932,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -10953,7 +10953,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -10974,7 +10974,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -10995,7 +10995,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -11016,7 +11016,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -11037,7 +11037,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CHI",
@@ -11058,7 +11058,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11179,7 +11179,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11200,7 +11200,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11221,7 +11221,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11242,7 +11242,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11263,7 +11263,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11284,7 +11284,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CIN",
@@ -11305,7 +11305,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11406,7 +11406,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11427,7 +11427,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11448,7 +11448,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11469,7 +11469,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11490,7 +11490,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11511,7 +11511,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "CLE",
@@ -11532,7 +11532,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11653,7 +11653,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11674,7 +11674,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11695,7 +11695,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11716,7 +11716,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11737,7 +11737,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11758,7 +11758,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DEN",
@@ -11779,7 +11779,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -11900,7 +11900,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -11921,7 +11921,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -11942,7 +11942,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -11963,7 +11963,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -11984,7 +11984,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -12005,7 +12005,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "DET",
@@ -12026,7 +12026,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12127,7 +12127,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12148,7 +12148,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12169,7 +12169,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12190,7 +12190,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12211,7 +12211,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12232,7 +12232,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "GB",
@@ -12253,7 +12253,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "HOU",
@@ -12274,7 +12274,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "JAX",
@@ -12355,7 +12355,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "JAX",
@@ -12376,7 +12376,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "JAX",
@@ -12397,7 +12397,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "JAX",
@@ -12418,7 +12418,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12539,7 +12539,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12560,7 +12560,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12581,7 +12581,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12602,7 +12602,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12623,7 +12623,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12644,7 +12644,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "KC",
@@ -12665,7 +12665,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "LA",
@@ -12746,7 +12746,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "LA",
@@ -12767,7 +12767,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "LA",
@@ -12788,7 +12788,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "LA",
@@ -12809,7 +12809,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "LV",
@@ -12830,7 +12830,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -12951,7 +12951,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -12972,7 +12972,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -12993,7 +12993,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -13014,7 +13014,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -13035,7 +13035,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -13056,7 +13056,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "MIN",
@@ -13077,7 +13077,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NE",
@@ -13158,7 +13158,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NE",
@@ -13179,7 +13179,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NE",
@@ -13200,7 +13200,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NE",
@@ -13221,7 +13221,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13322,7 +13322,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13343,7 +13343,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13364,7 +13364,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13385,7 +13385,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13406,7 +13406,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13427,7 +13427,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYG",
@@ -13448,7 +13448,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "NYJ",
@@ -13469,7 +13469,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13570,7 +13570,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13591,7 +13591,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13612,7 +13612,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13633,7 +13633,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13654,7 +13654,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13675,7 +13675,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "PIT",
@@ -13696,7 +13696,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SEA",
@@ -13777,7 +13777,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SEA",
@@ -13798,7 +13798,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SEA",
@@ -13819,7 +13819,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SEA",
@@ -13840,7 +13840,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SF",
@@ -13921,7 +13921,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "SF",
@@ -13942,7 +13942,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "WAS",
@@ -14043,7 +14043,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "WAS",
@@ -14064,7 +14064,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "WAS",
@@ -14085,7 +14085,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       },
       {
         "teamId": "WAS",
@@ -14106,7 +14106,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 74311
+        "staleAgeSeconds": 74578
       }
     ],
     "source": {
