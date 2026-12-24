@@ -9,7 +9,7 @@
  * Independent per-team terminal weights must not change other games implicitly
  * or break the requirement that each division has exactly one winner.
  */
-import { firstSeedDiagnostic } from './first-seed.mjs?v=20261224-range';
+import { firstSeedDiagnostic } from './first-seed.mjs?v=20261224-books';
 import { titleMarketAnchor } from './title.mjs?v=20261224-range';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { createSimulator } from './engine.mjs?v=20261224-range';

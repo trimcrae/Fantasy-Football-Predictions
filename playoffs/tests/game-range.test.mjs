@@ -100,3 +100,20 @@ test('the league fit can use a wide game price only within both contracts, and r
     assert.equal(applyFirstSeedCalibration(changed, plan), null);
   }
 });
+
+test('the consensus only moves the Kalshi share of a wide game price', async () => {
+  const { applyGameBooks } = await import('../game-books.mjs');
+  const game = fixture(), observedAt = game.live.quoteAsOf;
+  game.probabilityAsOf = observedAt;
+  const { lower, upper } = gameRange(game);
+  const row = { gameId: game.id, home: game.home, away: game.away, kickoff: game.kickoff,
+    provider: 'VegasInsider', observedAt, homeMoneyline: -110, awayMoneyline: -110 };
+  const source = applyGameBooks({ games: [game], model: {} }, { observedAt,
+    quotes: ['DraftKings', 'FanDuel'].map(book => ({ ...row, book })) }, Date.parse(observedAt));
+  const adjusted = gameRange(source.games[0]);
+  assert.deepEqual(adjusted, { lower: (lower + 1) / 3, upper: (upper + 1) / 3 });
+  assert.equal(applySeedShifts(source, { [game.id]: 1 }), null);
+  const result = applySeedShifts(source, { [game.id]: .001 });
+  result.data.model = { firstSeedCalibration: { version: 5, gameAdjustments: result.gameAdjustments } };
+  assert.deepEqual(sourceFirstSeedSnapshot(result.data), source);
+});

@@ -546,3 +546,36 @@ test('unexpected refresh errors keep diagnostics separate and advertise the sche
   assert.deepEqual([...timers.pending.values()].map(item => item.delay), [LIVE_POLL_MS]);
   feed.stop();
 });
+
+test('pregame average follows fresh Kalshi changes, then gives way to live estimates and confirmed results', async () => {
+  let now = Date.parse(kickoff) - 600000, data = dataFixture(), events = { events: [] }, market;
+  const feed = createLiveFeed({ getData: () => data, onUpdate: update => { data = update.data; },
+    documentRef: null, now: () => now, fetchImpl: async url =>
+      response(url.includes('kalshi.json') ? market : url.includes('summary') ? summary() : events) });
+  try {
+    const observedAt = new Date(now).toISOString();
+    const gameBooks = { observedAt, quotes: [{ gameId: data.games[0].id, home: 'NE', away: 'BUF',
+      kickoff, observedAt, homeMoneyline: -110, awayMoneyline: -110, book: 'FanDuel', provider: 'VegasInsider' }] };
+    market = { ...kalshiFixture(observedAt), gameBooks };
+    await feed.refresh();
+    const avg = p => ((p - .005 / 2) / .995 + .5) / 2;
+    assert.ok(Math.abs(data.games[0].homeWinProbability - avg(.205)) < 1e-12);
+    now += 10000;
+    market = kalshiFixture(new Date(now).toISOString());
+    Object.assign(market.markets[0], { yes_bid_dollars: '0.3000', yes_ask_dollars: '0.3100' });
+    Object.assign(market.markets[1], { yes_bid_dollars: '0.6900', yes_ask_dollars: '0.7000' });
+    await feed.refresh();
+    assert.ok(Math.abs(data.games[0].homeWinProbability - avg(.305)) < 1e-12);
+    now = NOW;
+    events = scoreboard();
+    market = { ...kalshiFixture(), gameBooks };
+    await feed.refresh();
+    assert.equal(data.games[0].gameConsensus, undefined);
+    assert.equal(data.games[0].probabilitySource, 'kalshi-live');
+    assert.ok(Math.abs(data.games[0].homeWinProbability - (.205 - .01) / .98) < 1e-12);
+    events.events[0].status.type = { completed: true, state: 'post' };
+    await feed.refresh();
+    assert.equal(data.games[0].status, 'final');
+    assert.equal(data.games[0].homeScore, 14);
+  } finally { feed.stop(); }
+});

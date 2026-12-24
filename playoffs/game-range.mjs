@@ -19,6 +19,18 @@ function validBook(book, ticker) {
 /** Both quoted payouts must allow the move. The feed validates active status
  * and freshness on ingestion. Use its flags so replay never uses a new clock. */
 export function gameRange(game) {
+  // Only the Kalshi share can move. The other books keep their quoted
+  // probabilities, so a three-source average has one third of the range.
+  if (game?.probabilitySource === 'game-consensus') {
+    const { prices, base } = game.gameConsensus || {};
+    if (base?.probabilitySource !== 'kalshi' || prices?.[0]?.book !== 'Kalshi'
+      || !close(prices[0].homeWinProbability, base.homeWinProbability)) return null;
+    const fixed = prices.slice(1).reduce((sum, price) => sum + price.homeWinProbability, 0);
+    const blend = p => (fixed + p) / prices.length;
+    if (!close(game.homeWinProbability, blend(base.homeWinProbability))) return null;
+    const range = gameRange({ ...game, ...base });
+    return range && { lower: blend(range.lower), upper: blend(range.upper) };
+  }
   const live = game?.live, quote = live?.kalshiQuote;
   if (game?.status !== 'scheduled' || game.probabilitySource !== 'kalshi'
     || live?.source !== 'kalshi' || live.available !== true || live.stale !== false

@@ -136,6 +136,23 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(newer["capturedAt"], older)
         self.assertFalse(publisher.publication_advances(newer, prior))
 
+    def test_game_books_survive_fast_polls_and_advance_when_kalshi_fails(self):
+        old, new = "2026-12-24T14:00:00Z", "2026-12-24T14:05:00Z"
+        previous = {"schemaVersion": 1, "season": 2026, "capturedAt": old, "markets": [],
+                    "gameBooks": {"observedAt": old, "quotes": [{"book": "DraftKings"}]}}
+        fast = {"schemaVersion": 1, "season": 2026, "partial": True,
+                "gamesComplete": True, "capturedAt": new, "markets": []}
+        kept = publisher.merge_publication(previous, fast)
+        self.assertEqual(kept["gameBooks"], previous["gameBooks"])
+        only_books = dict(fast, gamesComplete=False, gameBooks={"observedAt": new, "quotes": []})
+        withdrawn = publisher.merge_publication(previous, only_books)
+        self.assertEqual(withdrawn["gameBooks"], only_books["gameBooks"])
+        self.assertEqual(withdrawn["capturedAt"], old)
+        self.assertTrue(publisher.publication_advances(previous, withdrawn))
+        self.assertFalse(publisher.publication_advances(withdrawn, previous))
+        self.assertEqual(publisher.merge_publication(withdrawn,
+            dict(fast, gameBooks=previous["gameBooks"]))["gameBooks"], only_books["gameBooks"])
+
     def test_legacy_sportsbook_removed_during_game_only_and_complete_publications(self):
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
         poly = {"provider": "Polymarket", "observedAt": now, "prices": {}}

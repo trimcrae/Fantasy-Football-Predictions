@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { applyGameBooks } from '../game-books.mjs';
 import { mergeSeasonSnapshot, simulationFingerprint, validateSeasonSnapshot } from '../snapshot-refresh.mjs';
 import { createLiveFeed, IDLE_POLL_MS } from '../live.mjs';
 
@@ -8,7 +9,8 @@ const template = JSON.parse(fs.readFileSync(new URL('../data/latest.json', impor
 const NOW = Date.parse(template.generatedAt) + 3600000;
 const stamp = value => new Date(value).toISOString();
 function fixture() {
-  const data = structuredClone(template);
+  // Match app startup. At NOW the snapshot is an hour old and sportsbook prices have expired.
+  const data = applyGameBooks(structuredClone(template), null, NOW);
   data.generatedAt = stamp(NOW - 600000);
   delete data.futures;
   return data;

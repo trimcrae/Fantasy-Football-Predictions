@@ -1,7 +1,8 @@
-import { kalshiTeam, expectedKalshiEvent } from './game-range.mjs?v=20261224-range';
+import { applyGameBooks, latestGameBooks, withoutGameBooks } from './game-books.mjs?v=20261224-books';
+import { kalshiTeam, expectedKalshiEvent } from './game-range.mjs?v=20261224-books';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261219-exchanges';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261224-range';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261224-books';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -499,19 +500,26 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     if (token !== generation || hidden()) return null;
     const latest = getData();
     if (latest.season !== starting.season) { rerun = true; return null; }
-    const snapshotMerged = mergeSeasonSnapshot(latest, snapshotPayload, { now: now(), validateSnapshot });
+    // Merge raw prices first. Reapplying the consensus to an already averaged
+    // market would compound weights, and could carry a pregame line into play.
+    const snapshotMerged = mergeSeasonSnapshot(withoutGameBooks(latest), withoutGameBooks(snapshotPayload), { now: now(), validateSnapshot });
     snapshotError ||= snapshotMerged.diagnostic;
     const espnMerged = mergeLiveUpdates(snapshotMerged.data, { events, summaries, failedEventIds,
       scoreboardFailed: failures > 0, fetchedAt: iso(now()), now: now() });
     const gamesSelected = applyKalshiQuotes(espnMerged.data, kalshiPayload, { now: now(), fetchedAt: iso(now()) });
-    const futuresMerged = applyFuturesQuotes(gamesSelected, kalshiPayload, { now: now() });
+    const checked = now();
+    const books = latestGameBooks(checked, latest.gameBooks,
+      kalshiPayload?.season === latest.season && kalshiPayload.schemaVersion === 1 ? kalshiPayload.gameBooks : null);
+    const consensus = applyGameBooks(gamesSelected, books, checked);
+    const futuresMerged = applyFuturesQuotes(consensus, kalshiPayload, { now: checked });
     const selected = futuresMerged.data;
     const oldGames = new Map(latest.games.map(game => [game.id, game]));
     const updatedGameIds = selected.games.filter(game => JSON.stringify(game) !== JSON.stringify(oldGames.get(game.id))).map(game => game.id);
     const finalizedGameIds = selected.games.filter(game => game.status === 'final' && oldGames.get(game.id)?.status !== 'final').map(game => game.id);
     const modelChanged = simulationFingerprint(selected) !== simulationFingerprint(latest);
     const futuresChanged = futuresSignature(selected.futures) !== futuresSignature(latest.futures);
-    const displayChanged = snapshotMerged.snapshotChanged || updatedGameIds.length > 0 || futuresMerged.displayChanged;
+    const displayChanged = snapshotMerged.snapshotChanged || updatedGameIds.length > 0 || futuresMerged.displayChanged
+      || selected.gameBooks?.observedAt !== latest.gameBooks?.observedAt;
     const merged = { ...espnMerged, modelChanged, futuresChanged, displayChanged, updatedGameIds, finalizedGameIds,
       snapshotChanged: snapshotMerged.snapshotChanged,
       staleGameIds: selected.games.filter(game => game.status !== 'final' && game.live?.stale).map(game => game.id),
@@ -524,11 +532,12 @@ export function createLiveFeed({ getData, onUpdate = () => {}, onStatus = () => 
     const liveGames = openGames.filter(game => game.status === 'in_progress');
     const staleLive = liveGames.some(game => game.live?.stale || game.live?.available !== true
       || !['kalshi-live', 'espn-live'].includes(game.probabilitySource));
-    const savedPregame = openGames.some(game => game.status !== 'in_progress' && game.live?.stale);
+    const savedPregame = openGames.some(game => game.status !== 'in_progress' && !game.gameConsensus && game.live?.stale);
     const futureQuotes = marketQuotes(merged.data.futures);
     const savedFutures = !!merged.data.futures?.stale || futureQuotes.some(quote => quote.stale);
     const savedOdds = savedPregame || savedFutures;
-    const freshKalshi = openGames.some(game => ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale)
+    const freshKalshi = openGames.some(game => game.gameConsensus?.prices.some(p => p.book === 'Kalshi')
+      || ['kalshi', 'kalshi-live'].includes(game.probabilitySource) && !game.live?.stale)
       || futureQuotes.some(quote => !quote.stale);
     const diagnostic = [kalshiError && `Kalshi publication: ${kalshiError}`,
       snapshotError && `Season snapshot: ${snapshotError}`,

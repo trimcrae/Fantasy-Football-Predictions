@@ -15,7 +15,8 @@ published playoff probabilities.
 
 | Input | Source | Use |
 | --- | --- | --- |
-| Preferred prices for all quoted remaining games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
+| Pregame moneylines | [VegasInsider](https://www.vegasinsider.com/nfl/odds/las-vegas/) and [SportsLine](https://www.sportsline.com/nfl/odds/) | DraftKings and FanDuel full-game winner prices |
+| Exchange prices for regular-season games | [Kalshi public NFL game markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000) | NFL game-winner bid/ask prices, including future weeks and in-progress games |
 | Season outcomes and seeding | [Kalshi public futures markets](https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXSB&status=open&limit=1000) | Super Bowl, conference, division, playoff qualification, exact seeds and seed thresholds |
 | Additional AFC and NFC No. 1 seed prices | [Polymarket](https://polymarket.com/event/pro-football-2026-27-afc-1-seed) | Exchange bid/ask prices for each conference's top regular-season seed |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
@@ -67,7 +68,7 @@ scoreboard calendar are conservatively marked TBD.
 
 ### Live updates in an open page
 
-Kalshi quotes take priority for every supported game, including later weeks. The page
+The page combines pregame exchange and sportsbook lines. Kalshi takes priority once a game is in progress. The page
 also checks the ESPN scoreboard and, for in-progress games, the game summary's
 `winprobability` array. The latest valid row provides `homeWinPercentage`,
 `tiePercentage` and `playId`; the probability fields are fractions, despite their names.
@@ -122,10 +123,12 @@ in-progress, stale-feed and final-result transitions are covered with explicit f
 
 ## Market probabilities
 
-The builder uses the following priority for each game:
+Both the baseline build and the browser use [the same calculation](game-books.mjs).
 
-1. A matching Kalshi full-game winner contract with a valid bid and ask. This preference
-   applies to every remaining week, not just games being played today.
+1. Before kickoff, average the available win probabilities from Kalshi, DraftKings
+   and FanDuel with one vote per source. Each probability excludes ties. Kalshi’s
+   half-payout adjustment and the two-sided moneyline formula are described below.
+   Once play starts, only the in-game sources above apply.
 2. A matching optional Odds API event, with complete two-sided moneylines dated within
    six hours of retrieval. Each bookmaker is normalized independently; the normalized
    probabilities are averaged across books. Opponents and kickoff must match, and the
@@ -136,6 +139,23 @@ The builder uses the following priority for each game:
    our explicitly labelled fit to nflverse market spreads supplies the starting ratings.
    The later futures calibration can adjust only these unquoted rating-based games and
    postseason strengths. It never changes a direct moneyline/spread input or a final result.
+
+### Sportsbook game prices
+
+The [collector](game_books.py) checks the full-game moneyline board for every
+remaining week with confirmed kickoffs. SportsLine fills missing DraftKings
+or FanDuel quotes on VegasInsider. Both sides must come from one book and
+match the scheduled teams and Eastern date. We reject duplicates, invalid prices,
+unconfirmed kickoffs, games already underway and pairs whose implied probabilities
+sum outside 100–115%. The upper bound is a data quality check.
+
+The public feed refreshes the boards about every five minutes. Each quote expires
+after 15 minutes. The timestamp reflects the board observation adjusted for reported
+cache age. The books do not supply a last-change time here. A refresh replaces
+the earlier prices and recomputes the average from its components. The two
+sportsbooks contribute only to games. No. 1 seed markets remain limited to
+Kalshi and Polymarket. Pregame prices describe the matchup before earlier games
+are decided. They do not establish separate odds for every lineup scenario.
 
 ### Kalshi prices, ties and publication
 
@@ -532,6 +552,8 @@ overlap between the home bid–ask interval and the complement of the away
 interval. Both must contain the normalized starting price. The fit converts
 the overlap to win chances excluding ties using the same half-payout as the
 original quote. Every change must stay within both books, including on replay.
+When a game also has sportsbook quotes, only the exchange component can move.
+For a three-source average, the allowed range is one third as wide.
 The game card labels such a change and shows the original midpoint. All other
 direct prices, in-game estimates, team ratings, spreads, tie probabilities
 and results stay fixed. Mathematical clinches and eliminations take priority.

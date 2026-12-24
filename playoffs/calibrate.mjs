@@ -12,6 +12,7 @@
  * https://www.jhuapl.edu/spsa/PDF-SPSA/Spall_Implementation_of_the_Simultaneous.PDF
  * https://www.jhuapl.edu/SPSA/PDF-SPSA/Spall_An_Overview.PDF
  */
+import { applyGameBooks } from './game-books.mjs?v=20261224-books';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261224-range';
 
@@ -224,7 +225,7 @@ function materiallyBetter(before, after, settings) {
 /** Synchronous offline fit; onProgress runs between small model evaluations. */
 export function calibrateSnapshot(data, options = {}) {
   const settings = optionsWithDefaults(options);
-  const base = baseSnapshot(data);
+  const base = baseSnapshot(applyGameBooks(data, null, Date.parse(data.generatedAt)));
   const { targets, warnings } = calibrationTargets(base, settings);
   const zero = base.teams.map(() => 0);
   const inferredGames = base.games.filter(isInferredGame).length;

@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "eliminator"))
 from eliminator.teams import TEAMS, TEAM_NAMES, display_name, normalize  # noqa: E402
+from game_books import fetch_game_books  # noqa: E402
 from seed_markets import fetch_seed_markets, merge_seed_markets  # noqa: E402
 from kalshi import (fetch_snapshot as fetch_kalshi_snapshot, quotes_for_games,
                     fetch_json as fetch_kalshi_json, validate_futures, merge_futures_snapshots, KalshiError,
@@ -257,6 +258,8 @@ def confirmed_games(rows: list[dict], scoreboard: dict, season: int, now: dt.dat
         if item:
             event, competition = item["event"], item["competition"]
             state = event.get("status", competition.get("status", {})).get("type", {})
+            if competition.get("timeValid") is True and event.get("date"):
+                time_tbd = False
             time_tbd = time_tbd or competition.get("timeValid") is False or "TBD" in state.get("shortDetail", "")
             if event.get("date"):
                 start = timestamp(event["date"])
@@ -531,7 +534,7 @@ def build_snapshot(schedule_csv: str, ratings_html: str | None, scoreboard: dict
             "fetchedAt": kalshi_payload.get("capturedAt") if kalshi_payload else None,
             "asOf": min((q["quoteAsOf"] for q in kalshi_quotes.values()), default=None),
             "status": "fallback" if kalshi_error else "fresh", "gamesPriced": len(kalshi_quotes),
-            "detail": "Priority for every quoted remaining game. Bid/ask midpoints; prices include half a payout for ties. Observation time is not order-change time."})
+            "detail": "Pregame averages include available DraftKings and FanDuel lines. Kalshi takes priority in play. A tie pays half. Observation time is not order-change time."})
         if transport.get("url"):
             sources[0].update(publicationUrl=transport["url"], publicationRetrievedAt=transport.get("fetchedAt"))
     if odds_events is not None or odds_error:
@@ -602,6 +605,15 @@ def retain_scheduled_kalshi_quotes(payload: dict, previous: dict | None):
     retained = []
     for game in payload["games"]:
         old = old_games.get(game["id"], {})
+        # Retain only the identifiable exchange quote behind a saved average.
+        # Expired sportsbook prices never become a last-known Kalshi price.
+        if old.get("probabilitySource") == "game-consensus":
+            overlay = old.get("gameConsensus")
+            raw = overlay.get("base") if isinstance(overlay, dict) else None
+            if not isinstance(raw, dict):
+                continue
+            old = {**old, **{key: raw.get(key) for key in
+                ("probabilitySource", "homeWinProbability", "probabilityAsOf")}}
         if (game["status"] != "scheduled" or old.get("status") != "scheduled"
                 or old.get("probabilitySource") != "kalshi"
                 or game.get("probabilitySource") in ("kalshi", "kalshi-live")
@@ -854,7 +866,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     now = dt.datetime.now(UTC)
     season = args.season or current_season(now)
-    years = range(season, max(season, now.astimezone(ET).year) + 1)
+    # ESPN partitions by calendar year. January flexes matter in December,
+    # including games moved to another day and their market identities.
+    years = (season, season + 1)
     scoreboard_urls = [ESPN_URL + f"?dates={year}&seasontype=2&limit=1000" for year in years]
     try:
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -895,7 +909,13 @@ def main(argv=None) -> int:
                                                "scoreboard": {"fetchedAt": min(scoreboard_times), "url": scoreboard_urls[-1]}},
                                      odds_events=odds_events, ratings_error=ratings_error, odds_error=odds_error,
                                      kalshi_payload=kalshi_payload, kalshi_error=kalshi_error)
+            books_job = pool.submit(fetch_game_books, payload["games"])
             payload["seedMarkets"] = fetch_seed_markets(season, payload["teams"])
+            books = books_job.result()
+            if books is not None:
+                payload["gameBooks"] = books
+                print(f"Collected {len(books['quotes'])} two-sided DraftKings and FanDuel moneylines.")
+            payload["generatedAt"] = payload["asOf"] = iso(dt.datetime.now(UTC))
             write_snapshot(payload, args.output)
         completed = sum(g["status"] == "final" for g in payload["games"])
         print(f"Built {season} playoff snapshot: {completed} final, {272 - completed} remaining; "

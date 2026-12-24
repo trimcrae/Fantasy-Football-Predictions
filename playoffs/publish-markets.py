@@ -14,7 +14,8 @@ from pathlib import Path
 import subprocess
 import time
 
-from kalshi import fetch_snapshot, merge_futures_snapshots
+from game_books import fetch_game_books
+from kalshi import KalshiError, fetch_snapshot, merge_futures_snapshots
 from seed_markets import POLYMARKET_KEYS, fetch_seed_markets, merge_seed_markets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +27,8 @@ This branch holds the public game and season quotes used by Playoff Lab on GitHu
 Pages. It is maintained by `.github/workflows/kalshi-markets.yml` on master.
 
 `kalshi.json` records separate observation times for Kalshi and Polymarket
-No. 1 seed prices. A retrieval timestamp records when we checked a price.
+No. 1 seed prices. The independent gameBooks field holds two-sided DraftKings
+and FanDuel pregame moneylines. A retrieval timestamp records when we checked a price.
 The browser checks freshness and labels the fallback when updates are delayed.
 
 No account information, credentials, positions, or orders are stored here.
@@ -61,6 +63,8 @@ def observation_time(payload: dict) -> dt.datetime:
 def publication_clocks(payload: dict) -> dict:
     """Keep games and futures on their own original observation clocks."""
     clocks = {"games": observation_time(payload)}
+    if payload.get("gameBooks"):
+        clocks["gameBooks"] = observation_time({"capturedAt": payload["gameBooks"]["observedAt"]})
     for group, book in payload.get("seedMarkets", {}).get("books", {}).items():
         clocks[("first-seed", group)] = observation_time({"capturedAt": book["observedAt"]})
     futures = payload.get("futures")
@@ -136,6 +140,11 @@ def merge_publication(previous: dict | None, incoming: dict) -> dict:
             merged.pop("futures", None)
     elif old_futures is not None:
         merged["futures"] = old_futures
+    # Game-only polls and failed board checks must not erase or re-date
+    # sportsbook observations. An explicitly empty newer board withdraws them.
+    boards = [item["gameBooks"] for item in (previous, incoming) if item and item.get("gameBooks")]
+    if boards:
+        merged["gameBooks"] = max(boards, key=lambda item: observation_time({"capturedAt": item["observedAt"]}))
     merged["refreshErrors"] = incoming.get("refreshErrors", [])
     merged.pop("partial", None)
     merged.pop("gamesComplete", None)
@@ -228,10 +237,24 @@ def main(argv=None) -> int:
             # mode retains the exporter's ordinary request deadline.
             fetch_budget = min(90, max(0, deadline - started)) if arguments.seconds else 90
             full_futures = started >= next_full_futures
-            payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget,
-                allow_partial=True, futures_series=None if full_futures else ("KXNFL1SEED",))
+            try:
+                payload = fetch_snapshot(schedule["season"], allow_empty=True, deadline_seconds=fetch_budget,
+                    allow_partial=True, futures_series=None if full_futures else ("KXNFL1SEED",))
+            except KalshiError as error:
+                if not full_futures or not schedule.get("teams"):
+                    raise
+                # An exchange outage must not block the independent game boards.
+                # The existing parent provides the last known Kalshi observations.
+                payload = {"schemaVersion": 1, "season": schedule["season"], "partial": True,
+                    "gamesComplete": False, "refreshErrors": [{"component": "Kalshi",
+                        "message": str(error), "statusCode": getattr(error, "status_code", None),
+                        "retryAfterSeconds": error.retry_after}]}
             if full_futures:
                 if schedule.get("teams"):
+                    books = fetch_game_books(schedule["games"])
+                    if books is not None:
+                        payload["gameBooks"] = books
+                        print(f"DraftKings and FanDuel moneylines: {len(books['quotes'])}", flush=True)
                     payload["seedMarkets"] = fetch_seed_markets(schedule["season"], schedule["teams"])
                     active = [key for key, book in payload["seedMarkets"]["books"].items()
                               if book.get("prices")]

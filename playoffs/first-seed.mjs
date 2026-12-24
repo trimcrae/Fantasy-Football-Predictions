@@ -1,5 +1,5 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
-import { gameRange } from './game-range.mjs?v=20261224-range';
+import { gameRange } from './game-range.mjs?v=20261224-books';
 import { quoteRange, quoteResidual } from './quote-range.mjs?v=20261224-range';
 import { titleCalibrationKey, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261224-range';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
@@ -48,6 +48,11 @@ function restorableGame(game, entry) {
   const original = { ...game, ...entry.original };
   // A new book can narrow or turn stale without changing its midpoint.
   // Remove our adjustment even if the game is no longer allowed to move.
+  if (original.status === 'scheduled' && original.probabilitySource === 'game-consensus') {
+    const prices = original.gameConsensus?.prices;
+    return prices?.[0]?.book === 'Kalshi'
+      && prices.reduce((sum, p) => sum + p.homeWinProbability, 0) / prices.length === original.homeWinProbability;
+  }
   const quote = original.live?.kalshiQuote;
   return isInferredMatchup(original) || (original.status === 'scheduled'
     && original.probabilitySource === 'kalshi' && quote?.gameId === game.id
@@ -105,7 +110,7 @@ export function firstSeedUncertainty(quote) {
 // Week 18 lines can already price starter rest. Never use them to estimate
 // the reliability of a full-strength rating.
 const priorGames = 44, priorRms = .145;
-const directSources = new Set(['kalshi', 'moneyline', 'odds-api', 'spread']);
+const directSources = new Set(['kalshi', 'moneyline', 'odds-api', 'spread', 'game-consensus']);
 const logit = p => Math.log(p / (1 - p));
 
 export function matchupEvidence(source) {
@@ -116,7 +121,7 @@ export function matchupEvidence(source) {
   for (const game of source.games) {
     const p = game.homeWinProbability;
     if (game.status !== 'scheduled' || !(game.week >= 1 && game.week < 18)
-        || !directSources.has(game.probabilitySource) || game.live?.stale
+        || !directSources.has(game.probabilitySource) || (game.live?.stale && !game.gameConsensus)
         || !finite(p) || p <= 0 || p >= 1) continue;
     const margin = ratings.get(game.home) - ratings.get(game.away) + (game.neutral ? 0 : model.homeFieldPoints);
     if (!finite(margin) || !(model.spreadSigma > 0)) continue;

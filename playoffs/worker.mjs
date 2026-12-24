@@ -1,11 +1,11 @@
 import { createSimulator } from './engine.mjs?v=20261224-range';
 import { fitTitleSnapshot } from './title-fit.mjs?v=20261224-range';
-import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261224-range';
+import { fitFirstSeedSnapshot } from './first-seed-fit.mjs?v=20261224-books';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261224-range';
-import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261224-range';
+import { createLeverageJob, leverageKey, snapshotKey } from './leverage.mjs?v=20261224-books';
+import { projectResult, anchoredSamplingPlan } from './anchors.mjs?v=20261224-books';
 import { largestImpactGoal } from './goal-order.mjs?v=20261205-scenario-audit';
-import { scenarioCalibrationKey, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261224-range';
+import { scenarioCalibrationKey, publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261224-books';
 
 // Keep accumulators alive. A scenario generation cancels obsolete work without
 // throwing away the shared, deterministic baseline or a paused scenario's samples.

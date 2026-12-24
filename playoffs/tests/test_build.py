@@ -210,6 +210,21 @@ class SnapshotTests(unittest.TestCase):
         self.assertAlmostEqual(neutral["homeMargin"], ratings[neutral["home"]] - ratings[neutral["away"]], places=5)
         self.assertAlmostEqual(home["homeMargin"] - ratings[home["home"]] + ratings[home["away"]], payload["model"]["homeFieldPoints"], places=5)
 
+    def test_a_confirmed_january_flex_replaces_the_placeholder_and_tbd_stays_unpriced(self):
+        rows, _ = build.parse_schedule(self.csv, 2026)
+        board = copy.deepcopy(self.scoreboard)
+        target = next(row for row in rows if row["week"] == 17)
+        target["gametime"] = ""
+        event = next(e for e in board["events"] if e["id"] == target["game_id"])
+        event["date"] = "2027-01-04T01:20:00Z"
+        event["competitions"][0]["timeValid"] = True
+        game = next(g for g in build.confirmed_games(rows, board, 2026, NOW, []) if g["id"] == target["game_id"])
+        self.assertEqual(game["kickoff"], event["date"])
+        self.assertFalse(game["kickoffTbd"])
+        event["competitions"][0]["timeValid"] = False
+        game = next(g for g in build.confirmed_games(rows, board, 2026, NOW, []) if g["id"] == target["game_id"])
+        self.assertTrue(game["kickoffTbd"])
+
     def test_kalshi_priority_covers_future_weeks_and_retains_the_saved_fallback(self):
         original = self.payload["games"][-1]
         quote = {"homeWinProbability": .73, "tieProbability": .005,
@@ -267,6 +282,22 @@ class SnapshotTests(unittest.TestCase):
                 self.assertEqual(source["asOf"], saved["probabilityAsOf"])
                 self.assertEqual(source["gamesPriced"], 1)
                 self.assertEqual(payload["model"]["remainingSourceCounts"].get("kalshi"), 1)
+
+    def test_kalshi_outage_does_not_mislabel_a_saved_sportsbook_average_as_the_exchange(self):
+        game = self.payload["games"][-1]
+        previous = build.build_snapshot(self.csv, ratings_html(), self.scoreboard, now=NOW,
+            kalshi_payload=published_feed(game))
+        old = next(g for g in previous["games"] if g["id"] == game["id"])
+        raw = {key: old[key] for key in ("probabilitySource", "homeWinProbability", "probabilityAsOf")}
+        old.update(probabilitySource="game-consensus", homeWinProbability=.51,
+                   probabilityAsOf=build.iso(NOW), gameConsensus={"base": raw})
+        outage = build.build_snapshot(self.csv, ratings_html(), self.scoreboard,
+            now=NOW + dt.timedelta(minutes=30), kalshi_error="HTTP 429")
+        build.retain_scheduled_kalshi_quotes(outage, previous)
+        retained = next(g for g in outage["games"] if g["id"] == game["id"])
+        self.assertTrue(retained["live"]["stale"])
+        for key in raw:
+            self.assertEqual(retained[key], raw[key])
 
     def test_fresh_game_publication_replaces_or_withdraws_the_previous_quote(self):
         game = self.payload["games"][-1]
@@ -470,6 +501,7 @@ class PublishedMarketFallbackTests(unittest.TestCase):
         messages = io.StringIO()
         with patch.object(build.dt, "datetime", FrozenDateTime), patch.object(build, "fetch", side_effect=fetch), \
                 patch.object(build, "fetch_seed_markets", return_value=None), \
+                patch.object(build, "fetch_game_books", return_value=None), \
                 patch.object(build, "fetch_kalshi_snapshot", side_effect=build.KalshiError("Kalshi returned HTTP 403")), \
                 patch.object(build, "fetch_kalshi_json", return_value=(feed, {"fetchedAt": build.iso(NOW)})) as downloaded, \
                 patch.dict(build.os.environ, {}, clear=True), contextlib.redirect_stdout(messages):
