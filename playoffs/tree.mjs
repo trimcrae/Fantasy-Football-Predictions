@@ -1,7 +1,7 @@
 import { createSimulator, normalCDF, week18Forecast } from './engine.mjs?v=20261224-range';
-import { scenarioKey, snapshotKey } from './leverage.mjs?v=20261224-books';
+import { scenarioKey, snapshotKey } from './leverage.mjs?v=20261224-model-seed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261224-books';
+import { projectResult, estimateFor, anchoredSamplingPlan, createAnchorReference } from './anchors.mjs?v=20261224-model-seed';
 
 export const TREE_INITIAL_SAMPLES = 20000;
 export const TREE_GOALS = Object.freeze(['playoff', 'division', 'bye', 'champion']);

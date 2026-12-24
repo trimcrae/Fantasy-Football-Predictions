@@ -1,16 +1,16 @@
 import { week18Forecast } from './engine.mjs?v=20261224-range';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261224-books';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261224-model-seed';
 import { applyFuturesQuotes } from './futures.mjs?v=20261219-exchanges';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261224-books';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261224-books';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261224-model-seed';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261224-model-seed';
 import { applyGameBooks } from './game-books.mjs?v=20261224-books';
-import { createLiveFeed } from './live.mjs?v=20261224-books';
+import { createLiveFeed } from './live.mjs?v=20261224-model-seed';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261224-books';
+import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
 import { titleDiagnostic, titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261224-range';
 import { firstSeedDiagnostic, firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261224-books';
 import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
@@ -58,11 +58,13 @@ function effectiveSamplesLabel(estimate) {
   const effective = Math.max(estimate.effectiveSamples > 0 ? 1 : 0, Math.round(estimate.effectiveSamples));
   return `${effective.toLocaleString()} effective samples`;
 }
-function estimateCaption(estimate) {
+function estimateCaption(estimate, comparison = null) {
   if (!estimate || !validNumber(estimate.probability)) return 'Calculating…';
   if (estimate.source === 'mathematical') return escapeHtml(estimateLabel(estimate));
-  const anchor = estimate.anchor;
-  let label = escapeHtml(estimateLabel(estimate));
+  const anchor = comparison || estimate.anchor;
+  let label = escapeHtml(comparison
+    ? `${quoteLabel(comparison)} ${formatPercent(comparison.probability)}`
+    : estimateLabel(estimate));
   const sources = anchor?.marketSources || [];
   const url = anchor && marketUrl(sources.length === 1 ? sources[0].url : anchor.marketUrl);
   if (url) label = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
@@ -88,15 +90,13 @@ function estimateDifference(current, baseline) {
 // A scenario's change must use the same game model on both sides. Comparing a
 // modeled scenario with a different market midpoint can make a loss look helpful.
 function scenarioAnchor(metric, team = state.team) {
-  if (metric === 'champion') return titleMarketAnchor(state.data, team);
-  return metric === 'bye' ? firstSeedMarketAnchor(state.data, team) : null;
+  return metric === 'champion' ? titleMarketAnchor(state.data, team) : null;
 }
 function comparisonBaseline(metric, team = state.team) {
   const samples = state.rawBaseline?.iterations || 0;
-  if (scenarioAnchor(metric, team))
-    return estimateFor(getRow(state.baseline, team), metric, samples);
-  return hasPicks() ? modelEstimateFor(getRow(state.rawBaseline, team), metric, samples)
-    : estimateFor(getRow(state.baseline, team), metric, samples);
+  if (hasPicks() && metric !== 'bye' && !scenarioAnchor(metric, team))
+    return modelEstimateFor(getRow(state.rawBaseline, team), metric, samples);
+  return estimateFor(getRow(state.baseline, team), metric, samples);
 }
 function treeModelBaseline() {
   const iterations = state.rawBaseline?.iterations || 0, row = getRow(state.rawBaseline);
@@ -378,17 +378,20 @@ function renderSummary() {
     const estimate = estimateFor(row, key, samples), baseEstimate = comparisonBaseline(key);
     const value = estimate?.probability, ready = validNumber(value);
     const marketBase = scenarioAnchor(key);
+    const comparison = key === 'bye' && !hasPicks() && !estimate.exact ? firstSeedQuote(state.data, state.team) : null;
     const raw = getRow(state.rawBaseline)?.[key];
-    const showModel = ['bye', 'champion'].includes(key) && !marketBase && baseline?.estimates?.[key]?.source === 'market'
+    const showModel = key === 'champion' && !marketBase && baseline?.estimates?.champion?.source === 'market'
       && validNumber(raw) && state.rawBaseline.iterations >= ITERATIONS;
     const modelLabel = showModel ? `Unpicked model ${formatPercent(raw, { samples: state.rawBaseline.iterations })}` : '';
     const reference = marketBase ? `${marketName(marketBase)} ${formatPercent(marketBase.probability)}`
+      : key === 'bye' && validNumber(baseEstimate?.probability) ? `unpicked model ${displayPercent(baseEstimate)}`
       : modelLabel.toLowerCase() || 'model baseline';
-    const difference = hasPicks() ? delta(value, baseEstimate?.probability, { reference }) : modelLabel || 'Unpicked baseline';
+    const difference = hasPicks() ? delta(value, baseEstimate?.probability, { reference })
+      : comparison ? 'Model estimate' : modelLabel || 'Unpicked baseline';
     const comparisonTitle = ready && hasPicks() ? marketBase
-      ? `${quoteLabel(marketBase)} of ${formatPercent(marketBase.probability)} used to fit the ${key === 'champion' ? 'Super Bowl' : '#1 seed'} model before your picks.`
+      ? `${quoteLabel(marketBase)} of ${formatPercent(marketBase.probability)} used to fit the Super Bowl model before your picks.`
       : 'Compared with the same game-odds model before your picks.' : '';
-    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate)}</div></div>`;
+    return `<div class="summary-card" data-metric="${key}"><div class="summary-label">${label}</div><div class="summary-value${!ready ? ' pending-value' : ''}">${escapeHtml(displayPercent(estimate, { suffix: false }))}${ready ? '<span class="percent-sign">%</span>' : ''}</div><div class="summary-detail ${hasPicks() ? deltaClass(value, baseEstimate?.probability) : ''}" title="${escapeHtml(comparisonTitle)}">${ready ? escapeHtml(difference || 'Comparing with baseline…') : 'Calculating…'}</div><div class="summary-uncertainty">${estimateCaption(estimate, comparison)}</div></div>`;
   }).join('');
   $('expected-wins').textContent = state.rawResult?.iterations > 0 && row && validNumber(row.expectedWins) ? `Projected wins: ${row.expectedWins.toFixed(1)}${hasPicks() && validNumber(baseline?.expectedWins) ? ` · baseline ${baseline.expectedWins.toFixed(1)}` : ''}` : '';
 }
@@ -494,10 +497,10 @@ function renderDiagnostics() {
       'in-range': 'The simulation is inside the bid–ask range.',
       compromise: 'The shared model balances all teams’ #1 seed prices with their matchup strength.',
     }[fit?.status] || 'No matching market fit is available.';
-    comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${pct(market.probability)} · simulation ${pct(model)}. ${firstSeedMarketAnchor(state.data, state.team)
+    comparison = ` ${state.team} #1 seed before picks · simulation ${pct(model)} · ${quoteLabel(market)} ${pct(market.probability)}. ${firstSeedMarketAnchor(state.data, state.team)
       ? count ? `The league model adjusted ${count} ${count === 1 ? 'game' : 'games'}. Tight game prices stayed fixed.`
         : 'The initial simulation matched the market.'
-      : reason + ' Scenario changes use the unpicked model.'}`;
+      : reason} Scenario changes use the unpicked model.`;
     if (fit?.validation?.passed === false) comparison += ' The independent simulation showed more variation than expected.';
   }
   const title = titleQuote(state.data, state.team);
@@ -517,7 +520,9 @@ function renderDiagnostics() {
 
 function renderResults() {
   renderSummary(); renderStandings(); renderSeeds(); renderRooting(); renderDiagnostics();
-  if (!state.preparing) state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
+  if (state.preparing) return;
+  state.leverageExplorer?.updateBaseline(state.team, comparisonBaseline('bye'));
+  state.treeExplorer?.updateScenario({ row: getRow(state.result), result: state.result, iterations: state.rawResult?.iterations || 0,
     picks: { ...state.picks }, running: state.running, modelBaseline: treeModelBaseline() });
 }
 function renderSources() {
@@ -549,7 +554,7 @@ function renderSources() {
     sources.push({ name: 'Kalshi playoff, seeding and title futures', url: 'https://kalshi.com/sports/football',
       asOf: times[0] || null, fetchedAt: data.futures.capturedAt,
       status: data.futures.stale || quotes.some(quote => quote.stale) ? 'stale / last-known quotes' : 'available',
-      detail: `${quotes.length} Kalshi quotes. The #1 seed baseline combines eligible sources when available. Other matching futures show Kalshi prices before picks. We fit all teams’ #1 seed prices together and allow for wide bid–ask spreads. Changing teams keeps the same game odds.` });
+      detail: `${quotes.length} Kalshi quotes. The #1 seed forecast counts simulated seasons. We fit all teams’ #1 seed prices together and allow for wide bid–ask spreads. Other matching futures show Kalshi prices before picks. Changing teams keeps the same game odds.` });
   }
   for (const [provider, url] of [['VegasInsider', 'https://www.vegasinsider.com/nfl/odds/las-vegas/'],
     ['SportsLine', 'https://www.sportsline.com/nfl/odds/']]) {
@@ -626,7 +631,7 @@ function updateExplorers() {
   if (!state.data) return;
   const context = { data: state.data, picks: { ...state.picks }, team: state.team,
     metric: state.rootingMetric, precisionMode: state.precisionMode, precomputed: state.precomputedPaths };
-  state.leverageExplorer?.update(context);
+  state.leverageExplorer?.update({ ...context, firstSeedBaseline: comparisonBaseline('bye') });
   // Paths displays regular-season goals only. Its cached seed counts are
   // unchanged by postseason game prices, even when the live KXSB quote moves.
   state.treeExplorer?.update({ ...context, data: withoutTitleCalibration(context.data) });
@@ -728,7 +733,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261224-books', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261224-model-seed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;

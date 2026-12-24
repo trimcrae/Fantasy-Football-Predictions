@@ -271,10 +271,14 @@ test('completed terminal odds stay steady through background main-scenario progr
   assert.equal(combination(view, 'WWWWWW'), card);
   assert.equal(view.query('[data-combination-scroll]'), scroll);
   assert.equal(scroll.scrollTop, 220);
-  view.explorer.updateScenario({ picks, iterations: 40000, row: scenarioRow({ bye: .31 }) });
+  view.explorer.updateScenario({ picks, iterations: 40000, running: true, row: scenarioRow({ bye: .31 }) });
   await flushPaint();
   assert.equal(goalText.textContent, '23%', 'background main sampling does not replace an already published path forecast');
   assert.equal(chance(view, 'WWWWWW'), '100%', 'sampling progress does not modify exact game-odds likelihoods');
+  view.explorer.updateScenario({ picks, iterations: 60000, running: false, row: scenarioRow({ bye: .32 }) });
+  await flushPaint();
+  assert.equal(goalText.textContent, '32%');
+  assert.equal(view.query('[data-overall-value]').textContent, '32%', 'the selected endpoint matches the final main calculation');
   assert.equal(view.container.htmlWrites, writes);
 });
 
@@ -309,7 +313,7 @@ test('worker batches stay hidden until complete and explicit refinement replaces
   assert.equal(goal(view, 'WWWWWW'), '45%');
 });
 
-test('overall odds use current selections, publish completed estimates once, and omit the progress counter', async t => {
+test('overall No. 1 odds use current selections and update when the matching simulation finishes', async t => {
   const data = seasonFixture(), view = harness(t, data, { g1: 'BUF' });
   const label = () => view.query('[data-overall-value]').textContent;
   const source = () => view.query('[data-overall-source]').textContent;
@@ -319,19 +323,20 @@ test('overall odds use current selections, publish completed estimates once, and
   await flushPaint(); assert.equal(label(), '27%');
   assert.equal(source(), 'Scenario model', 'an unavailable unpicked reference is omitted');
   assert.equal(view.query('[data-overall-label]').textContent, 'Overall #1 seed');
-  view.explorer.updateScenario({ picks: view.picks, iterations: 40000, row: scenarioRow({ bye: .4 }) });
+  view.explorer.updateScenario({ picks: view.picks, iterations: 40000, running: true, row: scenarioRow({ bye: .4 }) });
   await flushPaint(); assert.equal(label(), '27%');
+  view.explorer.updateScenario({ picks: view.picks, iterations: 60000, running: false, row: scenarioRow({ bye: .28 }) });
+  await flushPaint(); assert.equal(label(), '28%');
   view.update({ picks: { g1: 'BUF', g2: 'MIA' } });
   assert.equal(label(), '…', 'the old selection never appears as the new scenario');
   assert.doesNotMatch(view.container.textContent, /\d+\/\d+\s+ready/);
   view.update({ picks: {} });
-  const quoted = scenarioRow({ playoff: .999, division: .999, bye: .58 });
-  Object.values(quoted.estimates).forEach(estimate => { estimate.source = 'market'; estimate.interval = null; });
+  const pending = scenarioRow({ playoff: .999, division: .999, bye: null });
   const modelBaseline = { modelKey: snapshotKey(data), team: 'BUF', iterations: 20000,
     estimates: { bye: { probability: .61, source: 'model' } } };
-  view.explorer.updateScenario({ picks: {}, iterations: 0, row: quoted, modelBaseline });
-  await flushPaint(); assert.equal(label(), '58%', 'an observed baseline quote needs no simulation');
-  assert.equal(source(), 'Kalshi quote · Unpicked model 61%');
+  view.explorer.updateScenario({ picks: {}, iterations: 0, row: pending, modelBaseline });
+  await flushPaint(); assert.equal(label(), '61%', 'the unpicked simulation is already available');
+  assert.equal(source(), 'Model estimate');
   view.update({ picks: { g1: 'MIA', external: 'KC' } });
   const selected = scenarioRow({ bye: .48 });
   selected.estimates.bye.source = 'conditional-model';
@@ -355,7 +360,7 @@ test('overall odds use current selections, publish completed estimates once, and
   assert.equal(source(), 'Clinched');
 });
 
-test('No. 1 seed shows its weighted markets, including the unanchored comparison and a single exchange', async t => {
+test('No. 1 seed uses one model baseline and puts single and combined exchange prices in the comparison', async t => {
   const data = seasonFixture(), observedAt = '2026-12-13T22:00:00Z';
   const book = { provider: 'Sky Bet', observedAt, odds: { BUF: 1 + 8 / 13, MIA: 2.1 },
     url: 'https://www.oddschecker.com/american-football/nfl/afc/1st-seed' };
@@ -368,16 +373,17 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   const view = harness(t, data, {}, { width: 320 });
   const source = () => view.query('[data-overall-source]').textContent;
   const publish = async snapshot => {
-    const anchor = firstSeedQuote(snapshot, 'BUF'), row = scenarioRow({ bye: anchor.probability });
-    row.estimates.bye = { source: 'market', probability: anchor.probability, anchor };
+    const row = scenarioRow({ bye: .62 });
+    row.estimates.bye = { source: 'model', probability: .62 };
     view.explorer.updateScenario({ picks: {}, iterations: 20000, row, modelBaseline: {
       modelKey: snapshotKey(snapshot), team: 'BUF', iterations: 20000,
       estimates: { bye: { probability: .62, source: 'model' } } } });
     await flushPaint();
   };
   await publish(data);
-  assert.equal(view.query('[data-overall-value]').textContent, '57%');
-  assert.equal(source(), 'Market average · Unpicked model 62%');
+  assert.equal(view.query('[data-overall-value]').textContent, '62%');
+  assert.equal(source(), 'Model estimate · Market average 57%');
+  assert.match(view.query('.path-overall').getAttribute('aria-label'), /#1 seed 62%.*Market average 57% for comparison.*Market range/);
   view.click('[data-tree-action="details"]');
   const details = view.query('.path-details');
   assert.match(details.textContent, /Kalshi 52% · 66.7% weight · 49–55¢ bid–ask/);
@@ -389,18 +395,20 @@ test('No. 1 seed shows its weighted markets, including the unanchored comparison
   const jointFit = status => ({ ...data, model: { ...data.model, firstSeedCalibration: {
     focusTeam: null, status: 'joint', byTeam: { BUF: { status, target }, MIA: { status: 'accepted', target: .2 } } } } });
   view.update({ data: jointFit('compromise') });
-  assert.equal(source(), 'Market average · Unpicked model 62%');
+  assert.equal(source(), 'Model estimate · Market average 57%');
   view.update({ data: jointFit('aligned') });
-  assert.equal(source(), 'Market average');
+  assert.equal(source(), 'Model estimate · Market average 57%');
   view.update({ picks: { g1: 'BUF' } });
   view.explorer.updateScenario({ picks: view.picks, iterations: 20000, row: scenarioRow({ bye: .72 }) });
   await flushPaint();
-  assert.equal(source(), 'Market-anchored · Baseline 57%');
+  assert.equal(view.query('[data-overall-value]').textContent, '72%');
+  assert.equal(source(), 'Scenario model · Unpicked model 62%');
   const single = { ...data, futures: { ...data.futures, quotes: [], seedMarkets: {
     ...data.futures.seedMarkets, books: { 'AFC-Polymarket': poly } } } };
   view.update({ data: single, picks: {} });
   await publish(single);
-  assert.equal(source(), 'Polymarket quote · Unpicked model 62%');
+  assert.equal(view.query('[data-overall-value]').textContent, '62%');
+  assert.equal(source(), 'Model estimate · Polymarket quote 66%');
   assert.doesNotMatch(view.query('.path-details').textContent, /Kalshi 52%|Sky Bet|Betfair/);
 });
 
@@ -420,7 +428,7 @@ test('the largest available game swing chooses the relevant goal and keeps it st
   assert.equal(view.query('[data-path-goal]').textContent, 'Division', 'progress does not make the goal label jump between objectives');
 });
 
-test('all 32 saved leaves open without a worker, survive quote changes, and accept a newer publication', t => {
+test('all 32 saved leaves open without a worker, survive quote changes, and accept a newer publication', async t => {
   const previousWorker = globalThis.Worker, workers = [];
   globalThis.Worker = class {
     constructor() { workers.push(this); this.messages = []; }
@@ -429,6 +437,8 @@ test('all 32 saved leaves open without a worker, survive quote changes, and acce
   };
   t.after(() => { if (previousWorker === undefined) delete globalThis.Worker; else globalThis.Worker = previousWorker; });
   const data = seasonFixture([.79, .6, .7, .55, .65]);
+  data.futures = { schemaVersion: 1, season: 2026, quotes: [{ teamId: 'BUF', metric: 'bye',
+    status: 'active', quoteAsOf: '2026-12-07T21:00:00Z', probability: .71, yesBid: .69, yesAsk: .73 }] };
   const model = createTreeModel(data, { team: 'BUF', overview: true }), samples = 20000;
   const rawRow = bye => {
     const jointCounts = Array(24).fill(0);
@@ -440,7 +450,7 @@ test('all 32 saved leaves open without a worker, survive quote changes, and acce
   const publication = (generatedAt, asOf, win, loss) => ({
     schemaVersion: 1, season: data.season, seed: 20261205, generatedAt, asOf,
     snapshotKey: snapshotKey(data), structureKey: publishedPathStructureKey(data), iterationsPerPath: samples,
-    baseline: { iterations: samples, teams: [rawRow(.5)] },
+    baseline: { iterations: samples, teams: [rawRow(.75825)] },
     teams: [{ teamId: 'BUF', gameIds: model.games.map(game => game.id), terminalInputKey: terminalPathInputKey(data, 'BUF'),
       paths: terminalPathNodes(model).map(node => ({ nodeId: node.id,
         row: rawRow(node.id.startsWith('W') ? win : loss), deepTiebreakCount: 0 })) }],
@@ -451,6 +461,15 @@ test('all 32 saved leaves open without a worker, survive quote changes, and acce
   const expected = [...Array(16).fill('80%'), ...Array(16).fill('20%')];
   assert.equal(view.all('[data-combination]').length, 32);
   assert.deepEqual(goals(), expected, 'every endpoint has its saved estimate on the first render');
+  assert.equal(view.query('[data-overall-value]').textContent, '76%', 'the saved model is immediately available');
+  assert.equal(view.query('[data-overall-source]').textContent, 'Model estimate · Kalshi quote 71%');
+  for (const [iterations, probability] of [[samples, .75825], [2 * samples, .749]]) {
+    view.explorer.updateScenario({ row: rawRow(probability), iterations, modelBaseline: {
+      modelKey: snapshotKey(data), team: 'BUF', iterations, estimates: { bye: { source: 'model', probability } } } });
+  }
+  await flushPaint();
+  assert.equal(view.query('[data-overall-value]').textContent, '75%', 'the latest shared simulation supersedes the saved baseline');
+  assert.equal(view.query('[data-overall-source]').textContent, 'Model estimate · Kalshi quote 71%');
   view.explorer.setViewport(true);
   assert.equal(workers.length, 0, 'opening a fully saved tree does not start simulation work');
   view.click('[data-tree-row][data-game="g1"]');

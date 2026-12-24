@@ -209,16 +209,17 @@ test('prepare applies a published plan and returns its saved baseline without fi
     assert.deepEqual(prepared.data.games.find(candidate => candidate.id === game.id), game);
   }
   assert.notEqual(prepared.data.games[0].homeWinProbability, source.games[0].homeWinProbability);
-  const beforeScenario = h.messages.length;
-
-  const complete = await h.send({ type: 'scenario', runId: 101, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
-    message => message.type === 'complete' && message.runId === 101);
-  assert.equal(complete.result.iterations, 20000);
+  const first = await h.send({ type: 'scenario', runId: 101, picks: {}, focusTeam: 'BUF', mode: 'high', metric: 'bye' },
+    message => message.runId === 101 && message.result);
+  assert.equal(first.type, 'progress');
+  assert.equal(first.result.iterations, 20000);
+  assert.equal(first.plan.source, 'model');
+  assert.equal(first.plan.done, false);
+  assert.equal(first.plan.interval.samples, first.result.iterations);
   const expected = createSimulator(prepared.data, { seed }).run(20000);
-  assert.deepEqual(complete.result.teams, expected.teams);
-  assert.deepEqual(complete.baseline.teams, expected.teams);
-  assert.deepEqual(complete.result, saved.result);
-  assert.equal(h.messages.slice(beforeScenario).some(message => message.type === 'progress' && message.runId === 101), false);
+  assert.deepEqual(first.result.teams, expected.teams);
+  assert.deepEqual(first.baseline.teams, expected.teams);
+  assert.deepEqual(first.result, saved.result);
 
   // The saved result must not masquerade as a hydrated engine accumulator.
   // Continuing after it must regenerate the deterministic prefix and add draws,
@@ -344,7 +345,7 @@ test('preparation cancels old work, reuses metadata-only updates and fits a larg
   assert.equal(repriced.data.games[0].homeMargin, source.games[0].homeMargin);
   assert.deepEqual(repriced.data.games.slice(1), source.games.slice(1));
   const baseline = await h.send({ type: 'scenario', runId: 203, picks: {}, focusTeam: 'BUF', metric: 'bye' },
-    message => message.type === 'complete' && message.runId === 203);
+    message => message.runId === 203 && message.result?.iterations === 20000);
   assert.ok(Math.abs(baseline.result.teams[0].bye - .8) <= 1 / 20000);
   assert.equal(baseline.result.teams[0].bye, fit.training.probability);
   const otherTeam = await h.send({ type: 'prepare', generation: 4, data: source, focusTeam: 'A', seed },
@@ -398,12 +399,12 @@ test('a saved v1 bounded plan cannot restore the stale unpicked model over the c
   assert.equal(fit.version, FIRST_SEED_CALIBRATION_VERSION);
   assert.deepEqual(prepared.data.games.slice(1), source.games.slice(1));
   const next = await h.send({ type: 'scenario', runId: 204, picks: {}, focusTeam: 'BUF', metric: 'bye' },
-    message => message.type === 'complete' && message.runId === 204);
+    message => message.runId === 204 && message.result?.iterations === 20000);
   assert.ok(Math.abs(next.result.teams[0].bye - target) <= 1 / 20000);
   assert.ok(baseline.result.teams[0].bye - next.result.teams[0].bye > .05);
 });
 
-test('live 52% quote replaces a 62% unpicked model before scenarios and leverage', async t => {
+test('a live 52% quote informs eligible game odds but cannot override a locked 62% forecast', async t => {
   const h = harness(t), seed = 20261205, { source, baseline } = await publishedData(seed);
   Object.assign(source.futures.quotes[0], { probability: .52, yesBid: .51, yesAsk: .53 });
   const prepare = generation => h.send({ type: 'prepare', generation, data: source, focusTeam: 'BUF', seed, baseline },
@@ -428,7 +429,7 @@ test('live 52% quote replaces a 62% unpicked model before scenarios and leverage
   assert.deepEqual(applyFirstSeedCalibration(source, fit), prepared.data);
 
   const unpicked = await h.send({ type: 'scenario', runId: 301, picks: {}, focusTeam: 'BUF', metric: 'bye' },
-    message => message.type === 'complete' && message.runId === 301);
+    message => message.runId === 301 && message.result?.iterations === 20000);
   assert.equal(unpicked.result.teams[0].bye, fit.training.probability);
   const picks = { g3: 'BUF' };
   const picked = await h.send({ type: 'scenario', runId: 302, picks, focusTeam: 'BUF', metric: 'bye' },
@@ -449,6 +450,12 @@ test('live 52% quote replaces a 62% unpicked model before scenarios and leverage
   const locked = await prepare(3);
   assert.equal(locked.data.model.firstSeedCalibration.status, 'no-eligible-games');
   assert.deepEqual(locked.data.games, source.games);
+  const fixed = await h.send({ type: 'scenario', runId: 303, picks: {}, focusTeam: 'BUF', metric: 'bye' },
+    message => message.runId === 303 && message.result?.iterations === 20000);
+  const row = projectResult(locked.data, fixed.result).teams[0];
+  assert.equal(row.bye, fixed.result.teams[0].bye);
+  assert.ok(Math.abs(row.bye - .62) < .005);
+  assert.equal(fixed.plan.source, 'model');
 });
 
 test('a saved baseline must match the effective model, seed, and raw joint counts', async t => {

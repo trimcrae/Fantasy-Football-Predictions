@@ -32,7 +32,7 @@ const feed = () => ({ version: 1, season: 2026, books: {
 } });
 const merge = (data, seedMarkets, at = now) => applyFuturesQuotes(data, { seedMarkets }, { now: at }).data;
 
-test('single average for display, both fits and scenarios, with the raw feed preserved', () => {
+test('the same average informs both fits while the No. 1 forecast comes from the fitted games', () => {
   const data = merge(base(), feed()), q = firstSeedQuote(data, 'BUF');
   // The 20-cent Polymarket spread gets half the weight of the 8-cent Kalshi spread.
   const expected = (.52 + .5 / 2) / 1.5;
@@ -43,7 +43,7 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   assert.equal(data.futures.quotes[0].probability, .52);
   assert.deepEqual(firstSeedQuote(merge(data, feed()), 'BUF'), q);
   const unpicked = projectResult(data, null).teams[0];
-  for (const key of ['bye', 'seed1', 'seedLe1']) approx(unpicked.estimates[key].probability, expected);
+  for (const key of ['bye', 'seed1', 'seedLe1']) assert.equal(unpicked.estimates[key].probability, null);
   const target = calibrationTargets(data, { now }).targets.filter(t => t.teamId === 'BUF');
   assert.equal(target.length, 1);
   approx((target[0].bid + target[0].ask) / 2, expected);
@@ -54,6 +54,8 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   const plan = publishedFirstSeedSnapshot(saved);
   assert.ok(plan.matched);
   const simulation = profile.calibration.byTeam.BUF.training;
+  const projected = projectResult(plan.data, plan.baseline.result).teams[0];
+  for (const key of ['bye', 'seed1', 'seedLe1']) approx(projected.estimates[key].probability, simulation.probability);
   assert.ok(simulation.probability > expected && simulation.probability < simulation.sourceProbability);
   approx(simulation.rangeResidual, Math.max(0, simulation.probability - q.yesAsk));
   assert.equal(firstSeedMarketAnchor(plan.data, 'BUF'), null, 'a range is not an exact midpoint anchor');
@@ -140,7 +142,7 @@ test('only the two exchanges contribute to saved and live averages and both mode
       assert.equal(firstSeedQuote(input, 'DEN'), null);
       assert.equal(firstSeedCalibrationKey(input), firstSeedCalibrationKey(expected));
       assert.deepEqual(calibrationTargets(input, { now }).targets, calibrationTargets(expected, { now }).targets);
-      assert.deepEqual(projectResult(input, null).teams[0].estimates.bye.anchor, price);
+      assert.equal(projectResult(input, null).teams[0].estimates.bye.anchor, null);
     }
     retired.books['AFC-Polymarket'].provider = provider;
     assert.deepEqual(firstSeedQuote(data, 'BUF'), data.futures.quotes[0]);

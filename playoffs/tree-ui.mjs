@@ -1,13 +1,13 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261224-books';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261224-model-seed';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
-import { futuresKey, estimateFor, firstSeedMarketAnchor } from './anchors.mjs?v=20261224-books';
+import { futuresKey, estimateFor } from './anchors.mjs?v=20261224-model-seed';
 import { firstSeedQuote } from './first-seed.mjs?v=20261224-books';
-import { anchorLabel, firstSeedDetails, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261224-books';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261224-books';
+import { firstSeedDetails, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261224-model-seed';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261224-model-seed';
 import { clinchedOutcomes } from './clinch.mjs?v=20261224-range';
-import { snapshotKey } from './leverage.mjs?v=20261224-books';
+import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: '#1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -144,6 +144,12 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   function overallEstimate() {
     const proof = state.selectedProofs[state.metric];
     if (proof?.exact) return { estimate: proof, samples: 0 };
+    // The main simulator can refine the shared baseline after the saved
+    // paths load. Use that same estimate for both the headline and deltas.
+    if (state.metric === 'bye' && !Object.keys(picks()).length) {
+      const baseline = unpickedModelReference();
+      if (baseline) return { estimate: baseline, samples: baseline.samples };
+    }
     const complete = matchingLeaf();
     if (complete && goalEstimate(complete)) return { estimate: goalEstimate(complete), samples: leafResult(complete)?.iterations || 0,
       result: leafResult(complete) };
@@ -158,15 +164,16 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     }) : '…';
   }
   function unpickedModelReference() {
+    const baseline = state.modelBaseline, estimate = baseline?.estimates?.[state.metric];
+    const current = estimate?.source === 'model' && Number.isFinite(estimate.probability)
+      ? { ...estimate, samples: baseline.iterations } : null;
+    if (state.metric === 'bye' && current) return current;
     const saved = state.savedBaseline?.estimates?.[state.metric];
     if (state.precomputedMatch && state.savedBaseline?.iterations >= TREE_INITIAL_SAMPLES
         && Number.isFinite(saved?.rawProbability)) {
       return { probability: saved.rawProbability, samples: state.savedBaseline.iterations };
     }
-    const baseline = state.modelBaseline, estimate = baseline?.estimates?.[state.metric];
-    return baseline?.modelKey === state.inputKey && baseline.team === state.model.team
-      && baseline.iterations >= TREE_INITIAL_SAMPLES && estimate?.source === 'model'
-      && Number.isFinite(estimate.probability) ? { ...estimate, samples: baseline.iterations } : null;
+    return current;
   }
   function overallProvenance() {
     const { estimate, result } = overallEstimate();
@@ -179,23 +186,21 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       description: `Latest published forecast as of ${forecastTime(result.asOf || result.generatedAt, true)}. Newer live game prices are shown in the game pies and path chances.`,
     };
     const selected = Object.keys(picks()).length > 0;
-    const anchor = state.metric === 'bye' && firstSeedMarketAnchor(state.model.data, state.model.team);
-    if (anchor) {
-      const starting = formatPercent(anchor.probability);
-      return { compact: selected ? `${anchorLabel(anchor)} · Baseline ${starting}` : quoteLabel(anchor),
-        description: selected
-          ? `${quoteLabel(anchor)} of ${starting} used to fit the scenario model before any picks. Tight game prices stay fixed.`
-          : `${quoteLabel(anchor)} ${starting}. The scenario model is fitted to this starting point before your picks.` };
+    if (state.metric === 'bye' && !selected) {
+      const market = firstSeedQuote(state.model.data, state.model.team);
+      const comparison = market ? `${quoteLabel(market)} ${formatPercent(market.probability)}` : '';
+      const range = rangeLabel(market);
+      return { compact: `Model estimate${comparison ? ` · ${comparison}` : ''}`,
+        description: `Model estimate with no games picked.${comparison ? ` ${comparison} for comparison.` : ''}${range ? ` Market range ${range}.` : ''}` };
     }
     const source = estimate.source === 'market' ? quoteLabel(estimate.anchor) : selected ? 'Scenario model'
       : estimate.source === 'market-calibrated' ? 'Market-informed model' : 'Model estimate';
     const baseline = unpickedModelReference();
     const reference = baseline ? formatPercent(baseline.probability,
       { samples: baseline.samples, interval: baseline.interval }) : null;
-    const range = state.metric === 'bye' ? rangeLabel(firstSeedQuote(state.model.data, state.model.team)) : '';
     return { compact: `${source}${reference ? ` · Unpicked model ${reference}` : ''}`,
       description: `${source}${selected ? ', conditioned on your selected games' : ', with no games picked'}.${reference
-        ? ` Unpicked model ${reference}, with all picks cleared. ${range ? `Market range ${range}.` : 'Market quotes and model estimates may differ.'}` : ''}` };
+        ? ` Unpicked model ${reference}, with all picks cleared. Market quotes and model estimates may differ.` : ''}` };
   }
   function paintOverall() {
     const label = container.querySelector('[data-overall-label]'), value = container.querySelector('[data-overall-value]');
@@ -321,7 +326,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
   function details() {
     const market = firstSeedQuote(state.model.data, state.model.team);
     const sources = firstSeedDetails(market, escape);
-    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div>${sources ? `<p>${sources}</p>` : ''}<p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>Before picks, Overall shows a matching market price when available. The #1 seed average uses only Kalshi and Polymarket. When only one exchange has a usable price, we use that quote. We fit both #1 seed races together. A spread wider than 2¢ allows a range of estimates. Switching teams keeps the same game odds. Week 18 estimates account for teams that clinch the bye early and may rest starters. When prices conflict or fixed games prevent a match, Unpicked model shows the shared simulation with all picks cleared.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
+    return `<div class="path-details" ${state.detailsOpen ? '' : 'hidden'}><div class="path-drawer-heading"><strong>How to read this tree</strong><button type="button" class="path-tree-button" data-tree-action="details">Close</button></div>${sources ? `<p>${sources}</p>` : ''}<p>Tap a game pie above the tree to cycle Open → Win → Loss → Open. Green is a win; red is a loss. A picked game becomes a solid circle. In Two sides, first-game wins flow left and losses flow right from the shared root.</p><p>Path is the chance of that complete combination given your picks. Picked games are assumed; only open games contribute to its remaining likelihood. Gray combinations conflict with your picks. Their goal estimates describe those alternative results.</p><p>The second percentage is the team’s chance at the displayed goal if that complete combination occurs. The goal is chosen from playoffs, division, and #1 seed using the biggest available game swings.</p><p>Overall #1 seed shows the share of simulated seasons in which the team earns the bye. Unpicked model shows the same forecast with all picks cleared. We fit both seed races together using available Kalshi and Polymarket prices. The model can differ from those prices, especially when bid–ask spreads are wide or game odds constrain the fit. Switching teams keeps the same game odds. Week 18 estimates account for teams that clinch the bye early and may rest starters. For playoffs and division, Overall shows a matching market price before picks when available.</p><p>Saved path forecasts load immediately. Game pies and path chances follow the latest odds. If other game prices move, the goal estimates keep the latest published forecast, with its time shown below, until a newer forecast arrives. Changed results, ratings, or other-team picks require a matching calculation. Refine selected updates just the chosen combination and keeps its saved value visible until the new result is ready. Mathematically clinched outcomes show 100%.</p><p>Ties remain possible in open games and are omitted from this win/loss tree. Ties selected on the Scenario page stay fixed; tap that game to reopen it.</p><p data-tree-focus>${escape(focusSummary())}</p><p data-tree-status></p><div class="path-details-actions"><button type="button" class="path-tree-button" data-tree-action="refine" ${state.focused ? '' : 'disabled'}>Refine selected</button><button type="button" class="path-tree-button" data-tree-action="pause">${state.paused ? 'Resume' : 'Pause'}</button></div></div>`;
   }
   function render({ resetScroll = false } = {}) {
     if (!state.model) { container.innerHTML = `<h2>Outcome paths</h2><p>${escape(state.error || 'Loading the schedule…')}</p>`; return; }
@@ -429,7 +434,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261224-books', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261224-model-seed', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
@@ -532,7 +537,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     },
     updateScenario({ row, result: projected, iterations = 0, picks: selections = {}, running = false, modelBaseline }) {
       if (!state.model || row?.id !== state.model.team || state.destroyed) return;
-      if (!state.modelBaseline && modelBaseline?.modelKey === state.inputKey
+      if (modelBaseline?.modelKey === state.inputKey
           && modelBaseline.team === state.model.team && modelBaseline.iterations >= TREE_INITIAL_SAMPLES) {
         state.modelBaseline = modelBaseline;
       }
@@ -544,7 +549,10 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       if (sameSelections) {
         const key = contextKey(), previous = state.overall.get(key), published = { ...(previous?.estimates || {}) };
         for (const [goal, estimate] of Object.entries(estimates)) {
-          if (GOALS[goal] && Number.isFinite(estimate?.probability) && !published[goal]
+          // Keep the initial estimate steady during sampling, then use the
+          // same completed No. 1 forecast as the main scenario.
+          if (published[goal] && !(goal === 'bye' && !running)) continue;
+          if (GOALS[goal] && Number.isFinite(estimate?.probability)
               && (estimate.exact === true || estimate.source === 'market' || iterations >= TREE_INITIAL_SAMPLES)) published[goal] = estimate;
         }
         if (Object.keys(published).length) {
@@ -554,7 +562,10 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
       }
       if (iterations >= TREE_INITIAL_SAMPLES) {
         const complete = matchingLeaf(selections);
-        if (complete && (!leafResult(complete) || leafResult(complete).freshness === 'published')) {
+        const saved = complete && leafResult(complete);
+        const refinedSeed = sameSelections && state.metric === 'bye' && !running && saved
+          && iterations > saved.iterations && !state.refining.has(resultKey(complete));
+        if (complete && (!saved || saved.freshness === 'published' || refinedSeed)) {
           remember(resultKey(complete), { ...state.mainScenario.result, nodeId: complete.id, nodeKey: complete.key });
           state.statuses.set(complete.key, { state: 'complete' });
         }

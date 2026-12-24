@@ -1,6 +1,6 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261224-books';
-import { futuresKey } from './anchors.mjs?v=20261224-books';
-import { firstSeedDiagnostic, firstSeedQuote } from './first-seed.mjs?v=20261224-books';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261224-model-seed';
+import { futuresKey } from './anchors.mjs?v=20261224-model-seed';
+import { firstSeedQuote } from './first-seed.mjs?v=20261224-books';
 import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261224-range';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
@@ -104,10 +104,10 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     const providers = [...new Set(liveInputs.map(g => ['kalshi', 'kalshi-live'].includes(g.probabilitySource) ? 'Kalshi' : 'ESPN fallback'))].join(' / ');
     const hasFutures = context.data.futures?.quotes?.length > 0;
     const futureTimes = (context.data.futures?.quotes || []).map(quote => quote.quoteAsOf).filter(Boolean).sort();
-    const seed = firstSeedQuote(context.data, context.team), fit = firstSeedDiagnostic(context.data, context.team);
-    const comparison = ['compromise', 'in-range'].includes(fit?.status) && Number.isFinite(fit.training?.probability)
-      ? ` · Unpicked model ${formatPercent(fit.training.probability, { samples: fit.training.samples })}${fit.status === 'in-range' ? ' (in range)' : ''}` : '';
-    const futuresCaption = seed ? `${context.team} #1 seed · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${comparison}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}`
+    const seed = firstSeedQuote(context.data, context.team), baseline = baselineLabel(context.firstSeedBaseline);
+    const comparison = seed && !context.firstSeedBaseline?.exact
+      ? ` · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}` : '';
+    const futuresCaption = baseline ? `${context.team} #1 seed · Unpicked model ${baseline}${comparison}`
       : hasFutures ? `Futures · Shared league model${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures · Model estimates';
     const sourceCaption = liveInputs.length ? `Games: ${providers} / fitted model` : 'Games: market-fitted model / Inpredictable';
     const minSamples = Math.min(...rows.map(r => r.samples));
@@ -164,6 +164,9 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     svg += '</g></svg>';
     lastSvg = svg; find('[data-chart]').innerHTML = svg;
     find('[data-svg]').disabled = false; find('[data-png]').disabled = false;
+  }
+  function baselineLabel(estimate) {
+    return Number.isFinite(estimate?.probability) ? formatPercent(estimate.probability, estimate) : '';
   }
   function requestComparisons(nextTarget = 20000) {
     if (!context) return;
@@ -284,6 +287,11 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
         if (!Object.keys(context.picks).length && !baselineData && !baselinePromise) { displayedGames = relevantGames(); busy = true; draw(); loadBaseline(key); return; }
       }
       requestComparisons(onlyFuturesChanged ? target : 20000);
+    },
+    updateBaseline(team, estimate) {
+      if (destroyed || team !== context?.team || baselineLabel(context.firstSeedBaseline) === baselineLabel(estimate)) return;
+      context.firstSeedBaseline = estimate;
+      draw();
     },
     receive(message) {
       if (message.requestId !== requestId || destroyed) return;

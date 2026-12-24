@@ -4,8 +4,9 @@ This is an independent market-based forecast and scenario explorer. Direct game 
 season futures, and market-based team ratings inform the same forecast. An offline fit
 adjusts unquoted games and postseason strength. The simulator then fits the two
 No. 1 seed races together and fits one set of postseason strengths for the whole
-league. Every team view uses these same probabilities. Unpicked objectives show available
-futures directly, with a per-team joint fit for missing baseline prices. User picks
+league. Every team view uses these same probabilities. The No. 1 seed forecast uses
+the share of simulations in which the team earns the bye, both before and after picks.
+Other futures show available prices before picks, with a per-team joint fit for missing prices. User picks
 condition the game simulation without terminal outcome reweighting and do not
 automatically change team strength. The forecast does not claim to
 reproduce the New York Times' model, Ben Baldwin's private fitting code, or Inpredictable's
@@ -349,11 +350,10 @@ conference: `AFC26` and `NFC26`. Long administrative close dates are not used to
 | `KXNFLSEEDOU` | `KXNFLSEEDOU-27-BUF2` | Buffalo is the No. 2 seed or better |
 
 The [dedicated No. 1 seed market](https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26)
-supplies Kalshi's contribution to the first-round-bye baseline. It is a separate family from `KXNFLSEED`,
-so querying only the numbered-seed series would miss it. An available direct quote
-takes precedence even when older seed or threshold books cannot form a coherent joint
-fit. Where no direct quote exists, available seed/threshold markets can constrain a
-derived estimate; that estimate is labelled as a model, not a market quote.
+supplies Kalshi's contribution to the first-round-bye market average. It is a separate family from `KXNFLSEED`,
+so querying only the numbered-seed series would miss it. The simulator uses the
+average to fit game probabilities and shows it for comparison. Other seed and
+threshold markets can supply direct prices or help infer missing estimates.
 
 Kalshi futures use binary one-dollar Yes payouts, so their prices do not receive the individual
 game's half-tie-payout conversion. The forecast uses the current YES bid/ask midpoint and
@@ -471,9 +471,15 @@ A half-count is added to each valid cell before fitting. This regularization pre
 zero finite-sample counts from erasing outcomes that the sample simply did not observe;
 it is not a claim that every outcome is possible under every forced scenario. Let `b_j`
 be this smoothed unpicked model distribution. The calibrated prior `q_j` minimizes
-`KL(q || b)` subject to the available market event probabilities.
+`KL(q || b)` subject to the following constraints.
 
-The solver first attempts all quoted midpoints exactly. If they conflict, it attempts
+The bye, exact No. 1 seed and No. 1 seed or better all describe the same event.
+The fit holds that event at its raw simulated frequency, before smoothing, even
+when the market quotes a different price. A mathematical proof takes precedence.
+This keeps the first bar in the seed distribution aligned with the team summary
+and conference standings.
+
+The solver first attempts the other quoted midpoints exactly. If they conflict, it attempts
 constraints within the bid/ask ranges. A range fit is labelled and records its deviations
 from the midpoints; direct baseline quote readouts remain unchanged. If the ranges are
 also infeasible or the solver cannot find a stable coherent fit, the affected team's
@@ -484,10 +490,10 @@ Within the fitted distribution, seeds sum to playoff probability, division proba
 is the sum of seeds 1–4, the bye is seed 1, and a Super Bowl winner is also a conference
 champion and playoff qualifier. The seed-distribution view and modal seed use this
 coherent distribution. Separately displayed raw market prices may not satisfy all these
-identities. **Calibration is per team, not a full joint distribution for all 32 teams**:
-it does not guarantee that independently calibrated teams total exactly 14 playoff berths,
-eight divisions, two byes/conference titles, or one championship. The underlying raw NFL
-simulation does enforce those league totals.
+identities. **The displayed No. 1 seed probabilities sum to one per conference before
+rounding.** Other estimates fitted separately for each team can differ in aggregate
+from the league totals of 14 playoff berths, eight divisions, two conference titles
+and one championship. The underlying raw NFL simulation enforces those totals.
 
 ### Hypothetical outcomes preserve the game model
 
@@ -505,11 +511,11 @@ game inputs, and made independently projected division probabilities fail to sum
 Inconsistent marginal inputs and a rare baseline tail made that adjustment unstable;
 additional simulations could not repair the underlying conditional model.
 
-A market price and the unpicked game model can differ. Accepted No. 1 seed and
-Super Bowl fits compare scenarios with their respective market prices. Otherwise
-the change compares the scenario with the same simulation before picks. For a
-Super Bowl price the model could not match, the summary shows the unpicked model
-probability alongside the direct quote.
+A market price and the unpicked game model can differ. No. 1 seed changes always
+compare the scenario with the same model before picks, even if the original fit
+matched the price exactly. Super Bowl changes use the market price for matched
+fits. Otherwise the summary shows the unpicked model probability alongside the
+direct quote and uses the model for the comparison.
 
 ### Combining No. 1 seed prices
 
@@ -531,8 +537,7 @@ Each observation has a 15-minute lifetime in the average. A failed check preserv
 the original clock, and a new book replaces the entire previous field. If only one
 source qualifies, the UI names it. With no supplemental prices, the original
 Kalshi fallback rules still apply, including labels for stale observations.
-When no matching market exists, the simulator uses a model estimate. The Paths
-help panel and main source details show each contributor and its normalized weight.
+The Paths help panel and main source details show each contributor and its normalized weight.
 
 ### Dedicated No. 1 seed starting point
 
@@ -602,10 +607,10 @@ improve the score. We keep the best result evaluated. There is no hard point
 limit on changes to unquoted games.
 
 Separate midpoints can sum to more than 100% in a conference. Even when they
-sum to 100%, fixed game prices can prevent an exact match. The unpicked page
-keeps the exchange prices and reports differences from the simulation. If a
-price is unmatched, scenario changes use the unpicked simulation as the
-reference. Every simulated season counts equally.
+sum to 100%, fixed game prices can prevent an exact match. Every simulated season
+counts equally. For example, if Buffalo earns the bye in 15,165 of 20,000 seasons,
+the forecast is 75.825%, displayed as 76%. A 71% market average would appear
+alongside it. Scenario changes use the unrounded model estimate.
 
 An independent 50,000-season run checks the fitted frequencies for sampling
 noise. For a fitted probability `p` it flags differences larger than the
@@ -664,8 +669,9 @@ postseason strengths across all picks until the underlying inputs change.
 
 ### Sampling uncertainty
 
-Conditional probabilities are unweighted sample frequencies and use Wilson intervals
-with their actual sample counts. Direct baseline prices have no Monte Carlo interval.
+Conditional probabilities and the unpicked No. 1 seed forecast are unweighted sample
+frequencies and use Wilson intervals with their actual sample counts. Direct baseline
+prices have no Monte Carlo interval.
 Missing-price baseline estimates inferred through the joint fit retain a
 multinomial/Dirichlet delta approximation and separately reported effective information.
 Difference intervals use conservative marginal bounds; they do not assume that aligned
@@ -775,9 +781,10 @@ terminal outcomes receive no additional market-prior weights.
 
 ### Adaptive precision and continued sampling
 
-The main scenario starts with 20,000 simulated seasons. If the unpicked selected objective
-has a direct market quote, automatic sampling stops at that initial count: the displayed
-price has no Monte Carlo confidence interval to refine. The worker yields between batches
+The main scenario starts with 20,000 simulated seasons. Automatic sampling stops there
+if the selected objective displays a direct market price or has a mathematical proof.
+The No. 1 seed uses adaptive sampling even when a market price is available, unless
+standings already settle the outcome. The worker yields between batches
 and keeps the accumulator, so pausing and resuming does not repeat completed work. Auto
 selects a relevant objective from the followed team's current scenario; users can select
 playoffs, division, No. 1 seed, or championship themselves. Automatic sampling targets
@@ -872,9 +879,11 @@ among those three goals, excluding championship odds. Available market estimates
 inform the initial fallback before full simulation results arrive. A chosen goal
 remains stable until the picks, model inputs, or numeric futures prices change.
 
-The overall footer identifies the probability source. Accepted No. 1 forecasts show
-**Market-anchored** and the starting average, or name the single source. Other model estimates retain their
-unpicked reference where appropriate; that reference means all picks cleared.
+The overall footer identifies the probability source. With no picks the No. 1 seed
+footer uses the latest matching model estimate or a matching saved baseline. It
+shows the market average or single exchange price alongside the forecast when
+available. With picks it shows the scenario estimate and the model's chance
+with all picks cleared.
 The December 7 Bills–Packers audit motivated this fit: previously the market starting
 number was about 58% but the game model started around 61%, producing about 71% after
 a win and 48% after a loss. Fitting the unpriced games to the market changed the
@@ -948,7 +957,9 @@ or other-team picks do not qualify for this fallback. A newer publication replac
 older preview even when both contain the same number of samples.
 
 Displayed values are published after a complete initial run and remain steady during
-unrelated background refinement. Explicit refinement replaces the selected combination's
+unrelated background refinement. When a longer matching main simulation finishes,
+the No. 1 seed footer and selected endpoint pick up the refined estimate.
+Explicit refinement replaces the selected combination's
 old value only when it finishes. The footer's overall probability includes ties:
 it uses the saved baseline, a fully selected leaf, or a completed matching main
 calculation. It does not approximate partial selections by averaging binary leaves

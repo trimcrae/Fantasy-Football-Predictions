@@ -21,10 +21,11 @@ export const JOINT_SIZE = 24;
 export const ANCHOR_METRICS = Object.freeze(['playoff', 'division', 'bye', 'conference', 'champion',
   ...Array.from({ length: 7 }, (_, i) => `seed${i + 1}`),
   ...Array.from({ length: 7 }, (_, i) => `seedLe${i + 1}`), 'out']);
-// Hosting depends on the two conference finalists, which the 24-cell outcome
-// space does not encode. It remains a separate bracket-simulation estimate.
-const MODEL_ONLY_METRICS = Object.freeze(['hostConference']);
-const PROJECTED_METRICS = Object.freeze([...ANCHOR_METRICS, ...MODEL_ONLY_METRICS]);
+// The No. 1 seed is a shared league outcome. Its market already informed the
+// game inputs. Hosting depends on the finalists, outside the 24-cell space.
+const FIRST_SEED_METRICS = Object.freeze(['bye', 'seed1', 'seedLe1']);
+const MODEL_ONLY_METRICS = Object.freeze([...FIRST_SEED_METRICS, 'hostConference']);
+const PROJECTED_METRICS = Object.freeze([...ANCHOR_METRICS, 'hostConference']);
 const ROW_METRICS = Object.freeze(['playoff', 'division', 'bye', 'conference', 'champion', 'hostConference']);
 const CELLS = Object.freeze([0, ...Array.from({ length: 21 }, (_, i) => i + 3)]);
 const HALF = 0.5, EPSILON = 1e-14;
@@ -322,7 +323,7 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
       { ...modelEstimateFor(row, metric, samples, { divisionSlots: slots }), source: 'conditional-model' }]));
     const marketMetrics = [];
     for (const [anchor, aliases] of [
-      [firstSeedMarketAnchor(data, row.id), ['bye', 'seed1', 'seedLe1']],
+      [firstSeedMarketAnchor(data, row.id), FIRST_SEED_METRICS],
       [titleMarketAnchor(data, row.id), ['champion']],
     ]) {
       if (!anchor) continue;
@@ -349,22 +350,29 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
   if (!quotes.length) return row;
   const facts = Object.entries(certainties).filter(([metric]) => metric !== 'out' && ANCHOR_METRICS.includes(metric));
   const support = CELLS.filter(cell => facts.every(([metric, fact]) => jointMask(metric, slots)[cell] === fact.probability));
-  // For an unpicked clinch, facts replace obsolete prices for the same events.
-  const fittingQuotes = [...quotes.filter(quote => !certainties[quote.metric]),
+  // Hold seed 1 at its simulated frequency when fitting the rest of the
+  // distribution, so the seed chart and headline agree and still sum correctly.
+  // A standings proof takes priority even before the first samples arrive.
+  const firstSeed = modelEstimateFor(row, 'bye', samples);
+  const otherQuotes = quotes.filter(quote => !FIRST_SEED_METRICS.includes(quote.metric));
+  const fittingQuotes = [...otherQuotes.filter(quote => !certainties[quote.metric]),
     ...facts.map(([metric, fact]) => ({ metric, probability: fact.probability }))];
+  if (!certainties.bye && finiteProbability(firstSeed.probability))
+    fittingQuotes.push({ metric: 'bye', probability: firstSeed.probability });
   const fit = fitMarketPrior(reference?.jointCounts, fittingQuotes, { divisionSlots: slots });
   const scenario = smoothed(row.jointCounts, support);
   const usable = ['exact', 'spread-fit'].includes(fit.status) && scenario?.samples > 0;
   const estimates = {}, coherentEstimates = {};
   for (const metric of metrics) {
     if (MODEL_ONLY_METRICS.includes(metric)) {
-      estimates[metric] = coherentEstimates[metric] = modelEstimateFor(row, metric, samples);
+      estimates[metric] = coherentEstimates[metric] = FIRST_SEED_METRICS.includes(metric)
+        ? firstSeed : modelEstimateFor(row, metric, samples);
       continue;
     }
-    const anchor = directQuote(quotes, metric, slots);
+    const anchor = directQuote(otherQuotes, metric, slots);
     const raw = samples ? rawProbability(row, metric) : null;
     const metadata = { rawProbability: raw, samples, baselineSamples,
-      anchor: anchor?.quote || null, contributors: quotes, calibrationStatus: fit.status, warnings: [...fit.warnings] };
+      anchor: anchor?.quote || null, contributors: otherQuotes, calibrationStatus: fit.status, warnings: [...fit.warnings] };
     if (usable) {
       const projected = calibratedBaselineInterval(fit, scenario, jointMask(metric, slots));
       coherentEstimates[metric] = { ...metadata, probability: projected.probability,
@@ -376,7 +384,7 @@ function projectTeam(data, row, reference, quotes, { samples, baselineSamples, c
       source: 'market', interval: null, effectiveSamples: null } : coherentEstimates[metric];
   }
   const projected = { ...row, estimates, coherentEstimates, calibration: { status: fit.status, warnings: fit.warnings,
-    adjustments: fit.adjustments || [], baselineSamples, marketMetrics: quotes.map(quote => quote.metric) } };
+    adjustments: fit.adjustments || [], baselineSamples, marketMetrics: otherQuotes.map(quote => quote.metric) } };
   for (const metric of ROW_METRICS) if (estimates[metric]) projected[metric] = estimates[metric].probability;
   if (estimates.seed1 && estimates.seed7) {
     projected.seeds = Array.from({ length: 7 }, (_, index) => estimates[`seed${index + 1}`].probability);
@@ -427,7 +435,7 @@ export function createAnchorReference(data, { seed = 20261205 } = {}) {
   return references.get(numericSeed);
 }
 
-/** Exact unpicked quote display, or a conditional shared-season model estimate. */
+/** Shared-season forecasts with direct unpicked prices for eligible futures. */
 export function projectResult(data, rawResult, { baseline = rawResult, picks = {}, focusTeam } = {}) {
   const result = rawResult || emptyResult(data), reference = baseline || emptyResult(data);
   const quotes = cleanQuotes(data), certainties = clinchedOutcomes(data, picks);
@@ -468,6 +476,7 @@ export function projectResult(data, rawResult, { baseline = rawResult, picks = {
 /** Unpicked fits use calibrated variance; forced scenarios use actual counts. */
 export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, picks = {}, team,
   metric = 'playoff', mode = 'auto', minimum = 0 } = {}) {
+  if (FIRST_SEED_METRICS.includes(metric)) metric = 'bye';
   const certainty = clinchedOutcomes(data, picks)[team]?.[metric];
   if (certainty) {
     const policy = samplingPolicy(mode), samples = rawResult?.iterations || 0;
@@ -476,15 +485,12 @@ export function anchoredSamplingPlan(data, rawResult, { baseline = rawResult, pi
       required: floor, target: floor, max: Math.max(policy.max, floor), interval: null,
       rare: false, precisionMet: true, policy, source: 'mathematical', exact: true };
   }
-  const quotes = cleanQuotes(data).filter(quote => quote.teamId === team);
-  if (hasEffectivePicks(data, picks)) return {
-    ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: 'conditional-model',
+  const conditional = hasEffectivePicks(data, picks);
+  if (conditional || MODEL_ONLY_METRICS.includes(metric)) return {
+    ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: conditional ? 'conditional-model' : 'model',
     effectiveSamples: rawResult?.iterations || 0,
   };
-  if (MODEL_ONLY_METRICS.includes(metric)) return {
-    ...samplingPlan(rawResult, { team, metric, mode, minimum }), source: 'model',
-    effectiveSamples: rawResult?.iterations || 0,
-  };
+  const quotes = cleanQuotes(data).filter(quote => quote.teamId === team && !FIRST_SEED_METRICS.includes(quote.metric));
   if (!quotes.length) return samplingPlan(rawResult, { team, metric, mode, minimum });
   const policy = samplingPolicy(mode), samples = rawResult?.iterations || 0;
   const floor = Math.max(policy.initial, Number.isSafeInteger(minimum) ? minimum : 0);

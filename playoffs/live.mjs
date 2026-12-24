@@ -2,7 +2,7 @@ import { applyGameBooks, latestGameBooks, withoutGameBooks } from './game-books.
 import { kalshiTeam, expectedKalshiEvent } from './game-range.mjs?v=20261224-books';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261219-exchanges';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261224-books';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261224-model-seed';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';

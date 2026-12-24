@@ -57,30 +57,67 @@ test('direct baseline prices render before any Monte Carlo estimate and have no 
   close(estimateFor(row, 'out', 0).probability, 0.18);
 });
 
-test('unpicked baselines match every coherent available quote exactly, including CDF and exact seeds', () => {
+test('other eligible unpicked prices remain direct quotes alongside the simulated No. 1 seed', () => {
   const data = dataFixture([{ metric: 'playoff', probability: .65 }, { metric: 'division', probability: .4 },
     { metric: 'bye', probability: .15 }, { metric: 'conference', probability: .25 }, { metric: 'champion', probability: .12 },
     { metric: 'seed2', probability: .1 }, { metric: 'seedLe6', probability: .6 }]);
   const raw = resultFixture(), projected = projectResult(data, raw), row = projected.teams[0];
   assert.equal(row.calibration.status, 'exact');
-  for (const quote of data.futures.quotes) {
+  for (const quote of data.futures.quotes.filter(q => q.metric !== 'bye')) {
     assert.equal(estimateFor(row, quote.metric, raw.iterations).probability, quote.probability);
     assert.equal(estimateFor(row, quote.metric, raw.iterations).interval, null);
   }
+  assert.equal(row.bye, raw.teams[0].bye);
   close(row.seeds.reduce((a, b) => a + b, 0), row.playoff);
   close(row.seeds.slice(0, 4).reduce((a, b) => a + b, 0), row.division);
   assert.equal(raw.teams[0].champion, .14);
 });
 
-test('a dedicated No.1 seed quote directly anchors bye and equivalent seed aliases before simulation', () => {
-  const data = dataFixture([{ metric: 'bye', probability: .58, ticker: 'KXNFL1SEED-AFC26-BUF' }]);
-  const row = projectResult(data, null).teams.find(team => team.id === 'BUF');
-  for (const metric of ['bye', 'seed1', 'seedLe1']) {
-    const estimate = estimateFor(row, metric);
-    assert.equal(estimate.probability, .58);
-    assert.equal(estimate.source, 'market');
-    assert.equal(estimate.anchor.ticker, 'KXNFL1SEED-AFC26-BUF');
-    assert.equal(estimate.interval, null);
+test('No. 1 is pending before samples, then all aliases and the seed chart use the same unpicked model', () => {
+  const metrics = ['bye', 'seed1', 'seedLe1'];
+  const data = dataFixture([...metrics.map(metric => ({ metric, probability: .71 })),
+    { metric: 'division', probability: .95 }, { metric: 'playoff', probability: .99 }]);
+  const pending = projectResult(data, null).teams[0];
+  const counts = Array(24).fill(0);
+  counts[3] = 15165; counts[6] = 3835; counts[15] = 800; counts[0] = 200;
+  const raw = resultFixture(counts), row = projectResult(data, raw).teams[0];
+  for (const metric of metrics) {
+    assert.equal(estimateFor(pending, metric).probability, null);
+    const estimate = estimateFor(row, metric, raw.iterations);
+    assert.equal(estimate.probability, .75825);
+    assert.equal(estimate.source, 'model');
+    assert.equal(estimate.anchor, null);
+    assert.equal(estimate.interval.successes, 15165);
+    assert.equal(row.coherentEstimates[metric].probability, .75825);
+    const plan = anchoredSamplingPlan(data, raw, { team: 'BUF', metric });
+    assert.equal(plan.source, 'model');
+    assert.equal(plan.interval.successes, 15165);
+    assert.ok(!plan.done && plan.target > raw.iterations);
+  }
+  assert.equal(row.bye, .75825);
+  assert.equal(row.seedCdf[0], .75825);
+  assert.equal(row.seeds[0], .75825);
+  assert.equal(row.coherentSeeds[0], .75825);
+  close(row.coherentSeeds.reduce((sum, p) => sum + p, 0), row.coherentPlayoff);
+  close(row.coherentSeeds.slice(0, 4).reduce((sum, p) => sum + p, 0), row.division);
+  assert.equal(data.futures.quotes[0].probability, .71);
+});
+
+test('unpicked teams share one No. 1 seed per conference despite conflicting prices and missing quotes', () => {
+  const data = dataFixture([{ metric: 'bye', probability: .85 }, { metric: 'seed2', probability: 1 },
+    { metric: 'bye', teamId: 'T1', probability: .65 }, { metric: 'seedLe1', teamId: 'T16', probability: .8 }]);
+  const raw = createSimulator(data, { seed: 3, trackImpacts: false }).run(500);
+  const { teams } = projectResult(data, raw);
+  for (const conference of ['AFC', 'NFC']) {
+    const members = data.teams.filter(t => t.conference === conference).map(t => t.id);
+    const rows = teams.filter(row => members.includes(row.id));
+    close(rows.reduce((sum, row) => sum + row.bye, 0), 1);
+    for (const row of rows) {
+      assert.equal(row.bye, raw.teams.find(t => t.id === row.id).bye);
+      const seeds = row.coherentSeeds || row.seeds;
+      assert.equal(seeds[0], row.bye);
+      close(seeds.reduce((sum, p) => sum + p, 0), row.coherentPlayoff ?? row.playoff);
+    }
   }
 });
 
@@ -111,8 +148,8 @@ test('a joint fit labels only individually matched quotes, independent of the se
   raw.teams.push({ ...raw.teams[0], id: 'T1' });
   for (const focusTeam of ['BUF', 'T1']) {
     const priced = projectResult(data, raw, { focusTeam });
-    assert.equal(priced.teams[0].bye, .58);
-    assert.equal(priced.teams[1].bye, .45);
+    assert.equal(priced.teams[0].bye, raw.teams[0].bye);
+    assert.equal(priced.teams[1].bye, raw.teams[1].bye);
     const picked = projectResult(data, raw, { focusTeam, baseline: raw, picks: { g: 'BUF' } });
     assert.equal(picked.teams[0].estimates.bye.source, 'conditional-market-model');
     assert.equal(picked.teams[1].estimates.bye.source, 'conditional-model');
@@ -184,7 +221,7 @@ test('hosting uses its own bracket counts while other unpicked goals keep their 
   const row = projectResult(data, raw).teams[0];
   assert.equal(ANCHOR_METRICS.includes('hostConference'), false);
   assert.equal(row.hostConference, .573, 'exact hosting count wins over a rounded raw field');
-  assert.equal(row.bye, .15); assert.equal(row.conference, .25); assert.equal(row.champion, .12);
+  assert.equal(row.bye, .1); assert.equal(row.conference, .25); assert.equal(row.champion, .12);
   const estimate = estimateFor(row, 'hostConference', raw.iterations);
   assert.equal(estimate.source, 'model'); assert.equal(estimate.anchor, null);
   assert.equal(estimate.interval.successes, 5730); assert.equal(estimate.samples, 10000);

@@ -340,10 +340,10 @@ test('live reconfiguration preserves an explicit tree pause until the user resum
   } finally { runner.destroy(); }
 });
 
-test('futures updates reproject cached tree nodes without losing samples or the paused state', async () => {
+test('futures updates reprice division, preserving simulated bye odds, cached samples and paused state', async () => {
   const data = season();
   data.futures = { schemaVersion: 1, season: 2026,
-    quotes: [{ teamId: 'A', metric: 'bye', probability: .3, quoteAsOf: '2026-12-05T18:00:00Z' }] };
+    quotes: ['bye', 'division'].map(metric => ({ teamId: 'A', metric, probability: .3, quoteAsOf: '2026-12-05T18:00:00Z' })) };
   const messages = [];
   const runner = createTreeRunner(message => messages.push(message), { initialSamples: 8, batchSize: 4 });
   try {
@@ -351,13 +351,20 @@ test('futures updates reproject cached tree nodes without losing samples or the 
     runner.handle({ type: 'request', generation: 1, nodes: [{ path: [] }] });
     await waitFor(() => messages.some(message => message.type === 'node' && message.state === 'complete'));
     const first = messages.findLast(message => message.type === 'node').result;
-    assert.equal(first.iterations, 8); assert.equal(first.probability, .3);
-    assert.equal(first.estimate.source, 'market'); assert.equal(first.interval, null);
+    const simulated = createSimulator(data, { focusTeam: 'A', seed: 20261205 }).run(8).teams.find(team => team.id === 'A');
+    assert.equal(first.iterations, 8); assert.equal(first.probability, simulated.bye);
+    assert.equal(first.estimate.source, 'model'); assert.equal(first.interval.samples, 8);
+    assert.equal(first.seedSummary.seeds[0], simulated.bye);
+    assert.equal(first.estimates.division.source, 'market');
+    assert.equal(first.estimates.division.probability, .3);
+    assert.equal(first.estimates.division.interval, null);
     runner.handle({ type: 'pause', generation: 1 });
     runner.handle({ type: 'futures', generation: 1, futures: { ...data.futures,
-      quotes: [{ ...data.futures.quotes[0], probability: .45 }] } });
+      quotes: data.futures.quotes.map(quote => ({ ...quote, probability: .45 })) } });
     const updated = messages.findLast(message => message.type === 'node').result;
-    assert.equal(updated.iterations, 8); assert.equal(updated.probability, .45);
+    assert.equal(updated.iterations, 8); assert.equal(updated.probability, simulated.bye);
+    assert.equal(updated.seedSummary.seeds[0], simulated.bye);
+    assert.equal(updated.estimates.division.probability, .45);
     assert.equal(runner.state().paused, true); assert.equal(runner.state().queued, 0);
   } finally { runner.destroy(); }
 });

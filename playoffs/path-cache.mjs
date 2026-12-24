@@ -1,9 +1,9 @@
 /** Saved complete conditional paths. Only raw samples are persisted; prices reproject on read. */
 import { createTreeModel, summarizeSeeds, terminalPathInputKey, publishedPathStructureKey,
-  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261224-books';
-import { snapshotKey } from './leverage.mjs?v=20261224-books';
-import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261224-books';
-import { relevantPathGoal } from './path-probability.mjs?v=20261224-books';
+  TREE_INITIAL_SAMPLES, TREE_GOALS } from './tree.mjs?v=20261224-model-seed';
+import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
+import { projectResult, estimateFor, futuresKey } from './anchors.mjs?v=20261224-model-seed';
+import { relevantPathGoal } from './path-probability.mjs?v=20261224-model-seed';
 import { applyFirstSeedCalibration, sourceFirstSeedSnapshot } from './first-seed.mjs?v=20261224-books';
 
 // New V2 publications share one fitted snapshot and baseline. Older V2 files

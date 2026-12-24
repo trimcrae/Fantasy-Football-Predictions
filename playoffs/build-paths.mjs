@@ -8,8 +8,8 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { createSimulator } from './engine.mjs?v=20261224-range';
 import { publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
 import { withoutTitleCalibration } from './title.mjs';
-import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261224-books';
-import { snapshotKey } from './leverage.mjs?v=20261224-books';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261224-model-seed';
+import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
