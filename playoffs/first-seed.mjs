@@ -1,9 +1,11 @@
 /** Instant published No. 1 plans: no simulation, fitting or clinch search runs here. */
-import { titleCalibrationKey, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261222-league';
+import { gameRange } from './game-range.mjs?v=20261224-range';
+import { quoteRange, quoteResidual } from './quote-range.mjs?v=20261224-range';
+import { titleCalibrationKey, applyTitleCalibration, withoutTitleCalibration } from './title.mjs?v=20261224-range';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { snapshotKey, isInferredMatchup } from './simulation-inputs.mjs?v=20261222-league';
+import { snapshotKey, isInferredMatchup, normalCDF } from './simulation-inputs.mjs?v=20261224-range';
 
-export const FIRST_SEED_CALIBRATION_VERSION = 4;
+export const FIRST_SEED_CALIBRATION_VERSION = 5;
 export const FIRST_SEED_PROFILE_VERSION = 2;
 export const FIRST_SEED_SAMPLES = 20000;
 export const FIRST_SEED_VALIDATION_SAMPLES = 50000;
@@ -32,7 +34,7 @@ function chooseSeedQuote(quotes, team) {
 export function firstSeedGames(data, team) {
   const conference = data.teams.find(t => t.id === team)?.conference;
   const members = new Set(data.teams.filter(t => t.conference === conference).map(t => t.id));
-  return data.games.filter(game => (members.has(game.home) || members.has(game.away)) && isInferredMatchup(game));
+  return data.games.filter(game => (members.has(game.home) || members.has(game.away)) && (isInferredMatchup(game) || gameRange(game)));
 }
 
 function validAdjustment(entry) {
@@ -42,18 +44,28 @@ function validAdjustment(entry) {
     && (entry.fitted.homeMargin == null || finite(entry.fitted.homeMargin));
 }
 
+function restorableGame(game, entry) {
+  const original = { ...game, ...entry.original };
+  // A new book can narrow or turn stale without changing its midpoint.
+  // Remove our adjustment even if the game is no longer allowed to move.
+  const quote = original.live?.kalshiQuote;
+  return isInferredMatchup(original) || (original.status === 'scheduled'
+    && original.probabilitySource === 'kalshi' && quote?.gameId === game.id
+    && quote.homeWinProbability === original.homeWinProbability);
+}
+
 /** Remove only our still-identifiable numeric overlay, never a newer market/result. */
 export function sourceFirstSeedSnapshot(data) {
   data = withoutTitleCalibration(data);
   const calibration = data?.model?.firstSeedCalibration;
   if (!calibration) return data;
   // Older overlays can be restored, never reused for a new fit.
-  const adjustments = new Map([1, 2, 3, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
+  const adjustments = new Map([1, 2, 3, 4, FIRST_SEED_CALIBRATION_VERSION].includes(calibration.version)
     && Array.isArray(calibration.gameAdjustments)
     ? calibration.gameAdjustments.filter(validAdjustment).map(entry => [entry.gameId, entry]) : []);
   const games = data.games.map(game => {
     const entry = adjustments.get(game.id);
-    if (!entry || game.home !== entry.home || game.away !== entry.away || !isInferredMatchup({ ...game, ...entry.original })
+    if (!entry || game.home !== entry.home || game.away !== entry.away || !restorableGame(game, entry)
       || FIELDS.some(field => game[field] !== entry.fitted[field])) return game;
     const restored = { ...game };
     for (const field of FIELDS) {
@@ -87,11 +99,48 @@ export function firstSeedUncertainty(quote) {
   return Number.isFinite(width) && width > 0 ? Math.max(.005, width / 2) : .005;
 }
 
+// Typical disagreement between a rating and a posted pregame line. Pool
+// today's comparisons with 44 pre-kickoff observations from Weeks 13–15
+// (see METHODOLOGY.md), so the scale remains usable as games go final.
+// Week 18 lines can already price starter rest. Never use them to estimate
+// the reliability of a full-strength rating.
+const priorGames = 44, priorRms = .145;
+const directSources = new Set(['kalshi', 'moneyline', 'odds-api', 'spread']);
+const logit = p => Math.log(p / (1 - p));
+
+export function matchupEvidence(source) {
+  const model = source.model;
+  if (!model?.ratingSource && !(model?.byeRestPoints > 0)) return null;
+  const ratings = new Map(source.teams.map(t => [t.id, t.rating]));
+  let count = 0, sum = 0;
+  for (const game of source.games) {
+    const p = game.homeWinProbability;
+    if (game.status !== 'scheduled' || !(game.week >= 1 && game.week < 18)
+        || !directSources.has(game.probabilitySource) || game.live?.stale
+        || !finite(p) || p <= 0 || p >= 1) continue;
+    const margin = ratings.get(game.home) - ratings.get(game.away) + (game.neutral ? 0 : model.homeFieldPoints);
+    if (!finite(margin) || !(model.spreadSigma > 0)) continue;
+    const predicted = normalCDF(margin / model.spreadSigma);
+    if (!(predicted > 0 && predicted < 1)) continue;
+    sum += (logit(p) - logit(predicted)) ** 2;
+    count++;
+  }
+  const scale = Math.sqrt((priorGames * priorRms ** 2 + sum) / (priorGames + count));
+  // This value is also part of the browser replay key. Avoid libm roundoff
+  // differences across browser and publisher platforms.
+  return { count, scale: Number(scale.toFixed(9)) };
+}
+
 export function firstSeedCalibrationKey(data, { seed = DEFAULT_SEED } = {}) {
   const source = sourceFirstSeedSnapshot(data), markets = firstSeedMarkets(source);
-  const prices = markets.map(q => [q.teamId, q.probability, markets.length > 1 ? firstSeedUncertainty(q) : null]);
-  const games = source.games.filter(isInferredMatchup).map(game => game.id).sort();
-  return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${seedValue(seed)}:${JSON.stringify([prices, games])}`;
+  const evidence = markets.length ? matchupEvidence(source) : null;
+  const prices = markets.map(q => [q.teamId, q.probability, firstSeedUncertainty(q), quoteRange(q)]);
+  const games = source.games.flatMap(game => {
+    if (isInferredMatchup(game)) return [game.id];
+    const range = gameRange(game);
+    return range ? [[game.id, range.lower, range.upper]] : [];
+  });
+  return `first-seed-v${FIRST_SEED_CALIBRATION_VERSION}:${snapshotKey(source)}:${seedValue(seed)}:${JSON.stringify([prices, games, evidence])}`;
 }
 
 export function scenarioCalibrationKey(data, { seed = DEFAULT_SEED } = {}) {
@@ -109,14 +158,26 @@ export function replayScenarioModel(data, model, { team, seed = DEFAULT_SEED } =
   return titleCalibrationKey(regular) === 'none' ? regular : null;
 }
 
-/** Apply one vector of home log-odds changes to the unpriced schedule. */
+// Exact inversion is unsafe with a flexible game line or an interval objective.
+export function needsJointFit(source, markets, evidence) {
+  return markets.length > 1 || (markets.length === 1
+    && Boolean(evidence || quoteRange(markets[0]) || source.games.some(gameRange)));
+}
+
+/** Replay changes only inside the original bounds, independently of the optimizer. */
 export function applySeedShifts(source, shifts) {
   if (!shifts || typeof shifts !== 'object' || Array.isArray(shifts)) return null;
   const gameAdjustments = [];
   const games = source.games.map(game => {
-    if (!Object.hasOwn(shifts, game.id) || !isInferredMatchup(game) || !finite(shifts[game.id])) return game;
+    if (!Object.hasOwn(shifts, game.id) || !finite(shifts[game.id])) return game;
+    const range = gameRange(game);
+    if (!range && !isInferredMatchup(game)) return game;
     const p = game.homeWinProbability;
-    const homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(-shifts[game.id]));
+    let homeWinProbability = 1 / (1 + (1 - p) / p * Math.exp(-shifts[game.id]));
+    if (range) {
+      if (homeWinProbability < range.lower - 1e-12 || homeWinProbability > range.upper + 1e-12) return game;
+      homeWinProbability = Math.max(range.lower, Math.min(range.upper, homeWinProbability));
+    }
     const original = Object.fromEntries(FIELDS.filter(field => Object.hasOwn(game, field)).map(field => [field, game[field]]));
     const fitted = { ...original, homeWinProbability };
     gameAdjustments.push({ gameId: game.id, home: game.home, away: game.away, original, fitted });
@@ -155,7 +216,9 @@ function sameAdjustments(left, right) {
 }
 
 function replayJoint(source, fit, markets) {
-  if (fit.focusTeam !== null || markets.length < 2 || !fit.byTeam
+  const evidence = matchupEvidence(source);
+  if (fit.focusTeam !== null || !needsJointFit(source, markets, evidence) || !fit.byTeam
+    || fit.matchupEvidence?.scale !== evidence?.scale || fit.matchupEvidence?.count !== evidence?.count
     || Object.keys(fit.byTeam).length !== markets.length) return null;
   const candidate = applySeedShifts(source, fit.shifts);
   if (!candidate || !sameAdjustments(fit.gameAdjustments, candidate.gameAdjustments)
@@ -164,8 +227,9 @@ function replayJoint(source, fit, markets) {
   const byTeam = {};
   for (const quote of markets) {
     const row = fit.byTeam[quote.teamId], training = row?.training;
-    if (!row || row.target !== quote.probability || !['accepted', 'aligned', 'compromise', 'mathematical', 'no-eligible-games'].includes(row.status)
+    if (!row || row.target !== quote.probability || !['accepted', 'aligned', 'in-range', 'compromise', 'mathematical', 'no-eligible-games'].includes(row.status)
         || training?.seed !== fit.seed || training.samples !== FIRST_SEED_SAMPLES || !probability(training.probability)
+        || (row.status === 'in-range' && (!quoteRange(quote) || Math.abs(quoteResidual(quote, training.probability)) > 1e-12))
         || !probability(row.validation?.probability) || row.validation.samples !== FIRST_SEED_VALIDATION_SAMPLES
         || (['accepted', 'aligned'].includes(row.status) && training.probability !== Math.round(row.target * FIRST_SEED_SAMPLES) / FIRST_SEED_SAMPLES)) return null;
     byTeam[quote.teamId] = { ...row, quote: { ...quote } };
@@ -183,7 +247,8 @@ export function applyFirstSeedCalibration(data, calibration) {
   const markets = firstSeedMarkets(source);
   if (calibration.status === 'joint') return replayJoint(source, calibration, markets);
   const quote = markets[0] ?? null;
-  if (!STATUSES.has(calibration.status) || markets.length > 1 || (quote?.teamId ?? null) !== calibration.focusTeam
+  if (!STATUSES.has(calibration.status) || needsJointFit(source, markets, matchupEvidence(source))
+      || (quote?.teamId ?? null) !== calibration.focusTeam
       || !finite(calibration.logOddsShift) || (!quote && calibration.status !== 'no-quote')) return null;
   if (calibration.target !== (quote?.probability ?? null)) return null;
   if ((calibration.status === 'accepted') !== (calibration.logOddsShift !== 0)) return null;

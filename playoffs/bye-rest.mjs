@@ -1,4 +1,4 @@
-import { isInferredMatchup, normalCDF } from './simulation-inputs.mjs?v=20261222-league';
+import { isInferredMatchup, normalCDF } from './simulation-inputs.mjs?v=20261224-range';
 
 // Convert the effective win probability back to spread units once per game.
 // The market fit may have changed that probability without changing homeMargin.

@@ -1,8 +1,9 @@
 /** Super Bowl price selection and replay. No simulations on the main thread. */
+import { quoteRange, quoteResidual } from './quote-range.mjs?v=20261224-range';
 import { futureIdentity } from './futures.mjs?v=20261219-exchanges';
-import { snapshotKey } from './simulation-inputs.mjs?v=20261222-league';
+import { snapshotKey } from './simulation-inputs.mjs?v=20261224-range';
 
-export const TITLE_VERSION = 3;
+export const TITLE_VERSION = 4;
 export const TITLE_SAMPLES = 20000;
 export const TITLE_VALIDATION_SEED = 0x43d77e93;
 
@@ -27,14 +28,30 @@ export function titleMarkets(data) {
     .sort((a, b) => a.teamId.localeCompare(b.teamId));
 }
 
+/** For a wide market the spread measures uncertainty about the target. */
+export function titleBounds(quote) {
+  return quoteRange(quote) || { lower: quote.probability, upper: quote.probability };
+}
+
+export const titleResidual = quoteResidual;
+
+export function titleFitStatus(quote, p, offset) {
+  if (p === Math.round(quote.probability * TITLE_SAMPLES) / TITLE_SAMPLES)
+    return offset === 0 ? 'aligned' : 'accepted';
+  return Math.abs(titleResidual(quote, p)) <= 1e-12 ? 'in-range' : 'approximate';
+}
+
 export function titleCalibrationKey(data) {
   const markets = titleMarkets(data);
-  return markets.length ? JSON.stringify(markets.map(q => [q.teamId, q.probability])) : 'none';
+  return markets.length ? JSON.stringify(markets.map(q => [q.teamId, q.probability, q.yesBid, q.yesAsk])) : 'none';
 }
 
 export function titleDiagnostic(data, team) {
   const fit = data?.model?.titleCalibration;
-  return fit?.teams?.[team] ?? (fit?.focusTeam === team ? fit : null);
+  if (fit?.teams?.[team]) return fit.teams[team];
+  if (!fit || fit.focusTeam !== team) return null;
+  // Single-market plans use status to turn the engine offset on or off.
+  return fit.marketStatus ? { ...fit, status: fit.marketStatus } : fit;
 }
 
 export function withoutTitleCalibration(data) {
@@ -60,20 +77,17 @@ export function titleTolerance(target) {
 
 const probability = p => Number.isFinite(p) && p >= 0 && p <= 1;
 
-function validObservation(row, seed) {
+function validObservation(row, seed, quote) {
   const { training, validation, target, pointOffset } = row;
   if (!Number.isFinite(pointOffset) || training?.samples !== TITLE_SAMPLES
     || training.attemptedOffset !== pointOffset || !probability(training.sourceProbability)
     || !probability(training.probability) || training.residual !== training.probability - target
     || validation?.samples !== TITLE_SAMPLES || validation.seed !== ((seed ^ TITLE_VALIDATION_SEED) >>> 0)
     || !probability(validation.sourceProbability) || !probability(validation.probability)
-    || validation.residual !== validation.probability - target
-    || validation.passed !== (Math.abs(validation.probability - target) <= titleTolerance(target))) return false;
+    || validation.residual !== titleResidual(quote, validation.probability)
+    || validation.passed !== (Math.abs(validation.residual) <= titleTolerance(target))) return false;
   if (row.status === 'infeasible') return pointOffset === 0 && training.goal == null;
-  if (training.probability !== Math.round(target * TITLE_SAMPLES) / TITLE_SAMPLES) {
-    return row.status === 'approximate';
-  }
-  return row.status === (pointOffset ? 'accepted' : 'aligned');
+  return row.status === titleFitStatus(quote, training.probability, pointOffset);
 }
 
 /** The source key includes the fitted regular season, before any postseason adjustment. */
@@ -86,16 +100,19 @@ export function applyTitleCalibration(data, fit, { seed = 20261205 } = {}) {
     if (fit.focusTeam !== quote.teamId || fit.target !== quote.probability || fit.offsets || fit.teams) return null;
     if (fit.status === 'infeasible') {
       if (fit.pointOffset !== 0 || fit.training?.attemptedOffset !== null) return null;
-    } else if (!['accepted', 'aligned'].includes(fit.status) || !validObservation(fit, fit.seed)) return null;
+    } else if (fit.status !== (fit.pointOffset === 0 ? 'aligned' : 'accepted')
+      || !['accepted', 'aligned', 'in-range'].includes(fit.marketStatus)
+      || !validObservation({ ...fit, status: fit.marketStatus }, fit.seed, quote)) return null;
   } else {
     if (!fit.offsets || !fit.teams || fit.focusTeam || Object.keys(fit.offsets).length !== markets.length
       || Object.keys(fit.teams).length !== markets.length
       || fit.status !== (Object.values(fit.offsets).some(Boolean) ? 'accepted' : 'aligned')) return null;
-    for (const { teamId, probability: target } of markets) {
+    for (const quote of markets) {
+      const { teamId, probability: target } = quote;
       const row = fit.teams[teamId];
       if (row?.target !== target || row.pointOffset !== fit.offsets[teamId]
-        || !validObservation(row, fit.seed) || !probability(row.training.ceiling)
-        || (row.status === 'infeasible' ? row.training.ceiling >= target
+        || !validObservation(row, fit.seed, quote) || !probability(row.training.ceiling)
+        || (row.status === 'infeasible' ? row.training.ceiling >= titleBounds(quote).lower
           : !Number.isFinite(row.training.goal) || row.training.goal < 0 || row.training.goal > row.training.ceiling + .5 / TITLE_SAMPLES)) return null;
     }
   }

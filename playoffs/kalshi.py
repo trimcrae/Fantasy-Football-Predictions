@@ -832,7 +832,7 @@ def _validate_identity(row: dict, game: dict, event: str) -> str:
     return suffix
 
 
-def _midpoint(row: dict, now: dt.datetime) -> tuple[float, float]:
+def _game_book(row: dict, now: dt.datetime) -> dict:
     if row.get("status") != "active" or row.get("result", ""):
         raise KalshiError("The market is not active and undecided")
     if timestamp(row.get("open_time")) > now or timestamp(row.get("close_time")) <= now:
@@ -845,7 +845,7 @@ def _midpoint(row: dict, now: dt.datetime) -> tuple[float, float]:
             raise KalshiError("The market has an empty bid or ask")
     if bid == 0 and ask == 1 and not all(field in row for field in ("yes_bid_size_fp", "yes_ask_size_fp")):
         raise KalshiError("An empty default quote does not identify a market probability")
-    return (bid + ask) / 2, ask - bid
+    return {"bid": bid, "ask": ask, "midpoint": (bid + ask) / 2, "spread": ask - bid, "ticker": row["ticker"]}
 
 
 def quote_for_game(markets: list[dict], game: dict, *, captured_at: str,
@@ -863,34 +863,34 @@ def quote_for_game(markets: list[dict], game: dict, *, captured_at: str,
             raise KalshiError("Duplicate team contracts make this game ambiguous")
         seen.add(side)
         try:
-            midpoint, spread = _midpoint(row, now)
+            valid[side] = _game_book(row, now)
         except KalshiError:
             continue  # The other team's valid contract may supply its complement.
-        valid[side] = (midpoint, spread, row["ticker"])
     if not valid:
         raise KalshiError("No valid two-sided quote is available for this game")
     if home in valid and away in valid:
-        total = valid[home][0] + valid[away][0]
+        total = valid[home]["midpoint"] + valid[away]["midpoint"]
         if total <= 0:
             raise KalshiError("The paired market midpoints have no probability mass")
-        q_home = valid[home][0] / total
+        q_home = valid[home]["midpoint"] / total
         method = "normalized paired team bid/ask midpoints"
     elif home in valid:
-        q_home = valid[home][0]
+        q_home = valid[home]["midpoint"]
         method = "home-team bid/ask midpoint and its complement"
     else:
-        q_home = 1 - valid[away][0]
+        q_home = 1 - valid[away]["midpoint"]
         method = "away-team bid/ask midpoint and its complement"
     assumed_tie = _finite(game.get("tieProbability", default_tie_probability))
     if not 0 <= assumed_tie <= 1:
         raise KalshiError("The modeled tie probability is invalid")
     tie = min(assumed_tie, 2 * q_home, 2 * (1 - q_home))
     conditional_home = (q_home - tie / 2) / (1 - tie) if tie < 1 else 0.5
-    quoted_spread = max(value[1] for value in valid.values())
+    quoted_spread = max(value["spread"] for value in valid.values())
     return {"homeWinProbability": max(0.0, min(1.0, conditional_home)), "tieProbability": tie,
         "marketHomeProbability": q_home, "quoteAsOf": iso(timestamp(captured_at)),
         "marketUrl": market_url(game, event), "eventTicker": event,
-        "marketTickers": sorted(value[2] for value in valid.values()), "bidAskSpread": quoted_spread,
+        "marketTickers": sorted(value["ticker"] for value in valid.values()), "bidAskSpread": quoted_spread,
+        "homeBook": valid.get(home), "awayBook": valid.get(away),
         "spread": quoted_spread, "singleContract": len(valid) == 1,
         "probabilityDetail": (f"Kalshi {method}; quotes checked {captured_at}. "
             f"Largest bid/ask spread {quoted_spread * 100:.3g} cents. A tied game pays $0.50 per team; "

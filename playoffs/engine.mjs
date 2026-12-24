@@ -1,7 +1,7 @@
 import { countAt } from './market-thresholds.mjs?v=20261219-seed';
-import { createByeRest } from './bye-rest.mjs?v=20261222-league';
-import { normalCDF, isInferredMatchup } from './simulation-inputs.mjs?v=20261222-league';
-export { normalCDF } from './simulation-inputs.mjs?v=20261222-league';
+import { createByeRest } from './bye-rest.mjs?v=20261224-range';
+import { normalCDF, isInferredMatchup } from './simulation-inputs.mjs?v=20261224-range';
+export { normalCDF } from './simulation-inputs.mjs?v=20261224-range';
 /**
  * Seeded NFL season simulation for both the browser worker and Node.
  *

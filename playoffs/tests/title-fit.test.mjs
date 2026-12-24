@@ -180,3 +180,57 @@ test('incompatible league midpoints share the residual and keep one champion per
   assert.ok(Math.abs(total - 1) < 1e-12);
   assert.deepEqual(applyTitleCalibration(source, fitted.model.titleCalibration), fitted);
 });
+
+function setRange(quote, yesBid, yesAsk) {
+  Object.assign(quote, { yesBid, yesAsk, probability: (yesBid + yesAsk) / 2 });
+}
+
+test('a wide Super Bowl book accepts a non-midpoint forecast and reprices on a width-only change', () => {
+  const source = fixture(), quote = source.futures.quotes[0];
+  setRange(quote, .19, .41);
+  const prior = createSimulator(source, { trackImpacts: false }).run(TITLE_SAMPLES).teams[0].champion;
+  const data = fitTitleSnapshot(source), fit = data.model.titleCalibration;
+  const result = titleDiagnostic(data, 'BUF');
+  assert.equal(result.status, 'in-range');
+  assert.equal(result.pointOffset, 0);
+  assert.equal(result.training.probability, prior);
+  assert.equal(result.target, quote.probability);
+  assert.notEqual(result.target, prior);
+  assert.equal(result.validation.residual, 0);
+  assert.equal(titleMarketAnchor(data, 'BUF'), null);
+  assert.deepEqual(applyTitleCalibration(source, fit), data);
+  assert.equal(applyTitleCalibration(source, { ...fit, marketStatus: 'aligned' }), null);
+  const key = titleCalibrationKey(source);
+  setRange(quote, .29, .31);
+  assert.equal(result.target, quote.probability);
+  assert.notEqual(titleCalibrationKey(source), key);
+  assert.equal(applyTitleCalibration(source, fit), null);
+  assert.equal(titleDiagnostic(fitTitleSnapshot(source), 'BUF').training.probability, .30);
+});
+
+test('a lone wide title market fits the nearest edge if the rating is outside the spread', () => {
+  for (const [bid, ask, edge] of [[.1, .2, .2], [.35, .45, .35]]) {
+    const source = fixture();
+    setRange(source.futures.quotes[0], bid, ask);
+    const data = fitTitleSnapshot(source), result = titleDiagnostic(data, 'BUF');
+    assert.equal(result.status, 'in-range');
+    assert.equal(result.training.probability, edge);
+    assert.equal(createSimulator(data, { trackImpacts: false }).run(TITLE_SAMPLES).teams[0].champion, edge);
+    assert.equal(titleMarketAnchor(data, 'BUF'), null);
+    assert.deepEqual(applyTitleCalibration(source, data.model.titleCalibration), data);
+  }
+});
+
+test('a broad title market can move inside its range while another team fits a tighter quote', () => {
+  const source = fixture();
+  addTitlePrice(source, 'DEN', .3);
+  setRange(source.futures.quotes[1], .18, .42);
+  const data = fitTitleSnapshot(source);
+  const denver = titleDiagnostic(data, 'DEN'), buffalo = titleDiagnostic(data, 'BUF');
+  assert.equal(denver.status, 'in-range');
+  assert.equal(denver.pointOffset, 0);
+  assert.notEqual(denver.training.sourceProbability, denver.training.probability);
+  assert.ok(denver.training.probability >= .18 && denver.training.probability <= .42);
+  assert.ok(Math.abs(buffalo.training.probability - .195) < .001);
+  assert.deepEqual(applyTitleCalibration(source, data.model.titleCalibration), data);
+});

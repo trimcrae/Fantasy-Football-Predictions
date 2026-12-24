@@ -1,6 +1,7 @@
+import { kalshiTeam, expectedKalshiEvent } from './game-range.mjs?v=20261224-range';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
 import { applyFuturesQuotes, futuresSignature } from './futures.mjs?v=20261219-exchanges';
-import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261222-league';
+import { mergeSeasonSnapshot, simulationFingerprint } from './snapshot-refresh.mjs?v=20261224-range';
 
 /** ESPN's public, CORS-enabled site feeds. No key or client-side secret is used. */
 export const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -241,16 +242,7 @@ export function mergeLiveUpdates(data, { events = [], summaries = [], failedEven
 }
 
 const KALSHI_LABELS = Object.fromEntries('ARI:Arizona|ATL:Atlanta|BAL:Baltimore|BUF:Buffalo|CAR:Carolina|CHI:Chicago|CIN:Cincinnati|CLE:Cleveland|DAL:Dallas|DEN:Denver|DET:Detroit|GB:Green Bay|HOU:Houston|IND:Indianapolis|JAC:Jacksonville|KC:Kansas City|LAC:Los Angeles C|LAR:Los Angeles R|LV:Las Vegas|MIA:Miami|MIN:Minnesota|NE:New England|NO:New Orleans|NYG:New York G|NYJ:New York J|PHI:Philadelphia|PIT:Pittsburgh|SEA:Seattle|SF:San Francisco|TB:Tampa Bay|TEN:Tennessee|WAS:Washington'.split('|').map(entry => entry.split(':')));
-function kalshiTeam(id) { return { LA: 'LAR', JAX: 'JAC' }[id] || id; }
-export function expectedKalshiEvent(game) {
-  // An unconfirmed kickoff hour still has a usable scheduled calendar date.
-  // Exact date, both teams and contract rules must continue to agree.
-  if (timestamp(game.kickoff) === null) return null;
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
-    year: '2-digit', month: 'short', day: '2-digit' }).formatToParts(new Date(game.kickoff))
-    .filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
-  return `KXNFLGAME-${parts.year}${parts.month.toUpperCase()}${parts.day}${kalshiTeam(game.away)}${kalshiTeam(game.home)}`;
-}
+export { expectedKalshiEvent };
 
 function dollar(value) {
   if (!(typeof value === 'number' || typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value))) return null;

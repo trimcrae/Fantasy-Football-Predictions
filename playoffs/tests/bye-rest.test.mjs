@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fitFirstSeedSnapshot } from '../first-seed-fit.mjs';
+import { firstSeedCalibrationKey, applyFirstSeedCalibration, firstSeedDiagnostic, matchupEvidence,
+  sourceFirstSeedSnapshot } from '../first-seed.mjs';
+import { outcomeProbability } from '../tree.mjs';
 import { createByeRest } from '../bye-rest.mjs';
 import { normalCDF, snapshotKey } from '../simulation-inputs.mjs';
 import { createSimulator, week18Forecast, titleThresholds, createFirstSeedCounter } from '../engine.mjs';
@@ -147,4 +151,79 @@ test('seed and title fitting see the same Week 18 draws as the scenario simulato
   const row = createSimulator(data, options).run(samples).teams[0];
   assert.equal(createFirstSeedCounter(data, options).run(samples), row.bye);
   assert.equal(titleThresholds(data, options).filter(x => x <= 0).length / samples, row.champion);
+});
+
+// All earlier games are quoted. A tight seed market must not turn the
+// remaining full-strength divisional matchup into a coin flip.
+function pricedSchedule() {
+  const data = fixture();
+  data.model.homeFieldPoints = 1.6;
+  const ratings = { BUF: 7.6, NYJ: -2, DEN: 3.4, MIA: -9 };
+  for (const team of data.teams) team.rating = ratings[team.id] ?? 0;
+  for (const game of data.games) {
+    if (game.week === 15) {
+      const result = game.away === 'DEN' ? -1 : game.home === 'BUF' ? 1 : 0;
+      Object.assign(game, { status: 'final', homeScore: 21 + result, awayScore: 21 });
+    }
+    if (game.week < 16) continue;
+    game.homeMargin = (ratings[game.home] ?? 0) - (ratings[game.away] ?? 0) + data.model.homeFieldPoints;
+    game.homeWinProbability = normalCDF(game.homeMargin / data.model.spreadSigma);
+    if (game.week < 18) game.probabilitySource = 'kalshi';
+  }
+  const price = (teamId, p) => ({ teamId, probability: p, yesBid: p - .005, yesAsk: p + .005,
+    status: 'active', metric: 'bye' });
+  data.futures = { schemaVersion: 1, season: 2026, quotes: [price('BUF', .705), price('DEN', .275)] };
+  return data;
+}
+
+test('a thin seed book still uses matchup evidence, including when only a rival is quoted', () => {
+  for (const onlyRival of [false, true]) {
+    const source = pricedSchedule();
+    if (onlyRival) source.futures.quotes.shift();
+    const fitted = fitFirstSeedSnapshot(source), fit = fitted.model.firstSeedCalibration;
+    const game = fitted.games.find(g => g.id === '18-BUF');
+    const rival = firstSeedDiagnostic(fitted, 'DEN');
+    assert.equal(fit.status, 'joint');
+    assert.equal(fit.matchupEvidence.count, 32);
+    assert.equal(rival.status, 'compromise');
+    assert.ok(rival.training.probability > rival.training.sourceProbability);
+    assert.ok(fit.loss < fit.originalLoss);
+    assert.ok(game.homeWinProbability > .75 && game.homeWinProbability < .85);
+    assert.deepEqual(fitted.games.filter(g => g.week < 18), source.games.filter(g => g.week < 18));
+    assert.deepEqual(applyFirstSeedCalibration(source, fit), fitted);
+    assert.equal(applyFirstSeedCalibration(source, { ...fit, version: 4 }), null);
+    const old = { ...fitted, model: { ...fitted.model, firstSeedCalibration: { ...fit, version: 4 } } };
+    assert.deepEqual(sourceFirstSeedSnapshot(old), source);
+    const loss = { '16-BUF': 'DEN' }, clinch = { '16-BUF': 'BUF', '17-BUF': 'BUF' };
+    const open = week18Forecast(fitted, game);
+    assert.equal(week18Forecast(fitted, game, loss).homeWinProbability, game.homeWinProbability);
+    assert.equal(week18Forecast(fitted, game, clinch).homeWinProbability, open.homeRest);
+    assert.ok(open.homeRest < open.homeWinProbability && open.homeWinProbability < game.homeWinProbability);
+    for (const picks of [loss, clinch]) {
+      const odds = week18Forecast(fitted, game, picks).homeWinProbability;
+      assert.equal(outcomeProbability(fitted, game, 'BUF', picks), odds * (1 - (fitted.model.tieProbability ?? .005)));
+      const impact = createSimulator(fitted, { picks }).run(3000).impacts.find(x => x.gameId === game.id);
+      assert.ok(Math.abs(impact.homeSamples / (impact.homeSamples + impact.awaySamples) - odds) < .03);
+    }
+  }
+});
+
+test('only scheduled pre-finale lines measure rating error and a lone seed spread affects replay', () => {
+  const data = pricedSchedule();
+  data.futures.quotes.pop();
+  const key = firstSeedCalibrationKey(data);
+  data.futures.quotes[0].yesAsk += .02;
+  assert.notEqual(firstSeedCalibrationKey(data), key);
+  const game = data.games.find(g => g.id === '16-BUF');
+  const aligned = matchupEvidence(data);
+  game.homeWinProbability = .3;
+  assert.ok(matchupEvidence(data).scale > aligned.scale);
+  const changed = firstSeedCalibrationKey(data);
+  game.live = { stale: true };
+  assert.notEqual(firstSeedCalibrationKey(data), changed);
+  assert.equal(matchupEvidence(data).count, 31);
+  const fallback = structuredClone(data);
+  for (const g of fallback.games) g.status = g.week === 18 ? 'scheduled' : 'final';
+  for (const g of fallback.games) g.probabilitySource = 'kalshi';
+  assert.deepEqual(matchupEvidence(fallback), { count: 0, scale: .145 });
 });

@@ -1,11 +1,13 @@
 /** Shared by the publisher and the scenario worker. Only publication builds full baseline rows. */
-import { fitTitleSnapshot } from './title-fit.mjs?v=20261222-league';
-import { firstSeedCurve, firstSeedDirection, createFirstSeedCounter, createSimulator, sampleFirstSeeds } from './engine.mjs?v=20261222-league';
-import { snapshotKey } from './simulation-inputs.mjs?v=20261222-league';
-import { clinchedOutcomes } from './clinch.mjs?v=20261222-league';
+import { gameRange } from './game-range.mjs?v=20261224-range';
+import { quoteResidual } from './quote-range.mjs?v=20261224-range';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261224-range';
+import { firstSeedCurve, firstSeedDirection, createFirstSeedCounter, createSimulator, sampleFirstSeeds } from './engine.mjs?v=20261224-range';
+import { snapshotKey } from './simulation-inputs.mjs?v=20261224-range';
+import { clinchedOutcomes } from './clinch.mjs?v=20261224-range';
 import { FIRST_SEED_SAMPLES as SAMPLES, FIRST_SEED_VALIDATION_SAMPLES as CHECK_SAMPLES,
-  FIRST_SEED_CALIBRATION_VERSION, firstSeedMarkets, firstSeedUncertainty, applySeedShifts, firstSeedGames, firstSeedCandidates, firstSeedValidation,
-  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261222-league';
+  FIRST_SEED_CALIBRATION_VERSION, firstSeedMarkets, firstSeedUncertainty, matchupEvidence, needsJointFit, applySeedShifts, firstSeedGames, firstSeedCandidates, firstSeedValidation,
+  firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261224-range';
 
 const DEFAULT_SEED = 20261205, VALIDATION_SEED = 0x51f15e5d;
 const seedValue = seed => (Number(seed) || 0) >>> 0;
@@ -28,11 +30,23 @@ const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
 
 // Solve in market space (at most 32 rows), even early in the season with
 // hundreds of open games. The positive diagonal keeps redundant prices stable.
-function jointStep(quotes, sample, current) {
+function jointStep(quotes, sample, current, evidence) {
+  // An in-range price contributes no pull, including when a second team
+  // moves the shared schedule. Score the complete proposal against all books.
+  const gap = q => quoteResidual(q, sample[q.teamId].probability);
+  quotes = quotes.filter(q => Math.abs(gap(q)) > 1e-12);
   const rows = quotes.map(q => sample[q.teamId].gradient);
-  const rhs = quotes.map((q, i) => q.probability - sample[q.teamId].probability + dot(rows[i], current));
+  const rhs = quotes.map((q, i) => -gap(q) + dot(rows[i], current));
+  // Iteratively reweighted least squares for the same pseudo-Huber loss
+  // used to score each trial. A narrow futures spread does not measure
+  // how precisely we know a particular matchup's full-strength odds.
+  const diagonal = quotes.map(q => {
+    const width = firstSeedUncertainty(q);
+    const residual = gap(q) / width;
+    return evidence ? (width / evidence.scale) ** 2 * Math.hypot(1, residual) : width ** 2;
+  });
   const system = rows.map((row, i) => rows.map((other, j) =>
-    dot(row, other) + (i === j ? firstSeedUncertainty(quotes[i]) ** 2 : 0)));
+    dot(row, other) + (i === j ? diagonal[i] : 0)));
   // Cholesky factorization and triangular solves for (J J' + D²) y = rhs.
   for (let i = 0; i < rows.length; i++) {
     for (let j = 0; j <= i; j++) {
@@ -52,24 +66,36 @@ function jointStep(quotes, sample, current) {
 
 // Shared regular season: weight discrepancies in half-spreads and penalize
 // squared changes in game log odds. All candidates start from the same inputs.
-function fitLeague(source, quotes, seed, onProgress) {
+function fitLeague(source, quotes, seed, onProgress, evidence) {
   const proofs = clinchedOutcomes(source, {});
   const markets = quotes.filter(q => !proofs[q.teamId]?.bye?.exact);
   const eligible = new Set(markets.flatMap(q => firstSeedGames(source, q.teamId)));
-  const gameIds = source.games.filter(g => eligible.has(g)).map(g => g.id);
+  const games = source.games.filter(g => eligible.has(g));
+  const gameIds = games.map(g => g.id);
+  const logit = p => Math.log(p / (1 - p));
+  const limits = games.map(g => {
+    const range = gameRange(g);
+    if (!range) return null;
+    const initial = logit(g.homeWinProbability);
+    return { lower: logit(range.lower) - initial, upper: logit(range.upper) - initial };
+  });
   const options = { seed, samples: SAMPLES, gameIds, pilot: Math.min(2048, Math.floor(65536 / (gameIds.length || 1))) };
   function evaluate(x) {
     const shifts = Object.fromEntries(gameIds.flatMap((id, j) => x[j] === 0 ? [] : [[id, x[j]]]));
     const candidate = applySeedShifts(source, shifts);
     const sample = sampleFirstSeeds(candidate.data, options);
-    const error = markets.reduce((sum, q) =>
-      sum + ((sample[q.teamId].probability - q.probability) / firstSeedUncertainty(q)) ** 2, 0);
-    return { x, shifts, sample, candidate, loss: error + dot(x, x) };
+    const error = markets.reduce((sum, q) => {
+      const residual = quoteResidual(q, sample[q.teamId].probability) / firstSeedUncertainty(q);
+      return sum + (evidence ? 2 * (Math.hypot(1, residual) - 1) : residual ** 2);
+    }, 0);
+    const movement = dot(x, x) / (evidence?.scale ?? 1) ** 2;
+    return { x, shifts, sample, candidate, loss: error + movement };
   }
   const initial = evaluate(gameIds.map(() => 0));
   let best = initial;
   for (let round = 0; round < 5 && gameIds.length; round++) {
-    const proposal = jointStep(markets, best.sample, best.x);
+    const proposal = jointStep(markets, best.sample, best.x, evidence).map((v, j) =>
+      limits[j] ? Math.max(limits[j].lower, Math.min(limits[j].upper, v)) : v);
     if (proposal.every((v, j) => Math.abs(best.x[j] - v) < 1e-6)) break;
     let next = evaluate(proposal);
     if (next.loss >= best.loss) next = evaluate(proposal.map((v, j) => (best.x[j] + v) / 2));
@@ -85,28 +111,32 @@ function fitLeague(source, quotes, seed, onProgress) {
     const id = quote.teamId, target = quote.probability, probability = best.sample[id].probability;
     const exact = probability === Math.round(target * SAMPLES) / SAMPLES;
     const proof = proofs[id]?.bye;
-    const status = proof?.exact ? 'mathematical' : !firstSeedGames(source, id).length ? 'no-eligible-games'
-      : !exact ? 'compromise' : best === initial ? 'aligned' : 'accepted';
+    const rangeResidual = quoteResidual(quote, probability);
+    const status = proof?.exact ? 'mathematical' : exact ? (best === initial ? 'aligned' : 'accepted')
+      : Math.abs(rangeResidual) <= 1e-12 ? 'in-range'
+      : firstSeedGames(source, id).length ? 'compromise' : 'no-eligible-games';
     byTeam[id] = { target, quote: { ...quote }, status,
       ...(proof?.exact ? { mathematicalProbability: proof.probability } : {}),
       training: { seed, samples: SAMPLES, sourceProbability: initial.sample[id].probability,
-        probability, residual: probability - target },
+        probability, residual: probability - target, rangeResidual },
       validation: firstSeedValidation(probability, check.seed, before[id].probability, after[id].probability) };
   }
   onProgress({ stage: 'validation', samples: CHECK_SAMPLES });
   const { data, gameAdjustments } = best.candidate;
   const calibration = { version: FIRST_SEED_CALIBRATION_VERSION, status: 'joint', focusTeam: null,
     key: firstSeedCalibrationKey(source, { seed }), seed, sourceKey: snapshotKey(source), effectiveKey: snapshotKey(data),
-    byTeam, shifts: best.shifts, loss: best.loss, originalLoss: initial.loss,
+    byTeam, matchupEvidence: evidence, shifts: best.shifts, loss: best.loss, originalLoss: initial.loss,
     gameAdjustments, changedGameIds: gameAdjustments.map(row => row.gameId) };
   return { ...data, model: { ...source.model, firstSeedCalibration: calibration } };
 }
 
-/** The followed team never enters the fit. Keep exact inversion for one market. */
+/** A thin market must not switch off the rating prior. Exact inversion is
+ * only appropriate for one price without independent matchup evidence. */
 export function fitFirstSeedSnapshot(data, { seed = DEFAULT_SEED, onProgress = () => {}, onResponse } = {}) {
   const source = sourceFirstSeedSnapshot(data), numericSeed = seedValue(seed);
   const markets = firstSeedMarkets(source);
-  if (markets.length > 1) return fitLeague(source, markets, numericSeed, onProgress);
+  const evidence = markets.length ? matchupEvidence(source) : null;
+  if (needsJointFit(source, markets, evidence)) return fitLeague(source, markets, numericSeed, onProgress, evidence);
   const quote = markets[0], team = quote?.teamId ?? null, sourceKey = snapshotKey(source);
   const diagnostic = { version: FIRST_SEED_CALIBRATION_VERSION,
     key: firstSeedCalibrationKey(source, { team, seed: numericSeed }), sourceKey, focusTeam: team, seed: numericSeed,

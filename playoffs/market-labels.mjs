@@ -1,3 +1,5 @@
+import { quoteRange } from './quote-range.mjs?v=20261224-range';
+
 /** Source attribution for a direct quote or a weighted No. 1 seed market. */
 export function marketName(quote) {
   const sources = quote?.marketSources;
@@ -28,10 +30,16 @@ const timestamp = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
   minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' });
 const cents = value => Number((100 * value).toFixed(2));
 
+export function rangeLabel(quote) {
+  const range = quote && quoteRange(quote);
+  return range ? `${cents(range.lower)}–${cents(range.upper)}%` : '';
+}
+
 /** Shared by the Paths help drawer and the simulator's source list. */
 export function firstSeedDetails(quote, escape) {
   if (!quote?.marketSources?.length) return '';
   const heading = `${quote.teamId} #1 seed · ${quoteLabel(quote)} ${percent.format(quote.probability)}`;
+  const range = rangeLabel(quote);
   const rows = quote.marketSources.map(source => {
     const href = marketUrl(source.url), name = escape(source.name);
     const label = href ? `<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
@@ -41,5 +49,5 @@ export function firstSeedDetails(quote, escape) {
     const time = Date.parse(source.quoteAsOf);
     return `${label} ${percent.format(source.probability)} · ${percent.format(source.weight)} weight${price}${Number.isFinite(time) ? ` · ${timestamp.format(time)}` : ''}`;
   });
-  return `<strong>${escape(heading)}</strong><br>${rows.join('<br>')}`;
+  return `<strong>${escape(heading)}</strong>${range ? ` · Range ${range}` : ''}<br>${rows.join('<br>')}`;
 }

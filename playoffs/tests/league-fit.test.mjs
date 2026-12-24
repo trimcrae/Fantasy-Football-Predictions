@@ -89,3 +89,23 @@ test('a rival repricing or new direct game line invalidates the whole plan, a cl
     assert.equal(applyFirstSeedCalibration(fresh, fit), null);
   }
 });
+
+test('a seed probability inside a wide book stays put and a narrower book with the same midpoint invalidates it', () => {
+  const data = fixture();
+  data.model.ratingSource = 'inpredictable';
+  data.futures.quotes = [{ ...data.futures.quotes[0], probability: .55, yesBid: .47, yesAsk: .63 }];
+  const fitted = fitFirstSeedSnapshot(data), plan = fitted.model.firstSeedCalibration;
+  const row = firstSeedDiagnostic(fitted, 'BUF');
+  assert.equal(row.status, 'in-range');
+  assert.equal(row.training.rangeResidual, 0);
+  assert.notEqual(row.training.residual, 0);
+  assert.deepEqual(fitted.games, data.games);
+  assert.deepEqual(plan.changedGameIds, []);
+  assert.deepEqual(applyFirstSeedCalibration(data, plan), fitted);
+  Object.assign(data.futures.quotes[0], { yesBid: .53, yesAsk: .57 });
+  assert.equal(applyFirstSeedCalibration(data, plan), null);
+  const narrow = fitFirstSeedSnapshot(data), next = firstSeedDiagnostic(narrow, 'BUF');
+  assert.ok(next.training.probability > row.training.probability);
+  assert.ok(next.training.probability < next.target);
+  assert.ok(Math.abs(next.training.rangeResidual - Math.min(0, next.training.probability - .53)) < 1e-12);
+});

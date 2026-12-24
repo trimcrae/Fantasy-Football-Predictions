@@ -1,7 +1,7 @@
-import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261222-league';
-import { futuresKey } from './anchors.mjs?v=20261222-league';
-import { firstSeedDiagnostic, firstSeedQuote } from './first-seed.mjs?v=20261222-league';
-import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
+import { snapshotKey, scenarioKey, projectLeverageResult } from './leverage.mjs?v=20261224-range';
+import { futuresKey } from './anchors.mjs?v=20261224-range';
+import { firstSeedDiagnostic, firstSeedQuote } from './first-seed.mjs?v=20261224-range';
+import { anchorLabel, quoteLabel } from './market-labels.mjs?v=20261224-range';
 import { formatPercent, formatPoints } from './format.mjs?v=20261205-scenario-audit';
 import { teamPalette } from './palette.mjs?v=20261205-scenario-audit';
 import { orderGoalsBySwing } from './goal-order.mjs?v=20261205-scenario-audit';
@@ -105,8 +105,8 @@ export function createLeverageExplorer(container, { onRequest, onCancel, onSelec
     const hasFutures = context.data.futures?.quotes?.length > 0;
     const futureTimes = (context.data.futures?.quotes || []).map(quote => quote.quoteAsOf).filter(Boolean).sort();
     const seed = firstSeedQuote(context.data, context.team), fit = firstSeedDiagnostic(context.data, context.team);
-    const comparison = fit?.status === 'compromise' && Number.isFinite(fit.training?.probability)
-      ? ` · Unpicked model ${formatPercent(fit.training.probability, { samples: fit.training.samples })}` : '';
+    const comparison = ['compromise', 'in-range'].includes(fit?.status) && Number.isFinite(fit.training?.probability)
+      ? ` · Unpicked model ${formatPercent(fit.training.probability, { samples: fit.training.samples })}${fit.status === 'in-range' ? ' (in range)' : ''}` : '';
     const futuresCaption = seed ? `${context.team} #1 seed · ${quoteLabel(seed)} ${formatPercent(seed.probability)}${comparison}${seed.stale ? ' · last known' : ''}${seed.quoteAsOf ? ` · ${formatDate(seed.quoteAsOf)}` : ''}`
       : hasFutures ? `Futures · Shared league model${context.data.futures.stale ? ' · last known quotes' : ''}${futureTimes[0] ? ` · ${formatDate(futureTimes[0])}` : ''}` : 'Futures · Model estimates';
     const sourceCaption = liveInputs.length ? `Games: ${providers} / fitted model` : 'Games: market-fitted model / Inpredictable';

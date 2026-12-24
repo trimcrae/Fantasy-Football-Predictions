@@ -48,20 +48,23 @@ test('single average for display, both fits and scenarios, with the raw feed pre
   assert.equal(target.length, 1);
   approx((target[0].bid + target[0].ask) / 2, expected);
   const seed = 20261205, profile = buildFirstSeedProfile(data, { seed });
-  approx(profile.calibration.target, expected);
+  approx(profile.calibration.byTeam.BUF.target, expected);
   const saved = { ...data, model: { ...data.model,
     firstSeedProfiles: { version: 2, seed, sourceKey: snapshotKey(data), ...profile } } };
   const plan = publishedFirstSeedSnapshot(saved);
   assert.ok(plan.matched);
-  assert.equal(profile.calibration.status, 'accepted');
-  approx(firstSeedMarketAnchor(plan.data, 'BUF').probability, expected);
+  const simulation = profile.calibration.byTeam.BUF.training;
+  assert.ok(simulation.probability > expected && simulation.probability < simulation.sourceProbability);
+  approx(simulation.rangeResidual, Math.max(0, simulation.probability - q.yesAsk));
+  assert.equal(firstSeedMarketAnchor(plan.data, 'BUF'), null, 'a range is not an exact midpoint anchor');
   const next = feed();
   next.books['AFC-Polymarket'].prices.BUF.ask = .61;
   const repriced = merge(saved, next);
   const replay = publishedFirstSeedSnapshot(repriced);
-  assert.equal(replay.reason, 'published-quantile');
+  assert.equal(replay.matched, false, 'a changed range cannot reuse a midpoint lookup');
   assert.equal(replay.baseline, null);
-  approx(firstSeedMarketAnchor(replay.data, 'BUF').probability, firstSeedQuote(repriced, 'BUF').probability);
+  const nextFit = buildFirstSeedProfile(repriced, { seed });
+  approx(nextFit.calibration.byTeam.BUF.target, firstSeedQuote(repriced, 'BUF').probability);
 });
 
 test('a change in exchange price invalidates the fit, a clock change or an older poll does not', () => {

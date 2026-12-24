@@ -1,18 +1,18 @@
-import { week18Forecast } from './engine.mjs?v=20261222-league';
+import { week18Forecast } from './engine.mjs?v=20261224-range';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261222-league';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261224-range';
 import { applyFuturesQuotes } from './futures.mjs?v=20261219-exchanges';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261222-league';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261222-league';
-import { createLiveFeed } from './live.mjs?v=20261222-league';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261224-range';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261224-range';
+import { createLiveFeed } from './live.mjs?v=20261224-range';
 import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261222-league';
-import { titleDiagnostic, titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261222-league';
-import { firstSeedDiagnostic, firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261222-league';
-import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel } from './market-labels.mjs?v=20261219-exchanges';
+import { snapshotKey } from './leverage.mjs?v=20261224-range';
+import { titleDiagnostic, titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261224-range';
+import { firstSeedDiagnostic, firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261224-range';
+import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
 const ITERATIONS = 20000;
 const SEED = 20261205;
 const isLiveProbability = game => ['kalshi-live', 'espn-live'].includes(game.probabilitySource);
@@ -64,6 +64,9 @@ function estimateCaption(estimate) {
   const url = anchor && marketUrl(sources.length === 1 ? sources[0].url : anchor.marketUrl);
   if (url) label = `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   const pieces = [label];
+  const range = rangeLabel(anchor);
+  if (range && ['bye', 'seed1', 'seedLe1', 'champion'].includes(anchor.metric))
+    pieces.push(`${sources.length > 1 ? 'Weighted range' : 'Bid–ask range'} ${range}`);
   if (sources.length > 1) pieces.push(sources.map(source => `${escapeHtml(source.name)} ${escapeHtml(formatPercent(source.probability))}`).join(' · '));
   if ((anchor ? [anchor] : estimate.contributors || []).some(quote => quote?.stale)) pieces.push('Last known quote · refresh delayed');
   const asOf = anchor?.quoteAsOf;
@@ -278,6 +281,10 @@ function renderWeekTabs() {
 }
 function sourcePresentation(game) {
   const source = game.probabilitySource || 'rating';
+  if (source === 'kalshi' && state.data.model?.firstSeedCalibration?.changedGameIds?.includes(game.id)) {
+    return { label: 'Kalshi range', rating: false, adjusted: true,
+      title: 'The model uses a price inside both team contracts’ bid–ask ranges.' };
+  }
   if (isLiveProbability(game) || source === 'kalshi') {
     const provider = liveProvider(game), timestamp = liveQuoteTime(game);
     return { label: game.live?.stale ? `${provider} stale` : provider === 'Kalshi' ? source === 'kalshi' ? 'Kalshi odds' : 'Kalshi live' : 'ESPN fallback', rating: false,
@@ -313,6 +320,8 @@ function gameCard(game) {
   const forecast = game.week === 18 ? week18Forecast(state.data, game, state.picks) : null;
   const homeP = probability(forecast?.homeWinProbability ?? game.homeWinProbability), awayP = 1 - homeP;
   const observed = liveQuoteTime(game);
+  const rangeNote = source.adjusted && game.probabilitySource === 'kalshi'
+    ? `<br>${escapeHtml(game.home)} midpoint ${escapeHtml(percent(game.live.kalshiQuote.homeWinProbability))}` : '';
   const note = final ? 'Final result' : pick ? `${pick === 'tie' ? 'Tie' : teamName(pick)} locked` : inProgress ? `${source.label}${observed ? ` · ${dateLabel(observed)}` : ''}` : game.neutral ? 'Neutral site' : `${game.away} at ${game.home}`;
   const teamButton = (id, isHome) => {
     const score = isHome ? game.homeScore : game.awayScore;
@@ -324,7 +333,7 @@ function gameCard(game) {
   };
   const clock = game.live?.statusDetail || [game.live?.period ? `Q${game.live.period}` : '', game.live?.clock || ''].filter(Boolean).join(' · ') || 'In progress';
   const liveHeader = inProgress ? `<span class="game-live-header"><strong>${isLiveProbability(game) && !game.live?.stale ? 'LIVE' : 'IN PROGRESS'}</strong><span>${escapeHtml(clock)}</span></span>` : `<time datetime="${escapeHtml(game.kickoff)}" title="${escapeHtml(dateLabel(game.kickoff, { long: true }))}">${escapeHtml(when)}</time>`;
-  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}${inProgress ? ' in-progress' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta">${liveHeader}${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(formatPercentText(inProgress || source.adjusted ? source.title : game.probabilityDetail || source.title))}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div>${(inProgress || game.probabilitySource === 'kalshi') && observed ? `<p class="game-quote-time">${escapeHtml(liveProvider(game))} as of ${escapeHtml(dateLabel(observed))}${validNumber(game.live?.spread) ? `<br>Bid–ask spread ${escapeHtml(formatPoints(game.live.spread, { signed: false }))}` : ''}${game.live?.singleContract ? '<br>One quoted outcome' : ''}</p>` : ''}${restDetails(game, forecast)}</article>`;
+  return `<article class="game-card${pick ? ' has-pick' : ''}${final ? ' final' : ''}${inProgress ? ' in-progress' : ''}" aria-label="${escapeHtml(`${fullName(game.away)} at ${fullName(game.home)}, week ${game.week}`)}"><div class="game-meta">${liveHeader}${final ? '<span>FINAL</span>' : `<span class="game-source${source.rating ? ' ratings' : ''}" title="${escapeHtml(formatPercentText(inProgress || source.adjusted ? source.title : game.probabilityDetail || source.title))}"><i class="legend-marker ${source.rating ? 'ratings' : 'market'}"></i>${source.label}</span>`}</div><div class="game-teams">${teamButton(game.away, false)}${teamButton(game.home, true)}</div><div class="game-pick-footer"><span class="game-note" title="${escapeHtml(note)}">${escapeHtml(note)}</span>${final ? '' : `<button type="button" class="tie-pick${pick === 'tie' ? ' chosen' : ''}" data-game="${escapeHtml(game.id)}" data-pick="tie" aria-pressed="${pick === 'tie'}" aria-label="Pick a tie between ${escapeHtml(fullName(game.away))} and ${escapeHtml(fullName(game.home))}">Tie</button>`}</div>${(inProgress || game.probabilitySource === 'kalshi') && observed ? `<p class="game-quote-time">${escapeHtml(liveProvider(game))} as of ${escapeHtml(dateLabel(observed))}${validNumber(game.live?.spread) ? `<br>Bid–ask spread ${escapeHtml(formatPoints(game.live.spread, { signed: false }))}` : ''}${rangeNote}${game.live?.singleContract ? '<br>One quoted outcome' : ''}</p>` : ''}${restDetails(game, forecast)}</article>`;
 }
 function renderGames() {
   renderWeekTabs();
@@ -459,10 +468,11 @@ function renderDiagnostics() {
       mathematical: 'The standings already decide this outcome.',
       'no-eligible-games': 'No eligible unpriced games can move this forecast.',
       infeasible: 'The model could not match this price by adjusting unpriced games.',
-      compromise: 'The shared model fits all teams’ #1 seed prices together and differs from this quote.',
+      'in-range': 'The simulation is inside the bid–ask range.',
+      compromise: 'The shared model balances all teams’ #1 seed prices with their matchup strength.',
     }[fit?.status] || 'No matching market fit is available.';
     comparison = ` ${state.team} #1 seed before picks · ${quoteLabel(market)} ${pct(market.probability)} · simulation ${pct(model)}. ${firstSeedMarketAnchor(state.data, state.team)
-      ? count ? `The league model adjusted ${count} unpriced ${count === 1 ? 'game' : 'games'}. Posted game odds stayed fixed.`
+      ? count ? `The league model adjusted ${count} ${count === 1 ? 'game' : 'games'}. Tight game prices stayed fixed.`
         : 'The initial simulation matched the market.'
       : reason + ' Scenario changes use the unpicked model.'}`;
     if (fit?.validation?.passed === false) comparison += ' The independent simulation showed more variation than expected.';
@@ -473,6 +483,7 @@ function renderDiagnostics() {
     const fit = titleDiagnostic(state.data, state.team);
     comparison += ` ${state.team} Super Bowl before picks · Kalshi ${pct(title.probability)} · model ${pct(baseTitle)}. ${titleMarketAnchor(state.data, state.team)
       ? 'The shared playoff model matched this Kalshi price in the initial simulation.'
+      : fit?.status === 'in-range' ? 'The simulation is inside the bid–ask range. Scenario changes use the unpicked model.'
       : fit?.status === 'approximate' ? 'The shared playoff model fits all teams’ prices together and differs from this quote. Scenario changes use the unpicked model.'
       : 'The playoff bracket could not reproduce this price. Scenario changes use the unpicked model.'}`;
     if (fit?.validation?.passed === false)
@@ -515,7 +526,7 @@ function renderSources() {
     sources.push({ name: 'Kalshi playoff, seeding and title futures', url: 'https://kalshi.com/sports/football',
       asOf: times[0] || null, fetchedAt: data.futures.capturedAt,
       status: data.futures.stale || quotes.some(quote => quote.stale) ? 'stale / last-known quotes' : 'available',
-      detail: `${quotes.length} Kalshi quotes. The #1 seed baseline combines eligible sources when available. Other matching futures show Kalshi prices before picks. We fit unpriced games to all teams’ #1 seed prices together. Changing teams keeps the same game odds.` });
+      detail: `${quotes.length} Kalshi quotes. The #1 seed baseline combines eligible sources when available. Other matching futures show Kalshi prices before picks. We fit all teams’ #1 seed prices together and allow for wide bid–ask spreads. Changing teams keeps the same game odds.` });
   }
   for (const provider of ['Kalshi', 'ESPN']) {
     const selected = data.games.filter(g => g.status !== 'final' && liveProvider(g) === provider);
@@ -683,7 +694,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261222-league', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261224-range', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;

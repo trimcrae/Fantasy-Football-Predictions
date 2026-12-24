@@ -517,10 +517,24 @@ help panel and main source details show each contributor and its normalized weig
 ### Dedicated No. 1 seed starting point
 
 [The fitter](first-seed-fit.mjs) uses one target per quoted team across both
-conferences. It starts with the general futures model and can adjust only
-scheduled games with inferred odds involving a team in a quoted conference.
-Posted prices and spreads, live estimates, team ratings, tie probabilities and
-results stay fixed. A mathematical clinch or elimination takes priority.
+conferences. We use [spread width](quote-range.mjs) as a proxy for liquidity.
+Both exchanges supply bid and ask prices, while comparable order sizes and
+trading volumes are not always available. A spread over 2¢ leaves more than
+one percentage point on either side of the midpoint. For those books, every
+probability from bid through ask has zero error. Outside that interval, we
+measure the gap to the nearest edge. Narrow books keep their midpoint target.
+For a two-exchange average, the same weights apply to bids, asks and midpoints.
+The resulting range is a model input, not a tradable two-exchange quote.
+
+The fit can move inferred games and certain scheduled Kalshi games. A
+[game with two valid contracts](game-range.mjs) must have more than 2¢ of
+overlap between the home bid–ask interval and the complement of the away
+interval. Both must contain the normalized starting price. The fit converts
+the overlap to win chances excluding ties using the same half-payout as the
+original quote. Every change must stay within both books, including on replay.
+The game card labels such a change and shows the original midpoint. All other
+direct prices, in-game estimates, team ratings, spreads, tie probabilities
+and results stay fixed. Mathematical clinches and eliminations take priority.
 
 [The engine](engine.mjs) counts one bye per conference in each of 20,000
 simulated seasons. In a subset of up to 2,048 seasons it reverses each
@@ -532,19 +546,38 @@ The subset size decreases for large schedules to limit the number of reversals.
 For a game with home win probability `p` excluding ties, the average signed
 change in each team's bye indicator times `p × (1 − p)` approximates the
 sensitivity to the home team's log odds. We use these sensitivities to solve
-a regularized least-squares problem for all the games at once. We score
-each proposal by simulating the full 20,000 seasons again. The score is
+a regularized problem for all the games at once. We simulate 20,000 seasons
+again to score each proposal. For the rated NFL schedule the score is
 
 ```
-sum over markets of ((simulated probability − midpoint) / uncertainty)²
-+ sum over games of (change in home win log odds)²
+r = signed error to the accepted price or interval / max(half-spread, 0.005)
+score = sum over markets of 2 × (sqrt(1 + r²) − 1)
+      + sum over games of (change in home win log odds / rating error scale)²
 ```
 
-Uncertainty is half the bid–ask spread with a floor of 0.5 percentage points.
-A tighter market therefore gets more weight. The second term favors smaller
-changes to the original game probabilities. There is no hard point limit.
+The first term is a pseudo-Huber loss. It is approximately quadratic for
+small gaps and grows linearly for large ones. This reduces the influence of
+a conflicting futures quote when only a few games remain adjustable. The
+second term measures how far each proposed game price moves compared with
+typical disagreements between ratings and posted lines. The model estimates
+that scale from games, independently of the No. 1 seed target.
+
+[The scale calculation](first-seed.mjs) compares each fresh, directly priced
+scheduled game before Week 18 with a simple rating prediction using home
+field and the model's spread scale. It excludes Week 18 prices because those
+can already reflect starter rest. We pool the squared log-odds differences
+with 44 historical observations at a root mean square of 0.145, then take
+the square root of the pooled mean. This keeps a reference when there are
+few remaining lines. The historical sample is the last available fresh
+pregame Kalshi price per game in Weeks 13–15 in the 2026 snapshots through
+December 24 with Inpredictable ratings. The rating prediction is the normal
+CDF of `(home rating − away rating + home field) / spread scale`,
+with no home-field term at neutral venues. These observations estimate
+disagreement between prices and ratings, not predictive accuracy.
+
 We try up to five updates and try a half step if a full update fails to
-improve the score. We keep the best result evaluated.
+improve the score. We keep the best result evaluated. There is no hard point
+limit on changes to unquoted games.
 
 Separate midpoints can sum to more than 100% in a conference. Even when they
 sum to 100%, fixed game prices can prevent an exact match. The unpicked page
@@ -558,7 +591,10 @@ greater of 0.15 percentage points and
 `3 × sqrt(p × (1 − p) × (1/20000 + 1/50000))` in probability units.
 The gap to the original price is recorded separately.
 
-With a single seed price, the fitter can solve directly along the measured
+The regularized NFL fit runs even when only one team has a price. For
+inputs without an independent rating source or starter-rest model, the
+fallback uses squared error and a unit log-odds scale. With one narrow seed
+price and no flexible game lines, that fallback solves along the measured
 sensitivity direction. The quoted team's own games share a common shift from
 its perspective. The fitter checks the changes in bye counts when game draws
 flip, choosing the smallest shift that achieves the target count when possible.
@@ -568,7 +604,7 @@ The only quote determines the team for this calculation in every view.
 `model.firstSeedProfiles`. [The browser](first-seed.mjs) verifies game inputs,
 market targets, spreads used in the fit, and the simulation seed before reuse.
 A change to a rival's quote can trigger a new fit in [the worker](worker.mjs).
-For a single seed market the publisher also saves exact solutions within one
+For the single-price fallback the publisher also saves exact solutions within one
 percentage point of the target to speed up small updates. Switching teams,
 making picks or refreshing timestamps alone preserves the fitted inputs.
 Earlier picks can still affect the chance of resting starters in Week 18.
@@ -576,7 +612,9 @@ Earlier picks can still affect the chance of resting starters in Week 18.
 ### Super Bowl starting point
 
 After fitting the regular season, [the title fitter](title-fit.mjs) collects
-all fresh active two-sided Kalshi `KXSB` midpoints for the championship year.
+all fresh active two-sided Kalshi `KXSB` prices for the championship year.
+It uses the same rule for spreads over 2¢. A team inside the range needs no
+direct adjustment and can still move when rivals change strength.
 It uses the same 20,000 regular-season draws for everyone and saves the playoff
 fields. Each proposed set of postseason rating changes replays those brackets,
 including reseeding and the neutral-site Super Bowl. Each season has exactly
@@ -596,7 +634,8 @@ error fails to improve. With only one quote it solves directly for the smallest
 postseason rating change that produces the target number of titles when possible.
 There is no hard point limit.
 
-A second 20,000-season sample checks differences from each midpoint `p` against
+A second 20,000-season sample checks distances to each accepted interval or
+midpoint against a tolerance based on the midpoint `p`. This tolerance is
 the greater of 0.15 percentage points and `3 × sqrt(2 × p × (1 − p) / 20000)`
 in probability units. The check is diagnostic. Every view uses the same
 postseason strengths across all picks until the underlying inputs change.
@@ -668,7 +707,7 @@ scale, deduct this average effect from the clinched team's margin, and
 convert back to a win probability. This is a market-based proxy for reduced
 starter usage. It does not predict a particular lineup. The team has already
 secured the bye in these draws, so resting cannot lower its chance of earning
-the bye. Posted game lines and tie chances stay fixed.
+the bye. The rest adjustment never applies to posted game lines or changes tie chances.
 
 The game card and Paths use 4,096 shared draws of earlier results to estimate
 how often each side enters Week 18 with the bye secured, including earlier

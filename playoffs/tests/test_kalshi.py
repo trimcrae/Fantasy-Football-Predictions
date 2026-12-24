@@ -71,6 +71,18 @@ class KalshiQuoteTests(unittest.TestCase):
         self.assertEqual(quote["marketUrl"], "https://kalshi.com/markets/kxnflgame/bills-vs-patriots/kxnflgame-26dec06bufne")
         self.assertEqual(len(quote["marketTickers"]), 2)
 
+    def test_snapshot_keeps_the_validated_bid_and_ask_of_each_game_contract(self):
+        quote = self.quote([market(yes_bid_dollars="0.19", yes_ask_dollars="0.25"),
+                            market("BUF", yes_bid_dollars="0.74", yes_ask_dollars="0.79")])
+        for side, ticker, bid, ask in (("homeBook", "NE", .19, .25), ("awayBook", "BUF", .74, .79)):
+            book = quote[side]
+            self.assertEqual(book["ticker"], EVENT + "-" + ticker)
+            self.assertEqual((book["bid"], book["ask"]), (bid, ask))
+            self.assertAlmostEqual(book["midpoint"], (bid + ask) / 2)
+            self.assertAlmostEqual(book["spread"], ask - bid)
+        self.assertAlmostEqual(quote["marketHomeProbability"], .22 / (.22 + .765))
+        self.assertIsNone(self.quote([market()])["awayBook"])
+
     def test_one_contract_supplies_complement_for_either_team(self):
         home = self.quote([market()])
         away = self.quote([market("BUF")])
