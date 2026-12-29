@@ -1,10 +1,10 @@
 /** Shared by the publisher and the scenario worker. Only publication builds full baseline rows. */
 import { gameRange } from './game-range.mjs?v=20261224-books';
 import { quoteResidual } from './quote-range.mjs?v=20261224-range';
-import { fitTitleSnapshot } from './title-fit.mjs?v=20261224-range';
-import { firstSeedCurve, firstSeedDirection, createFirstSeedCounter, createSimulator, sampleFirstSeeds } from './engine.mjs?v=20261224-range';
+import { fitTitleSnapshot } from './title-fit.mjs?v=20261229-bracket';
+import { firstSeedCurve, firstSeedDirection, createFirstSeedCounter, createSimulator, sampleFirstSeeds } from './engine.mjs?v=20261229-bracket';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261224-range';
-import { clinchedOutcomes } from './clinch.mjs?v=20261224-range';
+import { clinchedOutcomes } from './clinch.mjs?v=20261229-bracket';
 import { FIRST_SEED_SAMPLES as SAMPLES, FIRST_SEED_VALIDATION_SAMPLES as CHECK_SAMPLES,
   FIRST_SEED_CALIBRATION_VERSION, firstSeedMarkets, firstSeedUncertainty, matchupEvidence, needsJointFit, applySeedShifts, firstSeedGames, firstSeedCandidates, firstSeedValidation,
   firstSeedCalibrationKey, sourceFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs?v=20261224-books';

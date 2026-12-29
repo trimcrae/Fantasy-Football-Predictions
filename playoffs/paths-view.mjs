@@ -7,12 +7,13 @@ export function pathsRequested(hash) {
     || new URLSearchParams(value).get('view') === 'paths';
 }
 
-export function scenarioLocation(href, { season, team, week, picks = {}, view = null }) {
+export function scenarioLocation(href, { season, team, week, picks = {}, view = null, bracket = '' }) {
   const params = new URLSearchParams({ s: String(season), t: team, w: String(week) });
   const selected = Object.entries(picks).sort(([a], [b]) => a.localeCompare(b))
     .map(([id, winner]) => `${id}:${winner}`).join(',');
   if (selected) params.set('p', selected);
-  if (view === 'paths') params.set('view', 'paths');
+  if (view === 'paths' || view === 'bracket') params.set('view', view);
+  if (view === 'bracket' && bracket) params.set('b', bracket);
   const url = new URL(href);
   url.hash = params.toString();
   return url.href;
@@ -23,9 +24,10 @@ export function selectionSignature({ team, week, picks = {} }) {
 }
 
 export function createPathsViewport({ dialog, stage, tree, closeButton, getUrl,
+  view = 'paths', requested = pathsRequested,
   onViewport = () => {}, onResize = () => {}, windowRef = window, documentRef = document }) {
-  if (!dialog || !stage || !tree || !closeButton) throw new Error('The Paths viewport is incomplete.');
-  const placeholder = documentRef.createComment('Outcome paths return here');
+  if (!dialog || !closeButton || (tree && !stage)) throw new Error('The simulator viewport is incomplete.');
+  const placeholder = tree && documentRef.createComment('Outcome paths return here');
   let opened = false, closing = false, destroyed = false, returnFocus = null;
   let scroll = { x: 0, y: 0 }, bodyStyles = null, frame = null;
   const styleFields = ['position', 'top', 'left', 'width', 'overflow'];
@@ -44,8 +46,7 @@ export function createPathsViewport({ dialog, stage, tree, closeButton, getUrl,
     returnFocus = trigger || documentRef.activeElement;
     scroll = { x: windowRef.scrollX || 0, y: windowRef.scrollY || 0 };
     bodyStyles = Object.fromEntries(styleFields.map(field => [field, documentRef.body.style[field]]));
-    tree.replaceWith(placeholder);
-    stage.append(tree);
+    if (tree) { tree.replaceWith(placeholder); stage.append(tree); }
     Object.assign(documentRef.body.style, { position: 'fixed', top: `${-scroll.y}px`,
       left: `${-scroll.x}px`, width: '100%', overflow: 'hidden' });
     documentRef.body.classList.add('paths-open');
@@ -58,7 +59,7 @@ export function createPathsViewport({ dialog, stage, tree, closeButton, getUrl,
     if (!opened) return;
     opened = false; closing = false;
     if (dialog.open) dialog.close();
-    placeholder.replaceWith(tree);
+    placeholder?.replaceWith(tree);
     documentRef.body.classList.remove('paths-open');
     if (bodyStyles) Object.assign(documentRef.body.style, bodyStyles);
     onViewport(false);
@@ -69,7 +70,7 @@ export function createPathsViewport({ dialog, stage, tree, closeButton, getUrl,
   function open(trigger = null) {
     if (opened || destroyed) return;
     const returnUrl = windowRef.location.href;
-    windowRef.history.pushState({ ...historyState(), [HISTORY_KEY]: { returnUrl } }, '', getUrl('paths'));
+    windowRef.history.pushState({ ...historyState(), [HISTORY_KEY]: { returnUrl } }, '', getUrl(view));
     show(trigger);
   }
   function close() {
@@ -85,9 +86,9 @@ export function createPathsViewport({ dialog, stage, tree, closeButton, getUrl,
   }
   function sync() {
     if (destroyed) return;
-    if (pathsRequested(windowRef.location.hash)) {
+    if (requested(windowRef.location.hash)) {
       // Existing #paths and #tree-explorer links become shareable scenario links.
-      if (['#paths', '#tree-explorer'].includes(windowRef.location.hash)) replace('paths');
+      if (['#paths', '#tree-explorer', '#bracket'].includes(windowRef.location.hash)) replace(view);
       show();
     } else if (opened) {
       // Leaving this viewport must keep the picks made inside it. They are

@@ -4,11 +4,12 @@ An independent, interactive NFL playoff simulator for this repository's existing
 
 **https://trimcrae.github.io/Fantasy-Football-Predictions/playoffs/**
 
-Choose a team, pick the results of remaining games, and compare the resulting playoff, division, bye, and championship chances with the unmodified forecast. Game odds and season futures, including conference and seed markets, both inform the forecast. Shareable links preserve a scenario and its season. The interface is designed for a phone first, uses the selected team's colors, and has three connected views:
+Choose a team, pick the results of remaining games, and compare the resulting playoff, division, bye, and championship chances with the unmodified forecast. Game odds and season futures, including conference and seed markets, both inform the forecast. Shareable links preserve a scenario and its season. The phone-friendly interface uses the selected team's colors across four connected views.
 
 - **Scenarios:** lock any combination of future wins, losses or ties; see standings, seed probabilities and the results worth rooting for.
 - **Leverage:** compare each team's chances if it wins versus loses, grouped by playoffs, division and No. 1 seed. Browse a week or a team's remaining schedule, and download the chart as SVG or PNG.
 - **Paths:** open a full-screen tree that defaults to **Left → right** with five or fewer games remaining, starting at the left edge and branching toward one column of results. With six or more games, **Two sides** spreads the first game's win and loss branches outward from a shared center. Either layout can be selected manually. A compact strip holds one probability pie per game. Tap a game to cycle Open → Win → Loss → Open; selected pies become solid green or red and incompatible branches turn gray. Each branch ends in two whole percentages: its chance given your picks, and the most relevant playoff, division, or No. 1 seed chance if that combination occurs. Back returns to the main page with picks intact.
+- **[Bracket](https://trimcrae.github.io/Fantasy-Football-Predictions/playoffs/#bracket)** lets you explore every team's seed odds and pick winners through the Super Bowl, even with unknown matchups.
 
 Percentages use whole numbers. Mathematically clinched outcomes show **100%** and proved impossibilities show **0%**. Simulation-only near-certainties retain **<1%** or **>99%**; an all-successful Monte Carlo sample does not prove a clinch. Rounded display values do not change the underlying calculations.
 
@@ -20,6 +21,22 @@ The footer shows the overall chance at the current goal given the selected games
 
 Impact sections lead with the largest win/loss swing in the selected team or week view. The main automatic goal uses the largest eligible computed impact after its first full sample; a manually selected goal remains selected. Chart downloads use the same ordering.
 
+## Playoff bracket picker
+
+Open **Bracket** (`#bracket`) with your regular-season picks in place. **Seed odds** shows all 32 teams’ chances at seeds 1–7 and **Out**. Like the Scenario seed chart, it uses the modeled distribution. Tap an available percentage to lock that outcome. Both conferences update together. Tap again to unlock.
+
+While seeds are open, a team’s percentage beside a slot is its chance of **playing there**. Several teams can share a slot across different seasons. If Buffalo can finish second, for example, the Wild Card round offers three choices.
+
+- Tap Buffalo under **#2 seed** to fix its seed and leave the winner open.
+- Choose **#2 wins** to advance whoever earns that seed.
+- Choose Buffalo under **Winner** to keep seasons where it plays in that game and give it the win.
+
+In later rounds, tap a team to pick it to win. **Title odds** shows each team’s chances of reaching each round and winning the Super Bowl. The picker starts with 20,000 seasons. Rare combinations may have few or no matches. Undo a pick or release a lock to broaden the sample.
+
+To play one complete field, clear playoff winners and choose **Seed odds → Draw one field**. The matchup percentages now show win chances before your pick. **Return to all fields** clears those winners and keeps your seed locks.
+
+Once every regular-season game is final, the picker uses ESPN’s final seeds and playoff scores when available. Confirmed winners stay locked. **Share** copies your regular-season picks, seed locks, playoff picks and any selected field. Odds refresh when the link opens. Bracket choices stay separate from Scenario. See [how the picker calculates odds](METHODOLOGY.md#playoff-bracket-picker).
+
 ## Conference championship hosting
 
 The main summary includes **Host the AFC/NFC title game**. Each simulated postseason credits the higher seed of the two conference finalists, after the divisional round. The value includes both reaching that game and earning home field, so clinching the No. 1 seed alone does not make it 100%. It updates with selected regular-season outcomes and uses the same market-informed game model as other conditional forecasts.
@@ -28,7 +45,7 @@ This is a simulation estimate: the currently supported Kalshi contracts do not p
 
 ## Samples stay useful after stacking upsets
 
-Selected outcomes are imposed **before** simulating the rest of the season. A six-upset scenario gets the same number of valid simulations as an ordinary scenario; it does not filter a dwindling subset from a fixed pool.
+Selected regular-season results are imposed **before** simulating the rest of the season. A six-upset scenario gets the same number of valid simulations as an ordinary scenario. The bracket then filters those simulated seasons to honor seed locks and required playoff participants.
 
 The first estimate uses 20,000 seasons. For a simulated objective, **Auto** adapts to internal sampling checks up to 500,000 seasons. **More samples** tightens those checks and allows up to 1,000,000. Rare estimated events receive additional attention; finite sample bounds do not prove elimination or clinching. **Pause** preserves accumulated work, and **Run more** continues it, including beyond the automatic ceiling. When the selected value is a direct market price or a mathematically settled outcome, automatic sampling stops after the initial run. A No. 1 seed forecast remains eligible for refinement until mathematically settled.
 

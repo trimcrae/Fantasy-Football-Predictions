@@ -1,16 +1,18 @@
-import { week18Forecast } from './engine.mjs?v=20261224-range';
+import { createBracketPicker } from './bracket-ui.mjs?v=20261229-bracket';
+import { bracketRequested } from './bracket-state.mjs?v=20261229-bracket';
+import { week18Forecast } from './engine.mjs?v=20261229-bracket';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent, formatPoints, formatPercentText } from './format.mjs?v=20261205-scenario-audit';
-import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261224-model-seed';
+import { projectResult, estimateFor, modelEstimateFor, firstSeedMarketAnchor, estimateDifference as calibratedDifference } from './anchors.mjs?v=20261229-bracket';
 import { applyFuturesQuotes } from './futures.mjs?v=20261219-exchanges';
 import { applyTeamPalette } from './palette.mjs?v=20261205-scenario-audit';
-import { createLeverageExplorer } from './leverage-ui.mjs?v=20261224-model-seed';
-import { createTreeExplorer } from './tree-ui.mjs?v=20261224-model-seed';
+import { createLeverageExplorer } from './leverage-ui.mjs?v=20261229-bracket';
+import { createTreeExplorer } from './tree-ui.mjs?v=20261229-bracket';
 import { applyGameBooks } from './game-books.mjs?v=20261224-books';
-import { createLiveFeed } from './live.mjs?v=20261224-model-seed';
-import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261205-scenario-audit';
+import { createLiveFeed } from './live.mjs?v=20261229-bracket';
+import { createPathsViewport, pathsRequested, scenarioLocation, selectionSignature } from './paths-view.mjs?v=20261229-bracket';
 import { selectableWeeks, selectedWeek } from './week-selection.mjs?v=20261210-current-week';
-import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
+import { snapshotKey } from './leverage.mjs?v=20261229-bracket';
 import { titleDiagnostic, titleMarketAnchor, titleQuote, withoutTitleCalibration } from './title.mjs?v=20261224-range';
 import { firstSeedDiagnostic, firstSeedQuote, scenarioCalibrationKey, replayScenarioModel } from './first-seed.mjs?v=20261224-books';
 import { anchorLabel, firstSeedDetails, marketName, marketUrl, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
@@ -30,7 +32,7 @@ const state = {
   worker: null, runId: 0, running: false, paused: false, plan: null, precisionMode: 'auto', toastTimer: null,
   preparing: false, preparationGeneration: 0, pendingModelKey: null, preparedModelKey: null,
   liveFeed: null, liveStatus: null, leverageExplorer: null, treeExplorer: null, precomputedPaths: null, refined: new Map(), refining: new Map(), branchRequests: new Map(), branchSerial: 0,
-  pathsViewport: null,
+  pathsViewport: null, bracket: null, bracketViewport: null,
 };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const validNumber = value => typeof value === 'number' && Number.isFinite(value);
@@ -237,9 +239,17 @@ function restoreSelections() {
   const discarded = Object.keys(saved.picks || {}).length - Object.keys(state.picks).length;
   if (discarded > 0) showToast('Outdated or completed-game picks were removed from this scenario.');
 }
-function scenarioUrl(view = state.pathsViewport?.isOpen() || pathsRequested(location.hash) ? 'paths' : null) {
+function currentView() {
+  if (state.bracketViewport?.isOpen() || bracketRequested(location.hash)) return 'bracket';
+  return state.pathsViewport?.isOpen() || pathsRequested(location.hash) ? 'paths' : null;
+}
+function linkedBracket() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  return Number(params.get('s')) === state.data.season ? params.get('b') : null;
+}
+function scenarioUrl(view = currentView(), bracket = state.bracketViewport?.isOpen() ? state.bracket.code() : linkedBracket()) {
   return scenarioLocation(location.href, { season: state.data.season, team: state.team,
-    week: state.week, picks: state.picks, view });
+    week: state.week, picks: state.picks, view, bracket });
 }
 function saveSelections({ updateUrl = true } = {}) {
   try { localStorage.setItem(`playoff-lab:${state.data.season}`, JSON.stringify({ season: state.data.season, team: state.team, week: state.week, picks: state.picks })); } catch { /* Saving is optional; simulations still work. */ }
@@ -423,8 +433,12 @@ function renderSeeds() {
     $('seed-chart').setAttribute('aria-label', 'Seed probabilities are being calculated');
     return;
   }
-  const values = [...(row.coherentSeeds || row.seeds).slice(0, 7), 1 - probability(row.coherentPlayoff ?? row.playoff)];
-  const estimates = values.map((p, i) => row.coherentEstimates?.[i < 7 ? `seed${i + 1}` : 'out'] || estimateFor(row, i < 7 ? `seed${i + 1}` : 'out', state.rawResult.iterations));
+  const raw = getRow(state.rawResult);
+  const values = [...raw.seeds, 1 - raw.playoff];
+  const estimates = values.map((_, i) => {
+    const metric = i < 7 ? `seed${i + 1}` : 'out';
+    return row.certainties?.[metric] || modelEstimateFor(raw, metric, state.rawResult.iterations);
+  });
   const labels = values.map((p, i) => `${i < 7 ? `Seed ${i + 1}` : 'Miss playoffs'}: ${displayPercent(estimates[i])}. ${estimateLabel(estimates[i])}`);
   $('seed-chart').setAttribute('aria-label', `${fullName(state.team)}. ${labels.join('. ')}`);
   $('seed-chart').innerHTML = values.map((p, i) => `<div class="seed-column" title="${escapeHtml(labels[i])}"><span class="seed-value">${escapeHtml(displayPercent(estimates[i]))}</span><div class="seed-bar-track"><div class="seed-bar" style="height:${Math.max(p > 0 ? 1.5 : 0, probability(p) * 100)}%"></div></div><span class="seed-label">${i < 7 ? i + 1 : 'Out'}</span></div>`).join('');
@@ -626,11 +640,17 @@ function renderSampling() {
   const target = Math.max(samples, plan?.target || ITERATIONS);
   $('progress-bar').style.width = `${state.running ? Math.min(99, samples / target * 100) : 100}%`;
 }
+function bracketContext() {
+  return state.preparing || !state.preparedModelKey ? null : {
+    data: state.data, picks: { ...state.picks }, team: state.team, raw: state.rawResult,
+  };
+}
 function updateExplorers() {
   if (state.preparing) return;
   if (!state.data) return;
   const context = { data: state.data, picks: { ...state.picks }, team: state.team,
     metric: state.rootingMetric, precisionMode: state.precisionMode, precomputed: state.precomputedPaths };
+  if (state.bracketViewport?.isOpen()) state.bracket.update(bracketContext());
   state.leverageExplorer?.update({ ...context, firstSeedBaseline: comparisonBaseline('bye') });
   // Paths displays regular-season goals only. Its cached seed counts are
   // unchanged by postseason game prices, even when the live KXSB quote moves.
@@ -645,6 +665,20 @@ function applyPathPicks(picks, { keepPosition = false, quiet = false } = {}) {
   if (!quiet) showToast('Outcome path applied to your main scenario.');
 }
 function setupExplorers() {
+  if (!state.bracket) {
+    const dialog = $('bracket-dialog');
+    state.bracket = createBracketPicker(dialog, {
+      getUrl: code => scenarioUrl('bracket', code),
+      onSave: code => {
+        try { history.replaceState(history.state, '', scenarioUrl('bracket', code)); } catch { /* Local picks remain usable. */ }
+      },
+    });
+    state.bracketViewport = createPathsViewport({
+      dialog, closeButton: $('bracket-back'), view: 'bracket', requested: bracketRequested,
+      getUrl: view => scenarioUrl(view),
+      onViewport: open => open ? state.bracket.open(bracketContext(), linkedBracket()) : state.bracket.close(),
+    });
+  }
   if (!state.leverageExplorer) state.leverageExplorer = createLeverageExplorer($('leverage-explorer'), {
     onRequest: message => { if (!state.preparing && state.preparedModelKey) state.worker?.postMessage(message); },
     onCancel: requestId => state.worker?.postMessage({ type: 'leverageCancel', requestId }),
@@ -726,6 +760,7 @@ function handleWorkerMessage(message) {
   const previousGoal = state.rootingMetric;
   if (!state.rootingManual && message.metric) state.rootingMetric = message.metric;
   setRunning(message.type === 'progress');
+  if (!state.running) state.bracket?.updateResult(state.rawResult);
   renderResults(); renderSampling();
   // A policy-selected goal is a genuine context change; avoid updating explorers on each batch.
   if (state.rootingMetric !== previousGoal) updateExplorers();
@@ -733,7 +768,7 @@ function handleWorkerMessage(message) {
 function ensureWorker() {
   if (state.worker) return state.worker;
   try {
-    const worker = new Worker(new URL('./worker.mjs?v=20261224-model-seed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=20261229-bracket', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { if (state.worker === worker) handleWorkerMessage(data); };
     worker.onerror = event => {
       event.preventDefault(); worker.terminate(); if (state.worker !== worker) return;
@@ -929,6 +964,11 @@ function installEvents() {
   $('refresh-live').addEventListener('click', () => state.liveFeed?.refresh({ snapshot: true }));
   $('team-select').addEventListener('change', event => selectTeam(event.target.value));
   $('paths-team-select').addEventListener('change', event => selectTeam(event.target.value));
+  document.querySelectorAll('[data-open-bracket]').forEach(link => link.addEventListener('click', event => {
+    if (!state.bracketViewport || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); state.bracketViewport.open(link);
+    if (link.hasAttribute('data-show-seeds')) state.bracket.showSeeds();
+  }));
   document.querySelectorAll('[data-open-paths]').forEach(link => link.addEventListener('click', event => {
     if (!state.pathsViewport || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); state.pathsViewport.open(link);
@@ -957,13 +997,22 @@ function installEvents() {
   $('retry-button').addEventListener('click', () => state.data ? startSimulation() : init());
   const locationChanged = () => {
     if (!state.data) return;
-    state.pathsViewport?.sync();
-    if (!decodeHash()) return;
+    const entering = bracketRequested(location.hash);
+    const code = entering && linkedBracket();
     const before = selectionSignature(state);
-    restoreSelections(); state.conference = state.teams.get(state.team).conference;
-    saveSelections();
-    if (selectionSignature(state) === before) return;
-    renderSources(); renderIdentity(); renderGames(); startSimulation();
+    if (!entering) state.bracketViewport?.sync();
+    state.pathsViewport?.sync();
+    if (decodeHash()) {
+      restoreSelections(); state.conference = state.teams.get(state.team).conference;
+      if (selectionSignature(state) !== before) {
+        renderSources(); renderIdentity(); renderGames(); startSimulation();
+      }
+      if (!entering) saveSelections();
+    }
+    if (entering) {
+      if (state.bracketViewport?.isOpen() && code !== state.bracket.code()) state.bracket.open(bracketContext(), code);
+      else state.bracketViewport?.sync();
+    }
   };
   window.addEventListener('hashchange', locationChanged);
   window.addEventListener('popstate', locationChanged);
@@ -998,6 +1047,7 @@ async function init() {
     setupExplorers();
     startSimulation();
     state.pathsViewport.sync();
+    state.bracketViewport.sync();
     setupLiveFeed();
   } catch (error) { showError(error.message || String(error), { fatal: true }); }
 }

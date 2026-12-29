@@ -1,0 +1,84 @@
+/* Bracket slots retain every compatible team until a winner or seed is picked. */
+.bp-page:has(.mix-board) { max-width:1290px }
+.mix-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:#e4eaf3; padding:4px; border-radius:11px; margin-top:21px; gap:4px }
+#bracket-dialog .mix-nav button { color:var(--bp-muted); font-size:14px; font-weight:620; border-radius:8px; min-height:42px }
+#bracket-dialog .mix-nav [aria-pressed=true] { background:var(--bp-ink); color:white; box-shadow:0 1px 3px #14263d1c }
+.mix-board { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px }
+.mix-group { --rgb:21,73,131; --conf:#154983; min-width:0 }
+.mix-group.bp-AFC { --rgb:167,34,54; --conf:#a62437 }
+.mix-group.bp-NFC { --rgb:23,77,162; --conf:#195098 }
+.mix-group h4 { margin:4px 0 11px; display:flex; align-items:center; gap:12px; color:var(--conf); font-size:15px; font-weight:780; letter-spacing:1.4px; text-transform:uppercase }
+.mix-group h4::after { content:""; height:2px; flex:1; background:rgba(var(--rgb),.28) }
+.mix-pair,.mix-bye { border:1px solid var(--bp-line); border-radius:12px; background:white; margin-bottom:14px; box-shadow:var(--bp-shadow); overflow:hidden }
+.mix-pair.has-winner { border-color:rgba(var(--rgb),.53) }
+.mix-pools,.mix-win { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); position:relative }
+.mix-slot { min-width:0; display:flex; flex-direction:column; gap:5px; padding:13px }
+.mix-slot+.mix-slot { border-left:1px solid #dfe5ed }
+.mix-slot h5 { color:var(--bp-muted); font-size:12px; font-weight:680; margin:0 0 4px }
+#bracket-dialog .mix-team { display:flex; align-items:center; gap:10px; width:100%; padding:5px 9px; border-radius:6px; font-size:14px; text-align:left; font-weight:710; min-height:38px;
+  background:linear-gradient(90deg,rgba(var(--rgb),.12) var(--weight),#f5f7fa var(--weight)) }
+.mix-team img { flex-shrink:0; object-fit:contain }
+.mix-team-name { font-size:12px; font-weight:500; color:var(--bp-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mix-chance { margin-left:auto; color:var(--conf); font-weight:720; white-space:nowrap }
+#bracket-dialog .mix-team[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--conf) }
+#bracket-dialog .mix-show { color:var(--bp-blue); font-size:12px; font-weight:650; align-self:start; padding:4px 6px; min-height:28px }
+.mix-win { gap:12px; padding:0 13px 12px }
+#bracket-dialog .mix-win button { min-height:38px; font-size:13px; font-weight:600; border:1px solid #cbd6e3; border-radius:7px; color:var(--bp-ink); padding:6px }
+#bracket-dialog .mix-win button b { color:var(--conf); margin-left:4px }
+#bracket-dialog .mix-win [aria-pressed=true] { background:var(--conf); border-color:var(--conf); color:#fff }
+#bracket-dialog .mix-win [aria-pressed=true] b { color:#fff }
+.mix-select { padding:6px 14px; background:#f9fafc; border-top:1px solid #e5eaf0; display:flex; align-items:center; gap:12px }
+.mix-select label { font-size:12px; font-weight:600; color:var(--bp-muted); display:flex; flex:1; min-width:0; align-items:center; gap:12px }
+.mix-select select { border:1px solid #d4dce7; border-radius:7px; font-weight:500; color:var(--bp-ink); font-size:13px; padding:6px; min-height:36px; min-width:0; flex:1; background:white; cursor:pointer }
+#bracket-dialog .mix-select button { font-size:13px; font-weight:650; color:var(--bp-blue); min-height:36px }
+.mix-neutral { display:block; max-width:730px; margin:26px auto }
+.mix-bottom { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:6px; color:var(--bp-muted); font-size:13px }
+.mix-bye .mix-slot { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px }
+.mix-bye h5 { grid-column:1/-1 }
+.mix-bye .mix-team:only-of-type { grid-column:1/-1 }
+@media (hover:hover) {
+  #bracket-dialog :is(.mix-win button,.mix-team):hover { box-shadow:inset 0 0 0 1px var(--conf) }
+  .mix-show:hover,.mix-select button:hover { text-decoration:underline }
+  #bracket-dialog .mix-nav button:not([aria-pressed=true]):hover { background:#f0f4fa }
+}
+@media (max-width:1040px) {
+  .mix-board { gap:15px }
+  .mix-team-name { display:none }
+  #bracket-dialog .mix-team { gap:6px }
+}
+@media (max-width:780px) {
+  .mix-board { display:block }
+  .mix-group+.mix-group { margin-top:24px }
+  .mix-nav { margin-top:14px; gap:2px; padding:3px }
+  #bracket-dialog .mix-nav button { font-size:clamp(11px,3vw,13px) }
+  .mix-slot { padding:10px }
+  .mix-slot h5 { margin:0 0 2px; font-size:12px }
+  #bracket-dialog .mix-team { min-height:41px; font-size:13px }
+  #bracket-dialog .mix-win button { min-height:42px }
+  .mix-win { padding:0 10px 10px; gap:10px }
+  .mix-select { padding:6px 10px }
+  .mix-select select { font-size:16px; min-height:40px }
+  .mix-bye .mix-slot { column-gap:9px }
+  #bracket-dialog .mix-show { min-height:32px }
+  .mix-group h4 { font-size:14px; margin-bottom:8px }
+  #bracket-dialog .mix-select button { min-height:40px }
+  .mix-pair,.mix-bye { margin-bottom:12px }
+}
+@media (max-width:375px) {
+  #bracket-dialog .mix-win button { font-size:11px; padding:4px }
+  #bracket-dialog .mix-team { padding:4px 5px; gap:4px; font-size:12px }
+  .mix-team img { width:20px; height:20px }
+  #bracket-dialog .mix-nav button { font-size:10px }
+}
+.mix-guide { display:flex; align-items:center; gap:14px; margin-bottom:18px }
+.mix-guide .bp-explain { flex:1; margin:14px 0 0 }
+#bracket-dialog .mix-guide .bp-action { margin-top:10px; min-height:36px; padding:7px 12px }
+#bracket-dialog .mix-team:has(.mix-breakdown) { flex-wrap:wrap; row-gap:4px }
+.mix-breakdown { width:100%; font-size:11px; line-height:1.45; font-weight:550; color:#445773 }
+.mix-champion { max-width:730px; margin:20px auto 0; display:flex; align-items:center; gap:14px; padding:16px 20px; background:#fffaeb; border:1px solid #e6d49e; border-radius:12px }
+.mix-champion strong { font:normal 24px/1.13 Georgia,serif; letter-spacing:-.7px }
+.mix-champion .bp-kicker { color:#805c19 }
+@media (max-width:780px) {
+  .mix-guide { display:block }
+  .mix-champion strong { font-size:21px }
+}

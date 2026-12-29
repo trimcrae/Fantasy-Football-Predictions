@@ -1,6 +1,6 @@
 /** Fit one set of postseason strengths before applying any regular-season picks. */
 import { countAt, shiftForCount } from './market-thresholds.mjs?v=20261219-seed';
-import { createTitleBrackets, titleThresholds } from './engine.mjs?v=20261224-range';
+import { createTitleBrackets, titleThresholds } from './engine.mjs?v=20261229-bracket';
 import { snapshotKey } from './simulation-inputs.mjs?v=20261224-range';
 import { titleMarkets, titleCalibrationKey, withoutTitleCalibration, titleTolerance, TITLE_VERSION, TITLE_SAMPLES,
   titleBounds, titleFitStatus, titleResidual, TITLE_VALIDATION_SEED } from './title.mjs?v=20261224-range';

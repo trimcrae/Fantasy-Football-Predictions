@@ -8,7 +8,10 @@
   <title>Playoff Lab · NFL Playoff Simulator</title>
   <link rel="stylesheet" href="styles.css?v=20261213-live-first-seed">
   <link rel="stylesheet" href="tree.css?v=20261207-first-seed-precomputed">
-  <script type="module" src="app.mjs?v=20261224-model-seed"></script>
+  <link rel="stylesheet" href="bracket.css?v=20261229-bracket">
+  <link rel="stylesheet" href="bracket-responsive.css?v=20261229-bracket">
+  <link rel="stylesheet" href="bracket-odds.css?v=20261229-bracket">
+  <script type="module" src="app.mjs?v=20261229-bracket"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to simulator</a>
@@ -24,7 +27,7 @@
       <h1 id="page-title">The playoff picture.<br class="mobile-break"> <span>You make the calls.</span></h1>
       <p class="lede">Pick game winners. See who gets in, who gets a bye, and how your team’s path changes.</p>
     </section>
-    <nav class="jump-nav" aria-label="Simulator sections"><a href="#simulator" aria-label="Scenario and picks">Scenario</a><a href="#leverage-explorer" aria-label="Leverage charts">Leverage</a><a href="#paths" data-open-paths aria-label="Open outcome paths" aria-haspopup="dialog">Paths</a></nav>
+    <nav class="jump-nav" aria-label="Simulator sections"><a href="#simulator" aria-label="Scenario and picks">Scenario</a><a href="#leverage-explorer" aria-label="Leverage charts">Leverage</a><a href="#paths" data-open-paths aria-label="Open outcome paths" aria-haspopup="dialog">Paths</a><a href="#bracket" data-open-bracket aria-label="Open playoff bracket picker" aria-haspopup="dialog">Bracket</a></nav>
     <section class="live-feed" aria-label="Automatic odds updates"><div class="live-feed-heading"><span class="feed-dot" id="live-feed-dot" aria-hidden="true"></span><span id="live-feed-status" role="status" aria-live="polite">Checking odds…</span></div><div class="live-feed-detail"><span id="live-feed-checked">Checks every 30 seconds during games; every 5 minutes otherwise.</span><button type="button" class="button button-light" id="refresh-live">Refresh</button></div></section>
     <div id="notice" class="notice" role="status" hidden></div>
     <div id="error-panel" class="error-panel" role="alert" hidden><h2>We couldn’t load the simulator.</h2><p id="error-message"></p><button class="button" id="retry-button" type="button">Try again</button><a href="../picks/">Back to eliminator picks</a></div>
@@ -58,7 +61,7 @@
             <div class="table-scroll" role="region" aria-label="Conference playoff chances" tabindex="0"><table class="standings-table"><thead><tr><th scope="col">Team</th><th scope="col" class="record-heading">Record</th><th scope="col"><button type="button" data-sort="playoff" class="sort-active" aria-label="Sort by playoff chance">Playoffs <span aria-hidden="true">↓</span></button></th><th scope="col"><button type="button" data-sort="division" aria-label="Sort by division chance">Division</button></th><th scope="col"><button type="button" data-sort="bye" aria-label="Sort by first seed chance">No. 1</button></th><th scope="col"><button type="button" data-sort="champion" aria-label="Sort by Super Bowl championship chance">Title</button></th></tr></thead><tbody id="standings-body"></tbody></table></div>
             <p class="table-note"><span class="positive">+ / −</span> = percentage-point change from the unpicked baseline.</p>
           </section>
-          <section class="panel seeds-panel" aria-labelledby="seeds-title"><div class="panel-heading"><div><p class="section-number">THE PATH IN</p><h2 id="seeds-title">Where could they land?</h2></div><span id="seeds-team" class="small-label"></span></div><div id="seed-chart" class="seed-chart" role="img" aria-label="Seed probabilities are being calculated"></div><div class="seed-key"><span><i class="legend-marker bye"></i> #1 seed</span><span><i class="legend-marker division"></i> Division winner</span><span><i class="legend-marker wildcard"></i> Wild card</span><span><i class="legend-marker out"></i> Out</span></div></section>
+          <section class="panel seeds-panel" aria-labelledby="seeds-title"><div class="panel-heading"><div><p class="section-number">THE PATH IN</p><h2 id="seeds-title">Where could they land?</h2></div><span id="seeds-team" class="small-label"></span></div><div id="seed-chart" class="seed-chart" role="img" aria-label="Seed probabilities are being calculated"></div><div class="seed-key"><span><i class="legend-marker bye"></i> #1 seed</span><span><i class="legend-marker division"></i> Division winner</span><span><i class="legend-marker wildcard"></i> Wild card</span><span><i class="legend-marker out"></i> Out</span></div><a class="bp-see-seeds" href="#bracket" data-open-bracket data-show-seeds aria-haspopup="dialog">See all teams’ seed odds →</a></section>
           <section class="panel rooting-panel" aria-labelledby="rooting-title"><div class="panel-heading"><div><p class="section-number">03 / THE BIG SWINGS</p><h2 id="rooting-title">Who to root for</h2></div><label class="rooting-select-label" for="rooting-metric">Goal<select id="rooting-metric"><option value="playoff">Playoffs</option><option value="division">Division</option><option value="bye">#1 seed</option><option value="champion">Super Bowl</option></select></label></div><p class="panel-description" id="rooting-description">The open games that most affect your team’s playoff chance.</p><div id="rooting-guide"></div><p class="panel-footnote">Compares your selected goal with your other picks held fixed. Refine runs two direct branches with at least 20,000 valid seasons per winner, including unlikely upsets.</p></section>
         </div>
       </div>
@@ -76,6 +79,23 @@
       <label class="paths-team-label" for="paths-team-select"><span>Paths</span><select id="paths-team-select" aria-label="Team for outcome paths"></select></label>
     </header>
     <div id="paths-stage" class="paths-stage"></div>
+  </dialog>
+  <dialog id="bracket-dialog" aria-labelledby="bracket-heading">
+    <header class="bp-header">
+      <div class="bp-bar">
+        <button type="button" id="bracket-back" autofocus><span aria-hidden="true">‹</span> Back</button>
+        <h2 id="bracket-heading">Playoff bracket</h2>
+        <button type="button" id="bracket-share" disabled><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V2M6 6l4-4 4 4M5 9H3v9h14V9h-2"/></svg>Share</button>
+      </div>
+      <nav aria-label="Playoff bracket views" class="bp-tabs">
+        <button type="button" data-bp-tab="bracket" aria-pressed="true">Bracket</button>
+        <button type="button" data-bp-tab="seeds" aria-pressed="false">Seed odds</button>
+        <button type="button" data-bp-tab="chances" aria-pressed="false">Title odds</button>
+      </nav>
+    </header>
+    <section id="bracket-body" aria-label="Playoff bracket picker" tabindex="-1"></section>
+    <div class="bp-copy" hidden><label for="bracket-link">Copy your bracket link</label><input id="bracket-link" readonly><button type="button">Close</button></div>
+    <div class="bp-message" role="status" aria-live="polite" hidden></div>
   </dialog>
   <noscript><p class="notice">This simulator needs JavaScript to run its calculations. Enable JavaScript and reload the page.</p></noscript>
 </body>

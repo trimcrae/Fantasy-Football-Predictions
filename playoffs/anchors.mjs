@@ -12,9 +12,9 @@
 import { firstSeedDiagnostic } from './first-seed.mjs?v=20261224-books';
 import { titleMarketAnchor } from './title.mjs?v=20261224-range';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { createSimulator } from './engine.mjs?v=20261224-range';
+import { createSimulator } from './engine.mjs?v=20261229-bracket';
 import { probabilityInterval, samplingPlan, samplingPolicy, Z95 } from './precision.mjs?v=20261205-scenario-audit';
-import { clinchedOutcomes } from './clinch.mjs?v=20261224-range';
+import { clinchedOutcomes } from './clinch.mjs?v=20261229-bracket';
 
 export const ANCHOR_VERSION = 2;
 export const JOINT_SIZE = 24;

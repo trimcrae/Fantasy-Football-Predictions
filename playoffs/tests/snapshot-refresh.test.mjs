@@ -13,6 +13,12 @@ function fixture() {
   const data = applyGameBooks(structuredClone(template), null, NOW);
   data.generatedAt = stamp(NOW - 600000);
   delete data.futures;
+  // Refresh tests need an unquoted game even after Week 18 has finished.
+  const open = data.games.at(-1);
+  Object.assign(open, { status: 'scheduled', homeScore: null, awayScore: null,
+    probabilitySource: 'rating', homeWinProbability: .5, tieProbability: .005 });
+  delete open.live;
+  delete open.gameConsensus;
   return data;
 }
 const newer = (data, at = NOW) => ({ ...structuredClone(data), generatedAt: stamp(at) });

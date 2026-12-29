@@ -22,7 +22,8 @@ published playoff probabilities.
 | Additional AFC and NFC No. 1 seed prices | [Polymarket](https://polymarket.com/event/pro-football-2026-27-afc-1-seed) | Exchange bid/ask prices for each conference's top regular-season seed |
 | Full schedule, posted moneylines, spreads, totals, neutral sites, rest | [nflverse games.csv](https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv) | All 272 regular-season matchups; available market prices |
 | Completion status and final scores | [ESPN public scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&limit=1000) | Require `status.type.completed === true` before a score is locked |
-| In-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
+| Regular-season in-progress win probability, score and clock | [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873096) | Latest valid play-based probability for each live game |
+| Postseason field and games | ESPN [standings](https://site.api.espn.com/apis/v2/sports/football/nfl/standings) and [scoreboard](https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard) | Final seeds, playoff scores and available DraftKings and FanDuel pregame moneylines for the bracket picker |
 | Current points-based team strength | [Inpredictable NFL betting-market rankings](https://stats.inpredictable.com/rankings/nfl.php) | Price future games without posted market odds |
 | Optional recent sportsbook moneylines | [The Odds API](https://the-odds-api.com/) | Replace same-event probabilities when `ODDS_API_KEY` is configured |
 | Existing model calibration | [eliminator/calibration.json](../eliminator/calibration.json) | Home field, spread-to-win scale, and rest effects |
@@ -488,12 +489,16 @@ does not silently clip mutually inconsistent objectives into plausible-looking n
 
 Within the fitted distribution, seeds sum to playoff probability, division probability
 is the sum of seeds 1–4, the bye is seed 1, and a Super Bowl winner is also a conference
-champion and playoff qualifier. The seed-distribution view and modal seed use this
-coherent distribution. Separately displayed raw market prices may not satisfy all these
+champion and playoff qualifier. Separately displayed raw market prices may not satisfy all these
 identities. **The displayed No. 1 seed probabilities sum to one per conference before
 rounding.** Other estimates fitted separately for each team can differ in aggregate
 from the league totals of 14 playoff berths, eight divisions, two conference titles
 and one championship. The underlying raw NFL simulation enforces those totals.
+
+The Scenario seed chart uses the modeled frequency of **each** seed and the
+complement of the simulated playoff probability for Out. A mathematical certificate
+takes precedence. This keeps every seed tied to the same league outcomes, even when
+an unpicked playoff price in the summary differs from the sum of seeds 1–7.
 
 ### Hypothetical outcomes preserve the game model
 
@@ -778,6 +783,47 @@ until the final week, when a clinched bye can affect an unpriced matchup.
 Picks impose results directly on the simulated schedule. A path of unlikely upsets still receives the entire requested sample count.
 No simulated seasons are discarded just because they failed to match that path, and
 terminal outcomes receive no additional market-prior weights.
+
+### Playoff bracket picker
+
+With seeds still open, [the picker](seed-fields.mjs) draws 20,000 full seasons
+using the main simulator’s game inputs, random seed and forced regular-season
+results. Each draw records both conferences together. A seed or Out lock retains
+only draws satisfying every lock. [Postseason simulation](bracket-simulation.mjs)
+then plays one bracket per draw using its original random numbers and reseeding
+after each round.
+
+- A side pick forces that side to win, whoever occupies it.
+- A named winner keeps only draws in which the team reaches that game on
+  either side, then forces its win regardless of the original result. Picking
+  a later winner can therefore narrow earlier seed and matchup possibilities.
+
+Every matching draw has equal weight. A team’s share of a slot counts appearances
+on that side divided by all matching draws. Its chance of winning the game counts
+wins over the same denominator. Each side’s occupancy sums to one before rounding.
+Title odds include every matching field. The picker warns below 100 matches and
+rejects an edit with zero matches. A missing combination may simply be rare.
+The main simulator’s adaptive refinement does not expand this pool, so its seed
+percentages can differ slightly even before any bracket picks.
+
+**Draw one field** samples a matching season uniformly. For a drawn or settled
+field, [the fixed bracket](bracket.mjs) enumerates the remaining conference
+outcomes, weighting each open branch by its matchup probability. It combines
+the two finalist distributions for the neutral Super Bowl. Picks and finals
+advance winners with probability one. Changing an earlier winner clears picks
+for matchups that no longer hold.
+
+After all 272 regular-season games are final, [the ESPN reader](postseason.mjs)
+validates 17-game records and seed order in both conferences. The simulator’s
+ranking supplies a fallback. Playoff scores stay separate from regular-season
+records. Confirmed finals override picks. For a scheduled matchup, the picker
+removes the margin from each available pair of DraftKings or FanDuel moneylines
+and averages the probabilities. Unpriced and in-progress games use the fitted pregame model.
+Live scores do not adjust those chances.
+
+The `#bracket` shortcut opens the picker. [Shared links](bracket-state.mjs)
+preserve the scenario and bracket choices, including a drawn field. Opening a
+link rechecks those choices against current results and recalculates the odds.
 
 ### Adaptive precision and continued sampling
 

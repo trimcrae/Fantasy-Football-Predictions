@@ -14,7 +14,7 @@
  */
 import { applyGameBooks } from './game-books.mjs?v=20261224-books';
 import { marketQuotes } from './seed-consensus.mjs?v=20261219-exchanges';
-import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261224-range';
+import { createSimulator, normalCDF, randomAt } from './engine.mjs?v=20261229-bracket';
 
 export const CALIBRATION_DEFAULTS = Object.freeze({
   steps: 60, samples: 4000, validationSamples: 30000,

@@ -394,6 +394,14 @@ function pickedResult(prepared, game, value) {
   throw new Error(`Pick for ${game.id} must be its home team, away team, or tie.`);
 }
 
+function forcedResults(prepared, picks) {
+  const forced = new Map();
+  for (const game of prepared.future) {
+    if (picks[game.id] !== undefined) forced.set(game.index, pickedResult(prepared, game, picks[game.id]));
+  }
+  return forced;
+}
+
 function records(prepared, state) {
   return prepared.teams.map((team, index) => ({
     id: team.id, wins: state.wins[index], losses: state.losses[index], ties: state.ties[index],
@@ -449,6 +457,15 @@ export function breakTie(data, teamIds, { type = 'conference', seed = 20261205 }
     ? divisionWinner(prepared, prepared.base, ids, ranking.context)
     : conferenceWinner(prepared, prepared.base, ids, ranking.context);
   return prepared.teams[winner].id;
+}
+
+/** The same fitted playoff matchup prices for the interactive bracket. */
+export function playoffPrices(data) {
+  const { indexes, n, postseason, neutral } = prepare(data);
+  return (home, away, neutralSite = false) => {
+    if (!indexes.has(home) || !indexes.has(away) || home === away) throw new Error('Invalid playoff matchup.');
+    return (neutralSite ? neutral : postseason)[indexes.get(home) * n + indexes.get(away)];
+  };
 }
 
 function playoffWinner(prepared, home, away, draw, neutral, path) {
@@ -590,20 +607,34 @@ export function titleThresholds(data, { focusTeam = 'BUF', seed = 20261205, samp
   return thresholds;
 }
 
+// One regular-season draw per iteration, with the same picks, rest model and
+// tiebreakers as createSimulator. Each conference lists team indexes in seed order.
+export function createSeedSampler(data, { seed = 20261205, picks = {} } = {}) {
+  const prepared = prepare(data), state = emptyState(prepared.n), fields = Object.keys(state);
+  const forced = forcedResults(prepared, picks), numericSeed = (Number(seed) || 0) >>> 0;
+  const outcomes = new Int8Array(prepared.games.length);
+  return {
+    conferenceCount: prepared.conferences.size, spreadSigma: prepared.spreadSigma,
+    allDecided: forced.size === prepared.future.length,
+    draw(iteration) {
+      for (const key of fields) state[key].set(prepared.base[key]);
+      drawSeason(prepared, outcomes, numericSeed, iteration, forced);
+      for (const game of prepared.future) applyResult(prepared, state, game, outcomes[game.index]);
+      const { conferences, context } = rank(prepared, state, numericSeed, iteration);
+      return { conferences, deepTiebreak: context.deepTiebreak };
+    },
+  };
+}
+
 // Cache seeded fields, retaining the draw index of every simulated season.
 // Rating updates replay exactly the same brackets as createSimulator, including
 // reseeding, ties in the regular season and the neutral Super Bowl.
 export function createTitleBrackets(data, { seed = 20261205, samples = 20000 } = {}) {
-  const prepared = prepare(data), state = emptyState(prepared.n), fields = Object.keys(state);
-  const outcomes = new Int8Array(prepared.games.length), brackets = [];
-  const qualified = new Uint32Array(prepared.n);
-  if (prepared.conferences.size === 2) {
+  const sampler = createSeedSampler(data, { seed }), brackets = [];
+  const qualified = new Uint32Array(data.teams.length);
+  if (sampler.conferenceCount === 2) {
     for (let iteration = 0; iteration < samples; iteration++) {
-      for (const key of fields) state[key].set(prepared.base[key]);
-      drawSeason(prepared, outcomes, seed, iteration);
-      for (const game of prepared.future) applyResult(prepared, state, game, outcomes[game.index]);
-      const { conferences } = rank(prepared, state, seed, iteration);
-      for (const seeds of conferences.values()) {
+      for (const seeds of sampler.draw(iteration).conferences.values()) {
         brackets.push(seeds);
         for (const team of seeds) qualified[team]++;
       }
@@ -611,7 +642,7 @@ export function createTitleBrackets(data, { seed = 20261205, samples = 20000 } =
   }
   function champions(offsets) {
     const prices = prepare({ ...data, model: { ...data.model, titleCalibration: { status: 'accepted', offsets } } });
-    const counts = new Uint32Array(prepared.n);
+    const counts = new Uint32Array(qualified.length);
     for (let j = 0; j < brackets.length; j += 2) {
       const home = conferencePlayoffs(prices, brackets[j], seed, j / 2, 0);
       const away = conferencePlayoffs(prices, brackets[j + 1], seed, j / 2, 1);
@@ -619,7 +650,7 @@ export function createTitleBrackets(data, { seed = 20261205, samples = 20000 } =
     }
     return counts;
   }
-  return { champions, qualified, spreadSigma: prepared.spreadSigma };
+  return { champions, qualified, spreadSigma: sampler.spreadSigma };
 }
 
 // Only a tie for the conference's best record needs full tiebreak statistics.
@@ -885,10 +916,7 @@ export function createSimulator(data, { picks = {}, focusTeam = 'BUF', seed = 20
   const prepared = prepare(data);
   const focus = prepared.indexes.get(focusTeam);
   const numericSeed = (Number(seed) || 0) >>> 0;
-  const forced = new Map();
-  for (const game of prepared.future) {
-    if (picks[game.id] !== undefined) forced.set(game.index, pickedResult(prepared, game, picks[game.id]));
-  }
+  const forced = forcedResults(prepared, picks);
   const n = prepared.n;
   const counts = {
     playoff: new Uint32Array(n), division: new Uint32Array(n), bye: new Uint32Array(n),

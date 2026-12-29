@@ -5,11 +5,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { createSimulator } from './engine.mjs?v=20261224-range';
+import { createSimulator } from './engine.mjs?v=20261229-bracket';
 import { publishedFirstSeedSnapshot, validateFirstSeedBaseline } from './first-seed.mjs';
 import { withoutTitleCalibration } from './title.mjs';
-import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261224-model-seed';
-import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
+import { createTreeModel, terminalPathInputKey, publishedPathStructureKey } from './tree.mjs?v=20261229-bracket';
+import { snapshotKey } from './leverage.mjs?v=20261229-bracket';
 import { terminalPathNodes, PATH_CACHE_SCHEMA_VERSION, PATH_CACHE_MAX_GAMES } from './path-cache.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));

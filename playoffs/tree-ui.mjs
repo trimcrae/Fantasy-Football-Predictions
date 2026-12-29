@@ -1,13 +1,13 @@
-import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261224-model-seed';
+import { createTreeModel, createTreeRunner, outcomeProbability, TREE_INITIAL_SAMPLES } from './tree.mjs?v=20261229-bracket';
 import { samplingPolicy } from './precision.mjs?v=20261205-scenario-audit';
 import { formatPercent } from './format.mjs?v=20261205-scenario-audit';
-import { futuresKey, estimateFor } from './anchors.mjs?v=20261224-model-seed';
+import { futuresKey, estimateFor } from './anchors.mjs?v=20261229-bracket';
 import { firstSeedQuote } from './first-seed.mjs?v=20261224-books';
 import { firstSeedDetails, quoteLabel, rangeLabel } from './market-labels.mjs?v=20261224-range';
-import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261224-model-seed';
-import { projectPrecomputedPaths } from './path-cache.mjs?v=20261224-model-seed';
-import { clinchedOutcomes } from './clinch.mjs?v=20261224-range';
-import { snapshotKey } from './leverage.mjs?v=20261224-model-seed';
+import { createPathProbabilities, cycleRowPick, relevantPathGoal } from './path-probability.mjs?v=20261229-bracket';
+import { projectPrecomputedPaths } from './path-cache.mjs?v=20261229-bracket';
+import { clinchedOutcomes } from './clinch.mjs?v=20261229-bracket';
+import { snapshotKey } from './leverage.mjs?v=20261229-bracket';
 
 const GOALS = { playoff: 'Playoffs', division: 'Division', bye: '#1 seed' };
 const COLORS = { win: '#187b4c', loss: '#c83d49', gray: '#cbd1d7', ink: '#172637' };
@@ -434,7 +434,7 @@ export function createTreeExplorer(container, { onApplyPicks = () => {} } = {}) 
     };
     try {
       if (typeof Worker !== 'function') throw new Error('Worker unavailable');
-      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261224-model-seed', import.meta.url), { type: 'module', name: 'playoff-combinations' });
+      state.worker = new Worker(new URL('./tree-worker.mjs?v=20261229-bracket', import.meta.url), { type: 'module', name: 'playoff-combinations' });
       state.worker.onmessage = event => receive(event.data);
       state.worker.onerror = event => { event.preventDefault(); if (!state.destroyed) { fallback(); state.generation++; configure(); requestLeaves(); } };
     } catch { fallback(); }
