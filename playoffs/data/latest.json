@@ -1,38 +1,38 @@
 {
   "schemaVersion": 1,
   "season": 2026,
-  "generatedAt": "2026-12-29T12:49:57Z",
-  "asOf": "2026-12-29T12:49:57Z",
+  "generatedAt": "2026-12-29T13:40:18Z",
+  "asOf": "2026-12-29T13:40:18Z",
   "currentWeek": 17,
   "sources": [
     {
       "name": "Kalshi NFL game markets",
       "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLGAME&status=open&limit=1000",
-      "fetchedAt": "2026-12-29T12:38:11Z",
-      "asOf": "2026-12-29T12:38:11Z",
+      "fetchedAt": "2026-12-29T13:39:05Z",
+      "asOf": "2026-12-29T13:39:05Z",
       "status": "fresh",
       "gamesPriced": 16,
       "detail": "Pregame averages include available DraftKings and FanDuel lines. Kalshi takes priority in play. A tie pays half. Observation time is not order-change time.",
       "publicationUrl": "https://raw.githubusercontent.com/trimcrae/Fantasy-Football-Predictions/live-odds/kalshi.json",
-      "publicationRetrievedAt": "2026-12-29T12:49:56Z"
+      "publicationRetrievedAt": "2026-12-29T13:40:18Z"
     },
     {
       "name": "Kalshi NFL season markets",
       "url": "https://kalshi.com/nfl/playoff-bracket",
-      "fetchedAt": "2026-12-29T12:38:14Z",
+      "fetchedAt": "2026-12-29T13:39:08Z",
       "asOf": "2026-12-28T07:11:46Z",
       "status": "partial",
       "contracts": 148,
       "detail": "Quoted playoff, division, conference, Super Bowl and seed markets anchor the baseline. Prices are unnormalized bid/ask midpoints; book ranges constrain inferred probabilities.",
       "publicationUrl": "https://raw.githubusercontent.com/trimcrae/Fantasy-Football-Predictions/live-odds/kalshi.json",
-      "publicationRetrievedAt": "2026-12-29T12:49:56Z",
+      "publicationRetrievedAt": "2026-12-29T13:40:18Z",
       "freshContracts": 62,
       "staleContracts": 86
     },
     {
       "name": "nflverse schedule, results and market lines",
       "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
-      "fetchedAt": "2026-12-29T12:49:52Z",
+      "fetchedAt": "2026-12-29T13:40:14Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Per-quote timestamps are not supplied; fetchedAt is retrieval time"
@@ -40,7 +40,7 @@
     {
       "name": "ESPN completion-status verification",
       "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2027&seasontype=2&limit=1000",
-      "fetchedAt": "2026-12-29T12:49:52Z",
+      "fetchedAt": "2026-12-29T13:40:14Z",
       "asOf": null,
       "status": "fresh",
       "detail": "Only completed=true events are locked as final"
@@ -48,7 +48,7 @@
     {
       "name": "Inpredictable betting-market rankings",
       "url": "https://stats.inpredictable.com/rankings/nfl.php",
-      "fetchedAt": "2026-12-29T12:49:53Z",
+      "fetchedAt": "2026-12-29T13:40:14Z",
       "asOf": "2026-12-29T05:00:00Z",
       "status": "fresh",
       "detail": "Date published on the rankings page"
@@ -56,7 +56,7 @@
     {
       "name": "NFL futures rating calibration",
       "url": "https://external-api.kalshi.com/trade-api/v2/markets",
-      "fetchedAt": "2026-12-29T12:38:14Z",
+      "fetchedAt": "2026-12-29T13:39:08Z",
       "asOf": null,
       "status": "unavailable",
       "quotesUsed": 0,
@@ -166,30 +166,30 @@
     },
     "firstSeedProfiles": {
       "version": 2,
-      "sourceKey": "snapshot-v3-1fix-7f610392a6513448",
+      "sourceKey": "snapshot-v3-1fix-a86d26ad0f9e9dec",
       "seed": 20261205,
-      "generatedAt": "2026-12-29T12:49:59.745Z",
+      "generatedAt": "2026-12-29T13:40:19.898Z",
       "calibration": {
         "version": 5,
         "status": "joint",
         "focusTeam": null,
-        "key": "first-seed-v5:snapshot-v3-1fix-7f610392a6513448:20261205:[[[\"BUF\",0.9511881188118811,0.030297029702970324,{\"lower\":0.9208910891089108,\"upper\":0.9814851485148515}],[\"CHI\",0.063,0.020499999999999994,{\"lower\":0.0425,\"upper\":0.08349999999999999}],[\"DEN\",0.005,0.005,null],[\"DET\",0.015,0.015,{\"lower\":0,\"upper\":0.03}],[\"JAX\",0.029,0.013499999999999998,{\"lower\":0.0155,\"upper\":0.042499999999999996}],[\"SF\",0.8850970873786408,0.028300970873786413,{\"lower\":0.8567961165048543,\"upper\":0.9133980582524271}]],[\"2026_18_ATL_CAR\",\"2026_18_CHI_MIN\",\"2026_18_CLE_CIN\",\"2026_18_DAL_WAS\",\"2026_18_DET_GB\",\"2026_18_JAX_IND\",\"2026_18_LAC_DEN\",\"2026_18_LV_KC\",\"2026_18_MIA_NE\",\"2026_18_NYJ_BUF\",\"2026_18_PHI_NYG\",\"2026_18_PIT_BAL\",\"2026_18_SEA_LA\",\"2026_18_SF_ARI\",\"2026_18_TB_NO\",\"2026_18_TEN_HOU\"],{\"count\":16,\"scale\":0.136016004}]",
+        "key": "first-seed-v5:snapshot-v3-1fix-a86d26ad0f9e9dec:20261205:[[[\"BUF\",0.9504347826086957,0.031014492753623224,{\"lower\":0.9194202898550725,\"upper\":0.981449275362319}],[\"CHI\",0.0645,0.018999999999999993,{\"lower\":0.045500000000000006,\"upper\":0.08349999999999999}],[\"DEN\",0.005,0.005,null],[\"DET\",0.015,0.015,{\"lower\":0,\"upper\":0.03}],[\"JAX\",0.029,0.013499999999999998,{\"lower\":0.0155,\"upper\":0.042499999999999996}],[\"SF\",0.8850970873786408,0.028300970873786413,{\"lower\":0.8567961165048543,\"upper\":0.9133980582524271}]],[\"2026_18_ATL_CAR\",\"2026_18_CHI_MIN\",\"2026_18_CLE_CIN\",\"2026_18_DAL_WAS\",\"2026_18_DET_GB\",\"2026_18_JAX_IND\",\"2026_18_LAC_DEN\",\"2026_18_LV_KC\",\"2026_18_MIA_NE\",\"2026_18_NYJ_BUF\",\"2026_18_PHI_NYG\",\"2026_18_PIT_BAL\",\"2026_18_SEA_LA\",\"2026_18_SF_ARI\",\"2026_18_TB_NO\",\"2026_18_TEN_HOU\"],{\"count\":16,\"scale\":0.13613497}]",
         "seed": 20261205,
-        "sourceKey": "snapshot-v3-1fix-7f610392a6513448",
-        "effectiveKey": "snapshot-v3-1fjb-d65e56b4dbac060d",
+        "sourceKey": "snapshot-v3-1fix-a86d26ad0f9e9dec",
+        "effectiveKey": "snapshot-v3-1fjb-3261a52f69c798d6",
         "byTeam": {
           "BUF": {
-            "target": 0.9511881188118811,
+            "target": 0.9504347826086957,
             "quote": {
               "teamId": "BUF",
               "metric": "bye",
               "status": "active",
-              "probability": 0.9511881188118811,
+              "probability": 0.9504347826086957,
               "ticker": "NFL-2026-1SEED-BUF",
               "priceBasis": "seed_consensus",
-              "yesBid": 0.9208910891089108,
-              "yesAsk": 0.9814851485148515,
-              "spread": 0.06059405940594065,
+              "yesBid": 0.9194202898550725,
+              "yesAsk": 0.981449275362319,
+              "spread": 0.06202898550724645,
               "marketSources": [
                 {
                   "name": "Kalshi",
@@ -197,20 +197,20 @@
                   "bid": 0.96,
                   "ask": 0.98,
                   "probability": 0.97,
-                  "quoteAsOf": "2026-12-29T12:38:11Z",
-                  "weight": 0.5049504950495048
+                  "quoteAsOf": "2026-12-29T13:39:05Z",
+                  "weight": 0.5169082125603864
                 },
                 {
                   "name": "Polymarket",
                   "url": "https://polymarket.com/event/pro-football-2026-27-afc-1-seed",
-                  "bid": 0.881,
+                  "bid": 0.876,
                   "ask": 0.983,
-                  "probability": 0.9319999999999999,
-                  "quoteAsOf": "2026-12-29T12:49:47Z",
-                  "weight": 0.4950495049504951
+                  "probability": 0.9295,
+                  "quoteAsOf": "2026-12-29T13:39:58Z",
+                  "weight": 0.4830917874396136
                 }
               ],
-              "quoteAsOf": "2026-12-29T12:38:11Z"
+              "quoteAsOf": "2026-12-29T13:39:05Z"
             },
             "status": "compromise",
             "training": {
@@ -218,8 +218,8 @@
               "samples": 20000,
               "sourceProbability": 0.992,
               "probability": 0.99185,
-              "residual": 0.040661881188118865,
-              "rangeResidual": 0.01036485148514854
+              "residual": 0.04141521739130427,
+              "rangeResidual": 0.010400724637681047
             },
             "validation": {
               "seed": 1374772829,
@@ -232,17 +232,17 @@
             }
           },
           "CHI": {
-            "target": 0.063,
+            "target": 0.0645,
             "quote": {
               "teamId": "CHI",
               "metric": "bye",
               "status": "active",
-              "probability": 0.063,
+              "probability": 0.0645,
               "ticker": "NFL-2026-1SEED-CHI",
               "priceBasis": "seed_consensus",
-              "yesBid": 0.0425,
+              "yesBid": 0.045500000000000006,
               "yesAsk": 0.08349999999999999,
-              "spread": 0.04099999999999999,
+              "spread": 0.037999999999999985,
               "marketSources": [
                 {
                   "name": "Kalshi",
@@ -250,37 +250,37 @@
                   "bid": 0.07,
                   "ask": 0.08,
                   "probability": 0.07500000000000001,
-                  "quoteAsOf": "2026-12-29T12:38:11Z",
+                  "quoteAsOf": "2026-12-29T13:39:05Z",
                   "weight": 0.5
                 },
                 {
                   "name": "Polymarket",
                   "url": "https://polymarket.com/event/pro-football-2026-27-nfc-1-seed",
-                  "bid": 0.015,
+                  "bid": 0.021,
                   "ask": 0.087,
-                  "probability": 0.051,
-                  "quoteAsOf": "2026-12-29T12:47:49Z",
+                  "probability": 0.054,
+                  "quoteAsOf": "2026-12-29T13:39:58Z",
                   "weight": 0.5
                 }
               ],
-              "quoteAsOf": "2026-12-29T12:38:11Z"
+              "quoteAsOf": "2026-12-29T13:39:05Z"
             },
             "status": "in-range",
             "training": {
               "seed": 20261205,
               "samples": 20000,
-              "sourceProbability": 0.06045,
-              "probability": 0.06045,
-              "residual": -0.0025500000000000037,
+              "sourceProbability": 0.05995,
+              "probability": 0.05995,
+              "residual": -0.0045499999999999985,
               "rangeResidual": 0
             },
             "validation": {
               "seed": 1374772829,
               "samples": 50000,
-              "sourceProbability": 0.06074,
-              "probability": 0.06074,
-              "residual": 0.00029000000000000553,
-              "tolerance": 0.005981751618464277,
+              "sourceProbability": 0.06036,
+              "probability": 0.06036,
+              "residual": 0.0004099999999999937,
+              "tolerance": 0.005958546670539721,
               "passed": true
             }
           },
@@ -290,7 +290,7 @@
               "teamId": "DEN",
               "metric": "bye",
               "probability": 0.005,
-              "quoteAsOf": "2026-12-29T12:38:11Z",
+              "quoteAsOf": "2026-12-29T13:39:05Z",
               "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26?op_market_ticker=KXNFL1SEED-AFC26-DEN",
               "ticker": "KXNFL1SEED-AFC26-DEN",
               "eventTicker": "KXNFL1SEED-AFC26",
@@ -331,7 +331,7 @@
               "teamId": "DET",
               "metric": "bye",
               "probability": 0.015,
-              "quoteAsOf": "2026-12-29T12:38:11Z",
+              "quoteAsOf": "2026-12-29T13:39:05Z",
               "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-nfc-1-seed/kxnfl1seed-nfc26?op_market_ticker=KXNFL1SEED-NFC26-DET",
               "ticker": "KXNFL1SEED-NFC26-DET",
               "eventTicker": "KXNFL1SEED-NFC26",
@@ -351,18 +351,18 @@
             "training": {
               "seed": 20261205,
               "samples": 20000,
-              "sourceProbability": 0.02725,
-              "probability": 0.02725,
-              "residual": 0.01225,
+              "sourceProbability": 0.0276,
+              "probability": 0.0276,
+              "residual": 0.0126,
               "rangeResidual": 0
             },
             "validation": {
               "seed": 1374772829,
               "samples": 50000,
-              "sourceProbability": 0.0271,
-              "probability": 0.0271,
-              "residual": -0.00015000000000000083,
-              "tolerance": 0.0040865248836878506,
+              "sourceProbability": 0.0274,
+              "probability": 0.0274,
+              "residual": -0.0001999999999999988,
+              "tolerance": 0.00411194494126563,
               "passed": true
             }
           },
@@ -385,7 +385,7 @@
                   "bid": 0.03,
                   "ask": 0.04,
                   "probability": 0.035,
-                  "quoteAsOf": "2026-12-29T12:38:11Z",
+                  "quoteAsOf": "2026-12-29T13:39:05Z",
                   "weight": 0.5
                 },
                 {
@@ -394,11 +394,11 @@
                   "bid": 0.001,
                   "ask": 0.045,
                   "probability": 0.023,
-                  "quoteAsOf": "2026-12-29T12:49:47Z",
+                  "quoteAsOf": "2026-12-29T13:39:58Z",
                   "weight": 0.5
                 }
               ],
-              "quoteAsOf": "2026-12-29T12:38:11Z"
+              "quoteAsOf": "2026-12-29T13:39:05Z"
             },
             "status": "compromise",
             "training": {
@@ -438,7 +438,7 @@
                   "bid": 0.9,
                   "ask": 0.91,
                   "probability": 0.905,
-                  "quoteAsOf": "2026-12-29T12:38:11Z",
+                  "quoteAsOf": "2026-12-29T13:39:05Z",
                   "weight": 0.5145631067961164
                 },
                 {
@@ -447,42 +447,42 @@
                   "bid": 0.811,
                   "ask": 0.917,
                   "probability": 0.8640000000000001,
-                  "quoteAsOf": "2026-12-29T12:47:49Z",
+                  "quoteAsOf": "2026-12-29T13:39:58Z",
                   "weight": 0.48543689320388356
                 }
               ],
-              "quoteAsOf": "2026-12-29T12:38:11Z"
+              "quoteAsOf": "2026-12-29T13:39:05Z"
             },
             "status": "in-range",
             "training": {
               "seed": 20261205,
               "samples": 20000,
-              "sourceProbability": 0.9123,
-              "probability": 0.9123,
-              "residual": 0.02720291262135921,
+              "sourceProbability": 0.91245,
+              "probability": 0.91245,
+              "residual": 0.027352912621359193,
               "rangeResidual": 0
             },
             "validation": {
               "seed": 1374772829,
               "samples": 50000,
-              "sourceProbability": 0.91216,
-              "probability": 0.91216,
-              "residual": -0.000140000000000029,
-              "tolerance": 0.00709968219711277,
+              "sourceProbability": 0.91224,
+              "probability": 0.91224,
+              "residual": -0.00020999999999993246,
+              "tolerance": 0.007094191174827474,
               "passed": true
             }
           }
         },
         "matchupEvidence": {
           "count": 16,
-          "scale": 0.136016004
+          "scale": 0.13613497
         },
         "shifts": {
-          "2026_18_JAX_IND": -0.0016418729829877719,
-          "2026_18_NYJ_BUF": -0.0061998900935634395
+          "2026_18_JAX_IND": -0.0016293376629403443,
+          "2026_18_NYJ_BUF": -0.006152315341007937
         },
-        "loss": 1.2216593208530369,
-        "originalLoss": 1.2333709865893518,
+        "loss": 1.2172856838118562,
+        "originalLoss": 1.2289046492151732,
         "gameAdjustments": [
           {
             "gameId": "2026_18_JAX_IND",
@@ -493,7 +493,7 @@
               "homeMargin": -9.433201
             },
             "fitted": {
-              "homeWinProbability": 0.2071866836890654,
+              "homeWinProbability": 0.2071887427528293,
               "homeMargin": -9.433201
             }
           },
@@ -506,7 +506,7 @@
               "homeMargin": 11.306803
             },
             "fitted": {
-              "homeWinProbability": 0.8349139170626804,
+              "homeWinProbability": 0.8349204743132812,
               "homeMargin": 11.306803
             }
           }
@@ -518,7 +518,7 @@
       },
       "response": null,
       "baseline": {
-        "sourceKey": "snapshot-v3-1ft1-f08a7b8a80439951",
+        "sourceKey": "snapshot-v3-1ft1-4d6fbedb0ab8127d",
         "seed": 20261205,
         "result": {
           "iterations": 20000,
@@ -675,14 +675,14 @@
               "wins": 13,
               "losses": 2,
               "ties": 0,
-              "expectedWins": 14.4835,
+              "expectedWins": 14.48355,
               "playoff": 1,
               "division": 1,
               "bye": 0.99185,
-              "conference": 0.40045,
-              "champion": 0.1942,
-              "hostConference": 0.65545,
-              "hostConferenceCount": 13109,
+              "conference": 0.40065,
+              "champion": 0.19415,
+              "hostConference": 0.6555,
+              "hostConferenceCount": 13110,
               "seeds": [
                 0.99185,
                 0.00815,
@@ -696,9 +696,9 @@
                 0,
                 0,
                 0,
-                11873,
-                4108,
-                3856,
+                11869,
+                4113,
+                3855,
                 118,
                 17,
                 28,
@@ -728,10 +728,10 @@
               "playoff": 1,
               "division": 1,
               "bye": 0,
-              "conference": 0.0414,
-              "champion": 0.0139,
-              "hostConference": 0.05025,
-              "hostConferenceCount": 1005,
+              "conference": 0.0415,
+              "champion": 0.01405,
+              "hostConference": 0.05035,
+              "hostConferenceCount": 1007,
               "seeds": [
                 0,
                 0,
@@ -751,12 +751,12 @@
                 0,
                 0,
                 0,
-                13949,
+                13947,
                 415,
-                207,
+                209,
                 5223,
-                135,
-                71,
+                134,
+                72,
                 0,
                 0,
                 0,
@@ -773,45 +773,45 @@
               "wins": 12,
               "losses": 3,
               "ties": 0,
-              "expectedWins": 13.1641,
+              "expectedWins": 13.159,
               "playoff": 1,
-              "division": 0.6451,
-              "bye": 0.06045,
-              "conference": 0.17235,
-              "champion": 0.09405,
-              "hostConference": 0.1375,
-              "hostConferenceCount": 2750,
+              "division": 0.64,
+              "bye": 0.05995,
+              "conference": 0.17215,
+              "champion": 0.09385,
+              "hostConference": 0.137,
+              "hostConferenceCount": 2740,
               "seeds": [
-                0.06045,
-                0.58465,
+                0.05995,
+                0.58005,
                 0,
                 0,
-                0.2469,
-                0.108,
+                0.2505,
+                0.1095,
                 0
               ],
               "jointCounts": [
                 0,
                 0,
                 0,
-                795,
-                204,
-                210,
-                9675,
-                913,
-                1105,
+                790,
+                201,
+                208,
+                9593,
+                910,
+                1098,
                 0,
                 0,
                 0,
                 0,
                 0,
                 0,
-                4213,
-                318,
-                407,
-                1870,
-                131,
-                159,
+                4279,
+                320,
+                411,
+                1895,
+                135,
+                160,
                 0,
                 0,
                 0
@@ -826,10 +826,10 @@
               "playoff": 0.99825,
               "division": 0.97285,
               "bye": 0,
-              "conference": 0.10665,
-              "champion": 0.044,
-              "hostConference": 0.06285,
-              "hostConferenceCount": 1257,
+              "conference": 0.1066,
+              "champion": 0.04395,
+              "hostConference": 0.0629,
+              "hostConferenceCount": 1258,
               "seeds": [
                 0,
                 0.0202,
@@ -849,9 +849,9 @@
                 342,
                 39,
                 23,
-                6248,
+                6249,
                 535,
-                399,
+                398,
                 10766,
                 664,
                 441,
@@ -971,18 +971,18 @@
               "ties": 0,
               "expectedWins": 12.3467,
               "playoff": 1,
-              "division": 0.8457,
+              "division": 0.84625,
               "bye": 0,
-              "conference": 0.09335,
-              "champion": 0.034,
-              "hostConference": 0.0753,
-              "hostConferenceCount": 1506,
+              "conference": 0.09325,
+              "champion": 0.03395,
+              "hostConference": 0.07525,
+              "hostConferenceCount": 1505,
               "seeds": [
                 0,
-                0.5028,
-                0.09615,
-                0.24675,
-                0.1543,
+                0.50285,
+                0.0962,
+                0.2472,
+                0.15375,
                 0,
                 0
               ],
@@ -993,18 +993,18 @@
                 0,
                 0,
                 0,
-                8867,
-                758,
-                431,
-                1757,
+                8868,
+                757,
+                432,
+                1758,
                 109,
                 57,
-                4608,
+                4618,
                 205,
-                122,
-                2901,
+                121,
+                2891,
                 115,
-                70,
+                69,
                 0,
                 0,
                 0,
@@ -1018,45 +1018,45 @@
               "wins": 12,
               "losses": 3,
               "ties": 0,
-              "expectedWins": 12.78615,
+              "expectedWins": 12.79125,
               "playoff": 1,
-              "division": 0.3549,
-              "bye": 0.02725,
+              "division": 0.36,
+              "bye": 0.0276,
               "conference": 0.0955,
-              "champion": 0.04405,
-              "hostConference": 0.08415,
-              "hostConferenceCount": 1683,
+              "champion": 0.044,
+              "hostConference": 0.0847,
+              "hostConferenceCount": 1694,
               "seeds": [
-                0.02725,
-                0.32765,
+                0.0276,
+                0.3324,
                 0,
                 0,
-                0.5353,
-                0.1098,
+                0.5314,
+                0.1086,
                 0
               ],
               "jointCounts": [
                 0,
                 0,
                 0,
-                421,
+                427,
                 66,
-                58,
-                5869,
-                352,
-                332,
+                59,
+                5954,
+                359,
+                335,
                 0,
                 0,
                 0,
                 0,
                 0,
                 0,
-                9751,
-                522,
-                433,
-                2049,
-                89,
-                58,
+                9680,
+                518,
+                430,
+                2029,
+                87,
+                56,
                 0,
                 0,
                 0
@@ -1067,8 +1067,8 @@
               "wins": 8,
               "losses": 7,
               "ties": 0,
-              "expectedWins": 9.1893,
-              "playoff": 0.0699,
+              "expectedWins": 9.1913,
+              "playoff": 0.0702,
               "division": 0,
               "bye": 0,
               "conference": 0.00455,
@@ -1082,10 +1082,10 @@
                 0,
                 0,
                 0,
-                0.0699
+                0.0702
               ],
               "jointCounts": [
-                18602,
+                18596,
                 0,
                 0,
                 0,
@@ -1106,7 +1106,7 @@
                 0,
                 0,
                 0,
-                1307,
+                1313,
                 47,
                 44
               ]
@@ -1116,7 +1116,7 @@
               "wins": 6,
               "losses": 9,
               "ties": 0,
-              "expectedWins": 7.1578,
+              "expectedWins": 7.1558,
               "playoff": 0,
               "division": 0,
               "bye": 0,
@@ -1218,14 +1218,14 @@
               "playoff": 1,
               "division": 1,
               "bye": 0.00815,
-              "conference": 0.19065,
-              "champion": 0.08395,
+              "conference": 0.1906,
+              "champion": 0.084,
               "hostConference": 0.1464,
               "hostConferenceCount": 2928,
               "seeds": [
                 0.00815,
-                0.4657,
-                0.4875,
+                0.46565,
+                0.48755,
                 0.03865,
                 0,
                 0,
@@ -1239,9 +1239,9 @@
                 26,
                 23,
                 7493,
-                1037,
-                784,
-                7904,
+                1035,
+                785,
+                7905,
                 1014,
                 832,
                 676,
@@ -1263,22 +1263,22 @@
               "wins": 10,
               "losses": 5,
               "ties": 0,
-              "expectedWins": 11.56145,
+              "expectedWins": 11.5595,
               "playoff": 0.9997,
-              "division": 0.1543,
+              "division": 0.15375,
               "bye": 0,
-              "conference": 0.1531,
-              "champion": 0.07385,
-              "hostConference": 0.05175,
-              "hostConferenceCount": 1035,
+              "conference": 0.1532,
+              "champion": 0.074,
+              "hostConference": 0.05165,
+              "hostConferenceCount": 1033,
               "seeds": [
                 0,
                 0.00315,
-                0.05725,
-                0.0939,
-                0.8212,
-                0.01925,
-                0.00495
+                0.05715,
+                0.09345,
+                0.82145,
+                0.0195,
+                0.005
               ],
               "jointCounts": [
                 6,
@@ -1290,21 +1290,21 @@
                 49,
                 8,
                 6,
-                893,
+                891,
                 119,
                 133,
-                1582,
+                1572,
                 149,
-                147,
-                13985,
-                1276,
-                1163,
-                336,
-                25,
+                148,
+                13991,
+                1274,
+                1164,
+                340,
+                26,
                 24,
                 87,
                 8,
-                4
+                5
               ]
             },
             {
@@ -1312,11 +1312,11 @@
               "wins": 8,
               "losses": 7,
               "ties": 0,
-              "expectedWins": 9.1414,
-              "playoff": 0.03795,
+              "expectedWins": 9.1431,
+              "playoff": 0.038,
               "division": 0,
               "bye": 0,
-              "conference": 0.0027,
+              "conference": 0.00265,
               "champion": 0.0013,
               "hostConference": 0,
               "hostConferenceCount": 0,
@@ -1327,10 +1327,10 @@
                 0,
                 0,
                 0,
-                0.03795
+                0.038
               ],
               "jointCounts": [
-                19241,
+                19240,
                 0,
                 0,
                 0,
@@ -1351,8 +1351,8 @@
                 0,
                 0,
                 0,
-                705,
-                28,
+                707,
+                27,
                 26
               ]
             },
@@ -1361,7 +1361,7 @@
               "wins": 3,
               "losses": 12,
               "ties": 0,
-              "expectedWins": 3.48965,
+              "expectedWins": 3.4916,
               "playoff": 0,
               "division": 0,
               "bye": 0,
@@ -1509,11 +1509,11 @@
               "losses": 5,
               "ties": 0,
               "expectedWins": 11.1212,
-              "playoff": 0.96205,
+              "playoff": 0.962,
               "division": 0,
               "bye": 0,
-              "conference": 0.05885,
-              "champion": 0.024,
+              "conference": 0.0588,
+              "champion": 0.02395,
               "hostConference": 0.03455,
               "hostConferenceCount": 691,
               "seeds": [
@@ -1521,12 +1521,12 @@
                 0,
                 0,
                 0,
-                0.108,
-                0.55215,
-                0.3019
+                0.1095,
+                0.55115,
+                0.30135
               ],
               "jointCounts": [
-                759,
+                760,
                 0,
                 0,
                 0,
@@ -1541,14 +1541,14 @@
                 0,
                 0,
                 0,
-                2006,
-                84,
+                2034,
+                86,
                 70,
-                10279,
-                456,
-                308,
-                5779,
-                157,
+                10261,
+                455,
+                307,
+                5769,
+                156,
                 102
               ]
             },
@@ -1561,18 +1561,18 @@
               "playoff": 0.84665,
               "division": 0,
               "bye": 0,
-              "conference": 0.0421,
-              "champion": 0.01395,
-              "hostConference": 0.0035,
-              "hostConferenceCount": 70,
+              "conference": 0.04215,
+              "champion": 0.014,
+              "hostConference": 0.00355,
+              "hostConferenceCount": 71,
               "seeds": [
                 0,
                 0,
                 0,
                 0,
-                0.0109,
-                0.3642,
-                0.47155
+                0.01115,
+                0.364,
+                0.4715
               ],
               "jointCounts": [
                 3067,
@@ -1590,13 +1590,13 @@
                 0,
                 0,
                 0,
-                207,
-                5,
+                211,
                 6,
-                6921,
-                238,
-                125,
-                8963,
+                6,
+                6917,
+                237,
+                126,
+                8962,
                 320,
                 148
               ]
@@ -1659,10 +1659,10 @@
               "playoff": 0.8091,
               "division": 0.8091,
               "bye": 0,
-              "conference": 0.03755,
-              "champion": 0.01395,
-              "hostConference": 0.0416,
-              "hostConferenceCount": 832,
+              "conference": 0.0378,
+              "champion": 0.014,
+              "hostConference": 0.04185,
+              "hostConferenceCount": 837,
               "seeds": [
                 0,
                 0,
@@ -1682,12 +1682,12 @@
                 0,
                 0,
                 0,
-                4880,
-                167,
+                4879,
+                168,
                 95,
-                10551,
-                305,
-                184,
+                10547,
+                308,
+                185,
                 0,
                 0,
                 0,
@@ -1704,7 +1704,7 @@
               "wins": 6,
               "losses": 9,
               "ties": 0,
-              "expectedWins": 6.77095,
+              "expectedWins": 6.7709,
               "playoff": 0,
               "division": 0,
               "bye": 0,
@@ -1806,7 +1806,7 @@
               "playoff": 0.8099,
               "division": 0.00895,
               "bye": 0,
-              "conference": 0.0105,
+              "conference": 0.01035,
               "champion": 0.00275,
               "hostConference": 0.0044,
               "hostConferenceCount": 88,
@@ -1815,8 +1815,8 @@
                 0,
                 0,
                 0.00895,
-                0.01035,
-                0.5212,
+                0.0104,
+                0.52115,
                 0.2694
               ],
               "jointCounts": [
@@ -1835,14 +1835,14 @@
                 173,
                 2,
                 4,
-                205,
+                206,
                 1,
                 1,
-                10284,
-                101,
+                10285,
+                99,
                 39,
-                5326,
-                51,
+                5327,
+                50,
                 11
               ]
             },
@@ -1852,24 +1852,24 @@
               "losses": 5,
               "ties": 0,
               "expectedWins": 11.1047,
-              "playoff": 0.9301,
+              "playoff": 0.9298,
               "division": 0,
               "bye": 0,
-              "conference": 0.12815,
-              "champion": 0.07395,
-              "hostConference": 0.01695,
-              "hostConferenceCount": 339,
+              "conference": 0.1282,
+              "champion": 0.074,
+              "hostConference": 0.0168,
+              "hostConferenceCount": 336,
               "seeds": [
                 0,
                 0,
                 0,
                 0,
-                0.1098,
-                0.23005,
-                0.59025
+                0.1086,
+                0.23075,
+                0.59045
               ],
               "jointCounts": [
-                1398,
+                1404,
                 0,
                 0,
                 0,
@@ -1884,15 +1884,15 @@
                 0,
                 0,
                 0,
-                1837,
+                1814,
                 149,
-                210,
-                3845,
+                209,
+                3856,
                 316,
-                440,
-                10357,
+                443,
+                10362,
                 619,
-                829
+                828
               ]
             },
             {
@@ -1903,14 +1903,14 @@
               "expectedWins": 14.8124,
               "playoff": 1,
               "division": 1,
-              "bye": 0.9123,
-              "conference": 0.45445,
-              "champion": 0.2839,
-              "hostConference": 0.6288,
-              "hostConferenceCount": 12576,
+              "bye": 0.91245,
+              "conference": 0.45435,
+              "champion": 0.28385,
+              "hostConference": 0.62855,
+              "hostConferenceCount": 12571,
               "seeds": [
-                0.9123,
-                0.0877,
+                0.91245,
+                0.08755,
                 0,
                 0,
                 0,
@@ -1921,11 +1921,11 @@
                 0,
                 0,
                 0,
-                9701,
-                3216,
-                5329,
-                1210,
-                195,
+                9707,
+                3214,
+                5328,
+                1206,
+                196,
                 349,
                 0,
                 0,
@@ -1949,7 +1949,7 @@
               "wins": 6,
               "losses": 9,
               "ties": 0,
-              "expectedWins": 6.8889,
+              "expectedWins": 6.8872,
               "playoff": 0,
               "division": 0,
               "bye": 0,
@@ -2099,45 +2099,45 @@
       },
       "titleCalibration": {
         "version": 4,
-        "sourceKey": "snapshot-v3-1fjb-d65e56b4dbac060d",
+        "sourceKey": "snapshot-v3-1fjb-3261a52f69c798d6",
         "key": "[[\"BUF\",0.195,0.19,0.2],[\"CAR\",0.015,0.01,0.02],[\"CHI\",0.095,0.09,0.1],[\"CIN\",0.045,0.04,0.05],[\"DEN\",0.035,0.03,0.04],[\"DET\",0.045,0.04,0.05],[\"JAX\",0.08499999999999999,0.08,0.09],[\"KC\",0.07500000000000001,0.07,0.08],[\"MIN\",0.025,0.02,0.03],[\"NE\",0.015,0.01,0.02],[\"NYG\",0.015,0.01,0.02],[\"SEA\",0.07500000000000001,0.07,0.08],[\"SF\",0.28500000000000003,0.28,0.29]]",
         "seed": 20261205,
         "status": "accepted",
         "offsets": {
-          "BUF": -1.9989591695582423,
-          "CAR": -0.8425950741116257,
-          "CHI": -0.14663040177890216,
-          "CIN": -1.3097899078450388,
-          "DEN": -0.17217377842096795,
-          "DET": 0.515825955579317,
-          "JAX": 0.03154157733324759,
-          "KC": 1.0645995763946987,
-          "MIN": -1.0852266841729774,
-          "NE": 5.227946492201435,
-          "NYG": 3.6261778926160964,
-          "SEA": 1.3067307368723593,
-          "SF": 1.820238633807789
+          "BUF": -1.990299711664677,
+          "CAR": -0.8254631228810481,
+          "CHI": -0.12505610254173266,
+          "CIN": -1.2985166815027187,
+          "DEN": -0.16772882508573436,
+          "DET": 0.5175926482340506,
+          "JAX": 0.041391758549810594,
+          "KC": 1.069524913323111,
+          "MIN": -1.0767151484784445,
+          "NE": 5.240036012592899,
+          "NYG": 3.6433560719646474,
+          "SEA": 1.315464826362361,
+          "SF": 1.8240143735927308
         },
         "teams": {
           "BUF": {
             "target": 0.195,
             "status": "approximate",
-            "pointOffset": -1.9989591695582423,
+            "pointOffset": -1.990299711664677,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.2893,
-              "probability": 0.1942,
-              "residual": -0.0007999999999999952,
+              "probability": 0.19415,
+              "residual": -0.0008500000000000174,
               "ceiling": 1,
               "goal": 0.19398076923076574,
-              "attemptedOffset": -1.9989591695582423
+              "attemptedOffset": -1.990299711664677
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.288,
-              "probability": 0.1906,
-              "residual": -0.004400000000000015,
+              "sourceProbability": 0.28805,
+              "probability": 0.1907,
+              "residual": -0.004299999999999998,
               "tolerance": 0.01188602120139452,
               "passed": true
             }
@@ -2145,22 +2145,22 @@
           "CAR": {
             "target": 0.015,
             "status": "approximate",
-            "pointOffset": -0.8425950741116257,
+            "pointOffset": -0.8254631228810481,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.0205,
-              "probability": 0.0139,
-              "residual": -0.0011000000000000003,
+              "probability": 0.01405,
+              "residual": -0.0009499999999999995,
               "ceiling": 1,
               "goal": 0.01398076923076573,
-              "attemptedOffset": -0.8425950741116257
+              "attemptedOffset": -0.8254631228810481
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
               "sourceProbability": 0.0203,
-              "probability": 0.01425,
-              "residual": -0.0007499999999999989,
+              "probability": 0.01435,
+              "residual": -0.0006499999999999995,
               "tolerance": 0.003646573734342965,
               "passed": true
             }
@@ -2168,22 +2168,22 @@
           "CHI": {
             "target": 0.095,
             "status": "approximate",
-            "pointOffset": -0.14663040177890216,
+            "pointOffset": -0.12505610254173266,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.1062,
-              "probability": 0.09405,
-              "residual": -0.0009500000000000064,
+              "sourceProbability": 0.10585,
+              "probability": 0.09385,
+              "residual": -0.0011499999999999982,
               "ceiling": 1,
               "goal": 0.09398076923076573,
-              "attemptedOffset": -0.14663040177890216
+              "attemptedOffset": -0.12505610254173266
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.10105,
-              "probability": 0.08855,
-              "residual": -0.006449999999999997,
+              "sourceProbability": 0.101,
+              "probability": 0.08895,
+              "residual": -0.00605,
               "tolerance": 0.00879644814683745,
               "passed": true
             }
@@ -2191,22 +2191,22 @@
           "CIN": {
             "target": 0.045,
             "status": "approximate",
-            "pointOffset": -1.3097899078450388,
+            "pointOffset": -1.2985166815027187,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.0638,
-              "probability": 0.044,
-              "residual": -0.0010000000000000009,
+              "sourceProbability": 0.06375,
+              "probability": 0.04395,
+              "residual": -0.0010499999999999954,
               "ceiling": 0.99825,
               "goal": 0.04398076923076573,
-              "attemptedOffset": -1.3097899078450388
+              "attemptedOffset": -1.2985166815027187
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
               "sourceProbability": 0.06175,
-              "probability": 0.0415,
-              "residual": -0.003499999999999996,
+              "probability": 0.04155,
+              "residual": -0.0034500000000000017,
               "tolerance": 0.006219123732488363,
               "passed": true
             }
@@ -2214,15 +2214,15 @@
           "DEN": {
             "target": 0.035,
             "status": "approximate",
-            "pointOffset": -0.17217377842096795,
+            "pointOffset": -0.16772882508573436,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.0359,
-              "probability": 0.034,
-              "residual": -0.0010000000000000009,
+              "sourceProbability": 0.03585,
+              "probability": 0.03395,
+              "residual": -0.0010500000000000023,
               "ceiling": 1,
               "goal": 0.033980769230765734,
-              "attemptedOffset": -0.17217377842096795
+              "attemptedOffset": -0.16772882508573436
             },
             "validation": {
               "samples": 20000,
@@ -2237,22 +2237,22 @@
           "DET": {
             "target": 0.045,
             "status": "approximate",
-            "pointOffset": 0.515825955579317,
+            "pointOffset": 0.5175926482340506,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.0434,
-              "probability": 0.04405,
-              "residual": -0.0009499999999999995,
+              "probability": 0.044,
+              "residual": -0.0010000000000000009,
               "ceiling": 1,
               "goal": 0.04398076923076573,
-              "attemptedOffset": 0.515825955579317
+              "attemptedOffset": 0.5175926482340506
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.04345,
-              "probability": 0.04325,
-              "residual": -0.0017500000000000016,
+              "sourceProbability": 0.0435,
+              "probability": 0.04305,
+              "residual": -0.0019500000000000003,
               "tolerance": 0.006219123732488363,
               "passed": true
             }
@@ -2260,22 +2260,22 @@
           "JAX": {
             "target": 0.08499999999999999,
             "status": "approximate",
-            "pointOffset": 0.03154157733324759,
+            "pointOffset": 0.041391758549810594,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.08185,
-              "probability": 0.08395,
-              "residual": -0.0010499999999999954,
+              "probability": 0.084,
+              "residual": -0.000999999999999987,
               "ceiling": 1,
               "goal": 0.08398076923076572,
-              "attemptedOffset": 0.03154157733324759
+              "attemptedOffset": 0.041391758549810594
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.08475,
-              "probability": 0.08685,
-              "residual": 0.0018500000000000044,
+              "sourceProbability": 0.0848,
+              "probability": 0.087,
+              "residual": 0.0020000000000000018,
               "tolerance": 0.008366450860430604,
               "passed": true
             }
@@ -2283,15 +2283,15 @@
           "KC": {
             "target": 0.07500000000000001,
             "status": "approximate",
-            "pointOffset": 1.0645995763946987,
+            "pointOffset": 1.069524913323111,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.04755,
-              "probability": 0.07385,
-              "residual": -0.0011500000000000121,
+              "sourceProbability": 0.0476,
+              "probability": 0.074,
+              "residual": -0.0010000000000000148,
               "ceiling": 0.9997,
               "goal": 0.07398076923076574,
-              "attemptedOffset": 1.0645995763946987
+              "attemptedOffset": 1.069524913323111
             },
             "validation": {
               "samples": 20000,
@@ -2306,22 +2306,22 @@
           "MIN": {
             "target": 0.025,
             "status": "approximate",
-            "pointOffset": -1.0852266841729774,
+            "pointOffset": -1.0767151484784445,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.03695,
-              "probability": 0.024,
-              "residual": -0.0010000000000000009,
-              "ceiling": 0.96205,
+              "sourceProbability": 0.037,
+              "probability": 0.02395,
+              "residual": -0.0010500000000000023,
+              "ceiling": 0.962,
               "goal": 0.023980769230765732,
-              "attemptedOffset": -1.0852266841729774
+              "attemptedOffset": -1.0767151484784445
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.03815,
-              "probability": 0.0246,
-              "residual": -0.00040000000000000105,
+              "sourceProbability": 0.0381,
+              "probability": 0.02445,
+              "residual": -0.0005500000000000019,
               "tolerance": 0.004683748498798799,
               "passed": true
             }
@@ -2329,22 +2329,22 @@
           "NE": {
             "target": 0.015,
             "status": "approximate",
-            "pointOffset": 5.227946492201435,
+            "pointOffset": 5.240036012592899,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.00135,
-              "probability": 0.01395,
-              "residual": -0.0010499999999999989,
+              "probability": 0.014,
+              "residual": -0.0009999999999999992,
               "ceiling": 0.84665,
               "goal": 0.01398076923076573,
-              "attemptedOffset": 5.227946492201435
+              "attemptedOffset": 5.240036012592899
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
               "sourceProbability": 0.0013,
-              "probability": 0.01595,
-              "residual": 0.0009499999999999995,
+              "probability": 0.016,
+              "residual": 0.0010000000000000009,
               "tolerance": 0.003646573734342965,
               "passed": true
             }
@@ -2352,15 +2352,15 @@
           "NYG": {
             "target": 0.015,
             "status": "approximate",
-            "pointOffset": 3.6261778926160964,
+            "pointOffset": 3.6433560719646474,
             "training": {
               "samples": 20000,
               "sourceProbability": 0.0032,
-              "probability": 0.01395,
-              "residual": -0.0010499999999999989,
+              "probability": 0.014,
+              "residual": -0.0009999999999999992,
               "ceiling": 0.8091,
               "goal": 0.01398076923076573,
-              "attemptedOffset": 3.6261778926160964
+              "attemptedOffset": 3.6433560719646474
             },
             "validation": {
               "samples": 20000,
@@ -2375,22 +2375,22 @@
           "SEA": {
             "target": 0.07500000000000001,
             "status": "approximate",
-            "pointOffset": 1.3067307368723593,
+            "pointOffset": 1.315464826362361,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.0577,
-              "probability": 0.07395,
-              "residual": -0.0010500000000000093,
-              "ceiling": 0.9301,
+              "sourceProbability": 0.05765,
+              "probability": 0.074,
+              "residual": -0.0010000000000000148,
+              "ceiling": 0.9298,
               "goal": 0.07398076923076574,
-              "attemptedOffset": 1.3067307368723593
+              "attemptedOffset": 1.315464826362361
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.05875,
-              "probability": 0.0751,
-              "residual": 0.00009999999999998899,
+              "sourceProbability": 0.0589,
+              "probability": 0.07525,
+              "residual": 0.00024999999999998634,
               "tolerance": 0.007901740314639555,
               "passed": true
             }
@@ -2398,22 +2398,22 @@
           "SF": {
             "target": 0.28500000000000003,
             "status": "approximate",
-            "pointOffset": 1.820238633807789,
+            "pointOffset": 1.8240143735927308,
             "training": {
               "samples": 20000,
-              "sourceProbability": 0.20405,
-              "probability": 0.2839,
-              "residual": -0.0011000000000000454,
+              "sourceProbability": 0.20445,
+              "probability": 0.28385,
+              "residual": -0.0011500000000000399,
               "ceiling": 1,
               "goal": 0.28398076923076576,
-              "attemptedOffset": 1.820238633807789
+              "attemptedOffset": 1.8240143735927308
             },
             "validation": {
               "samples": 20000,
               "seed": 1122129862,
-              "sourceProbability": 0.20815,
-              "probability": 0.28945,
-              "residual": 0.004449999999999954,
+              "sourceProbability": 0.20795,
+              "probability": 0.2888,
+              "residual": 0.00379999999999997,
               "tolerance": 0.013542433311632,
               "passed": true
             }
@@ -8315,7 +8315,7 @@
       "totalPoints": 51.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -465,
       "awayMoneyline": 360,
       "postedHomeMargin": 8.5,
@@ -8330,9 +8330,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.7833214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.785,
@@ -8345,7 +8345,7 @@
           "homeWinProbability": 0.7859600000335928,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.785,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/ravens-vs-bengals/kxnflgame-26dec31balcin",
           "eventTicker": "KXNFLGAME-26DEC31BALCIN",
           "marketTickers": [
@@ -8369,7 +8369,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_BAL_CIN",
           "rawHome": 0.7833214435
         }
@@ -8379,7 +8379,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.7859600000335928,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_BAL_CIN",
@@ -8390,7 +8390,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": -465,
             "awayMoneyline": 360,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.7910502958579881
           },
           {
@@ -8402,15 +8402,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": -460,
             "awayMoneyline": 360,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.7907324364723467
           }
         ],
         "base": {
           "homeWinProbability": 0.7859600000335928,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -8432,7 +8432,7 @@
       "totalPoints": 45.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -304,
       "awayMoneyline": 248,
       "postedHomeMargin": 7,
@@ -8447,9 +8447,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.7396149758383085,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.7412935323383085,
@@ -8462,7 +8462,7 @@
           "homeWinProbability": 0.7421063105809418,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.7412935323383085,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/commanders-vs-jaguars/kxnflgame-27jan02wasjac",
           "eventTicker": "KXNFLGAME-27JAN02WASJAC",
           "marketTickers": [
@@ -8486,7 +8486,7 @@
           },
           "spread": 0.020000000000000018,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_WAS_JAX",
           "rawHome": 0.7396149758383085
         }
@@ -8496,7 +8496,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.7421063105809418,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_WAS_JAX",
@@ -8507,7 +8507,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": -304,
             "awayMoneyline": 248,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.7236510889788771
           },
           {
@@ -8519,15 +8519,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": -330,
             "awayMoneyline": 265,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.7369226063016213
           }
         ],
         "base": {
           "homeWinProbability": 0.7421063105809418,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -8543,13 +8543,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.2438288044999846,
+      "homeWinProbability": 0.2450891313183604,
       "tieProbability": 0.003357113,
       "homeMargin": -7,
       "totalPoints": 43.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 271,
       "awayMoneyline": -337,
       "postedHomeMargin": -7,
@@ -8564,34 +8564,34 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
-        "homeWinProbability": 0.23712741364925374,
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
+        "homeWinProbability": 0.24089570092574256,
         "tieProbability": 0.003357113,
-        "marketHomeProbability": 0.23880597014925375,
-        "spread": 0.01999999999999999,
+        "marketHomeProbability": 0.24257425742574257,
+        "spread": 0.010000000000000009,
         "singleContract": false,
         "marketUrl": "https://kalshi.com/markets/kxnflgame/chiefs-vs-chargers/kxnflgame-27jan02kclac",
         "url": "https://kalshi.com/markets/kxnflgame/chiefs-vs-chargers/kxnflgame-27jan02kclac",
         "kalshiEventTicker": "KXNFLGAME-27JAN02KCLAC",
         "kalshiQuote": {
-          "homeWinProbability": 0.237926158649496,
+          "homeWinProbability": 0.2417071391046235,
           "tieProbability": 0.003357113,
-          "marketHomeProbability": 0.23880597014925375,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "marketHomeProbability": 0.24257425742574257,
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/chiefs-vs-chargers/kxnflgame-27jan02kclac",
           "eventTicker": "KXNFLGAME-27JAN02KCLAC",
           "marketTickers": [
             "KXNFLGAME-27JAN02KCLAC-KC",
             "KXNFLGAME-27JAN02KCLAC-LAC"
           ],
-          "bidAskSpread": 0.01999999999999999,
+          "bidAskSpread": 0.010000000000000009,
           "homeBook": {
-            "bid": 0.23,
+            "bid": 0.24,
             "ask": 0.25,
-            "midpoint": 0.24,
-            "spread": 0.01999999999999999,
+            "midpoint": 0.245,
+            "spread": 0.010000000000000009,
             "ticker": "KXNFLGAME-27JAN02KCLAC-LAC"
           },
           "awayBook": {
@@ -8601,19 +8601,19 @@
             "spread": 0.010000000000000009,
             "ticker": "KXNFLGAME-27JAN02KCLAC-KC"
           },
-          "spread": 0.01999999999999999,
+          "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_KC_LAC",
-          "rawHome": 0.23712741364925374
+          "rawHome": 0.24089570092574256
         }
       },
       "gameConsensus": {
         "prices": [
           {
             "book": "Kalshi",
-            "homeWinProbability": 0.237926158649496,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "homeWinProbability": 0.2417071391046235,
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_KC_LAC",
@@ -8624,7 +8624,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 271,
             "awayMoneyline": -337,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.2589982634670207
           },
           {
@@ -8636,15 +8636,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 310,
             "awayMoneyline": -390,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.23456199138343706
           }
         ],
         "base": {
-          "homeWinProbability": 0.237926158649496,
+          "homeWinProbability": 0.2417071391046235,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -8660,13 +8660,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.08956065987263258,
+      "homeWinProbability": 0.08958220723157279,
       "tieProbability": 0.003357113,
       "homeMargin": -17.5,
       "totalPoints": 43.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 900,
       "awayMoneyline": -1600,
       "postedHomeMargin": -17.5,
@@ -8681,9 +8681,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.0833214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.08499999999999999,
@@ -8696,7 +8696,7 @@
           "homeWinProbability": 0.08360210521424209,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.08499999999999999,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/bills-vs-dolphins/kxnflgame-27jan03bufmia",
           "eventTicker": "KXNFLGAME-27JAN03BUFMIA",
           "marketTickers": [
@@ -8720,7 +8720,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_BUF_MIA",
           "rawHome": 0.0833214435
         }
@@ -8730,7 +8730,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.08360210521424209,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_BUF_MIA",
@@ -8740,9 +8740,9 @@
             "book": "DraftKings",
             "provider": "VegasInsider",
             "homeMoneyline": 900,
-            "awayMoneyline": -1600,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.096045197740113
+            "awayMoneyline": -1580,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.09610983981693363
           },
           {
             "gameId": "2026_17_BUF_MIA",
@@ -8753,15 +8753,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 980,
             "awayMoneyline": -1800,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.08903467666354263
           }
         ],
         "base": {
           "homeWinProbability": 0.08360210521424209,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -8783,7 +8783,7 @@
       "totalPoints": 40.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -227,
       "awayMoneyline": 189,
       "postedHomeMargin": 4.5,
@@ -8798,9 +8798,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.679913483300995,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.681592039800995,
@@ -8813,7 +8813,7 @@
           "homeWinProbability": 0.6822037182722551,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.681592039800995,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/colts-vs-browns/kxnflgame-27jan03indcle",
           "eventTicker": "KXNFLGAME-27JAN03INDCLE",
           "marketTickers": [
@@ -8837,7 +8837,7 @@
           },
           "spread": 0.020000000000000018,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_IND_CLE",
           "rawHome": 0.679913483300995
         }
@@ -8847,7 +8847,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.6822037182722551,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_IND_CLE",
@@ -8858,7 +8858,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": -227,
             "awayMoneyline": 189,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.6673550145977235
           },
           {
@@ -8870,15 +8870,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": -250,
             "awayMoneyline": 205,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.6853932584269663
           }
         ],
         "base": {
           "homeWinProbability": 0.6822037182722551,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -8894,13 +8894,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.35859634364519105,
+      "homeWinProbability": 0.35689268686275705,
       "tieProbability": 0.003357113,
       "homeMargin": -3.5,
       "totalPoints": 40.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 159,
       "awayMoneyline": -189,
       "postedHomeMargin": -3.5,
@@ -8915,9 +8915,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.3498065920148515,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.35148514851485146,
@@ -8930,7 +8930,7 @@
           "homeWinProbability": 0.35098488794497507,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.35148514851485146,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/rams-vs-buccaneers/kxnflgame-27jan03lartb",
           "eventTicker": "KXNFLGAME-27JAN03LARTB",
           "marketTickers": [
@@ -8954,7 +8954,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_LA_TB",
           "rawHome": 0.3498065920148515
         }
@@ -8964,7 +8964,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.35098488794497507,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_LA_TB",
@@ -8975,7 +8975,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 159,
             "awayMoneyline": -189,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.37122194962171323
           },
           {
@@ -8985,17 +8985,17 @@
             "kickoff": "2027-01-03T18:00:00Z",
             "book": "FanDuel",
             "provider": "VegasInsider",
-            "homeMoneyline": 172,
-            "awayMoneyline": -205,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.35358219336888475
+            "homeMoneyline": 176,
+            "awayMoneyline": -210,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.3484712230215828
           }
         ],
         "base": {
           "homeWinProbability": 0.35098488794497507,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9017,7 +9017,7 @@
       "totalPoints": 37.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 175,
       "awayMoneyline": -210,
       "postedHomeMargin": -4.5,
@@ -9032,9 +9032,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.34160502558955225,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.34328358208955223,
@@ -9047,7 +9047,7 @@
           "homeWinProbability": 0.3427556951896976,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.34328358208955223,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/vikings-vs-jets/kxnflgame-27jan03minnyj",
           "eventTicker": "KXNFLGAME-27JAN03MINNYJ",
           "marketTickers": [
@@ -9071,7 +9071,7 @@
           },
           "spread": 0.020000000000000018,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_MIN_NYJ",
           "rawHome": 0.34160502558955225
         }
@@ -9081,7 +9081,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.3427556951896976,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_MIN_NYJ",
@@ -9092,7 +9092,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 175,
             "awayMoneyline": -210,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.34929577464788736
           },
           {
@@ -9104,15 +9104,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 176,
             "awayMoneyline": -210,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.3484712230215828
           }
         ],
         "base": {
           "homeWinProbability": 0.3427556951896976,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9134,7 +9134,7 @@
       "totalPoints": 44.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 134,
       "awayMoneyline": -159,
       "postedHomeMargin": -3,
@@ -9149,9 +9149,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.39832144350000004,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.4,
@@ -9164,7 +9164,7 @@
           "homeWinProbability": 0.3996631578829499,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.4,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/saints-vs-falcons/kxnflgame-27jan03noatl",
           "eventTicker": "KXNFLGAME-27JAN03NOATL",
           "marketTickers": [
@@ -9188,7 +9188,7 @@
           },
           "spread": 0.020000000000000018,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_NO_ATL",
           "rawHome": 0.39832144350000004
         }
@@ -9198,7 +9198,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.3996631578829499,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_NO_ATL",
@@ -9209,7 +9209,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 134,
             "awayMoneyline": -159,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.4104205622286312
           },
           {
@@ -9221,15 +9221,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 138,
             "awayMoneyline": -164,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.4034723071280108
           }
         ],
         "base": {
           "homeWinProbability": 0.3996631578829499,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9251,7 +9251,7 @@
       "totalPoints": 53.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -160,
       "awayMoneyline": 135,
       "postedHomeMargin": 3,
@@ -9266,9 +9266,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.5933214434999999,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.595,
@@ -9281,7 +9281,7 @@
           "homeWinProbability": 0.5953200000111976,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.595,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/giants-vs-cowboys/kxnflgame-27jan03nygdal",
           "eventTicker": "KXNFLGAME-27JAN03NYGDAL",
           "marketTickers": [
@@ -9305,7 +9305,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_NYG_DAL",
           "rawHome": 0.5933214434999999
         }
@@ -9315,7 +9315,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.5953200000111976,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_NYG_DAL",
@@ -9326,7 +9326,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": -160,
             "awayMoneyline": 135,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.5911949685534592
           },
           {
@@ -9338,15 +9338,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": -164,
             "awayMoneyline": 138,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.5965276928719893
           }
         ],
         "base": {
           "homeWinProbability": 0.5953200000111976,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9368,7 +9368,7 @@
       "totalPoints": 37.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 105,
       "awayMoneyline": -124,
       "postedHomeMargin": -1.5,
@@ -9383,9 +9383,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.45332144350000003,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.455,
@@ -9398,7 +9398,7 @@
           "homeWinProbability": 0.4548484210473275,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.455,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/steelers-vs-titans/kxnflgame-27jan03pitten",
           "eventTicker": "KXNFLGAME-27JAN03PITTEN",
           "marketTickers": [
@@ -9422,7 +9422,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_PIT_TEN",
           "rawHome": 0.45332144350000003
         }
@@ -9432,7 +9432,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.4548484210473275,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_PIT_TEN",
@@ -9443,7 +9443,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 105,
             "awayMoneyline": -124,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.46842325386867417
           },
           {
@@ -9455,15 +9455,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 108,
             "awayMoneyline": -126,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.46303884609080476
           }
         ],
         "base": {
           "homeWinProbability": 0.4548484210473275,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9485,7 +9485,7 @@
       "totalPoints": 45.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 145,
       "awayMoneyline": -172,
       "postedHomeMargin": -3,
@@ -9500,9 +9500,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.3733214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.375,
@@ -9515,7 +9515,7 @@
           "homeWinProbability": 0.3745789473536874,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.375,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/seahawks-vs-panthers/kxnflgame-27jan03seacar",
           "eventTicker": "KXNFLGAME-27JAN03SEACAR",
           "marketTickers": [
@@ -9539,7 +9539,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_SEA_CAR",
           "rawHome": 0.3733214435
         }
@@ -9549,7 +9549,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.3745789473536874,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_SEA_CAR",
@@ -9560,7 +9560,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 145,
             "awayMoneyline": -172,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.3922699740409576
           },
           {
@@ -9572,15 +9572,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 148,
             "awayMoneyline": -176,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.3873792948573995
           }
         ],
         "base": {
           "homeWinProbability": 0.3745789473536874,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9602,7 +9602,7 @@
       "totalPoints": 46.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 223,
       "awayMoneyline": -272,
       "postedHomeMargin": -5.5,
@@ -9617,9 +9617,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.3033214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.305,
@@ -9632,7 +9632,7 @@
           "homeWinProbability": 0.3043431578717523,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.305,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/raiders-vs-cardinals/kxnflgame-27jan03lvari",
           "eventTicker": "KXNFLGAME-27JAN03LVARI",
           "marketTickers": [
@@ -9656,7 +9656,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_LV_ARI",
           "rawHome": 0.3033214435
         }
@@ -9666,7 +9666,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.3043431578717523,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_LV_ARI",
@@ -9677,7 +9677,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 223,
             "awayMoneyline": -272,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.2974667349027636
           },
           {
@@ -9689,15 +9689,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 225,
             "awayMoneyline": -275,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.29556650246305427
           }
         ],
         "base": {
           "homeWinProbability": 0.3043431578717523,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9713,13 +9713,13 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6489119189058805,
+      "homeWinProbability": 0.6440707501555631,
       "tieProbability": 0.003357113,
       "homeMargin": 4.5,
       "totalPoints": 51.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -212,
       "awayMoneyline": 177,
       "postedHomeMargin": 4.5,
@@ -9734,9 +9734,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.6433214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.645,
@@ -9749,7 +9749,7 @@
           "homeWinProbability": 0.6454884210697226,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.645,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/lions-vs-bears/kxnflgame-27jan03detchi",
           "eventTicker": "KXNFLGAME-27JAN03DETCHI",
           "marketTickers": [
@@ -9773,7 +9773,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_DET_CHI",
           "rawHome": 0.6433214435
         }
@@ -9783,7 +9783,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.6454884210697226,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_DET_CHI",
@@ -9792,10 +9792,10 @@
             "kickoff": "2027-01-03T21:25:00Z",
             "book": "DraftKings",
             "provider": "VegasInsider",
-            "homeMoneyline": -212,
-            "awayMoneyline": 177,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.6530403451803746
+            "homeMoneyline": -205,
+            "awayMoneyline": 171,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.6455755040381151
           },
           {
             "gameId": "2026_17_DET_CHI",
@@ -9804,17 +9804,17 @@
             "kickoff": "2027-01-03T21:25:00Z",
             "book": "FanDuel",
             "provider": "VegasInsider",
-            "homeMoneyline": -210,
-            "awayMoneyline": 172,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.6482069904675443
+            "homeMoneyline": -200,
+            "awayMoneyline": 168,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.6411483253588516
           }
         ],
         "base": {
           "homeWinProbability": 0.6454884210697226,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9836,7 +9836,7 @@
       "totalPoints": 41.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": -1580,
       "awayMoneyline": 900,
       "postedHomeMargin": 17.5,
@@ -9851,9 +9851,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.9141630276584158,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.9158415841584159,
@@ -9866,7 +9866,7 @@
           "homeWinProbability": 0.9172423137540697,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.9158415841584159,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/eagles-vs-49ers/kxnflgame-27jan03phisf",
           "eventTicker": "KXNFLGAME-27JAN03PHISF",
           "marketTickers": [
@@ -9890,7 +9890,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_PHI_SF",
           "rawHome": 0.9141630276584158
         }
@@ -9900,7 +9900,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.9172423137540697,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_PHI_SF",
@@ -9911,7 +9911,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": -1580,
             "awayMoneyline": 900,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.9038901601830663
           },
           {
@@ -9923,15 +9923,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": -2200,
             "awayMoneyline": 1100,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.9198606271777005
           }
         ],
         "base": {
           "homeWinProbability": 0.9172423137540697,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -9953,7 +9953,7 @@
       "totalPoints": 38.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
       "homeMoneyline": 129,
       "awayMoneyline": -153,
       "postedHomeMargin": -3,
@@ -9968,9 +9968,9 @@
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.3963313937487563,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.3980099502487563,
@@ -9983,7 +9983,7 @@
           "homeWinProbability": 0.39766640480599375,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.3980099502487563,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/broncos-vs-patriots/kxnflgame-27jan03denne",
           "eventTicker": "KXNFLGAME-27JAN03DENNE",
           "marketTickers": [
@@ -10007,7 +10007,7 @@
           },
           "spread": 0.019999999999999962,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_DEN_NE",
           "rawHome": 0.3963313937487563
         }
@@ -10017,7 +10017,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.39766640480599375,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_DEN_NE",
@@ -10028,7 +10028,7 @@
             "provider": "VegasInsider",
             "homeMoneyline": 129,
             "awayMoneyline": -153,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.4193115335532095
           },
           {
@@ -10040,15 +10040,15 @@
             "provider": "VegasInsider",
             "homeMoneyline": 144,
             "awayMoneyline": -172,
-            "observedAt": "2026-12-29T12:49:56Z",
+            "observedAt": "2026-12-29T13:40:18Z",
             "homeWinProbability": 0.39324543141337037
           }
         ],
         "base": {
           "homeWinProbability": 0.39766640480599375,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 2 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -10064,30 +10064,30 @@
       "homeScore": null,
       "awayScore": null,
       "status": "scheduled",
-      "homeWinProbability": 0.6280629128724851,
+      "homeWinProbability": 0.6304947510220891,
       "tieProbability": 0.003357113,
       "homeMargin": 3.5,
       "totalPoints": 42.5,
       "probabilitySource": "game-consensus",
       "probabilityDetail": "Kalshi · DraftKings · FanDuel · Bookmaker margins removed. Win percentages exclude ties.",
-      "probabilityAsOf": "2026-12-29T12:38:11Z",
-      "homeMoneyline": -176,
-      "awayMoneyline": 148,
+      "probabilityAsOf": "2026-12-29T13:39:05Z",
+      "homeMoneyline": -180,
+      "awayMoneyline": 151,
       "postedHomeMargin": 3.5,
       "live": {
         "source": "kalshi",
         "available": true,
         "stale": false,
         "pregame": {
-          "homeWinProbability": 0.612620705,
+          "homeWinProbability": 0.617381798,
           "tieProbability": 0.003357113,
           "probabilitySource": "moneyline",
           "probabilityAsOf": null,
           "probabilityDetail": "nflverse two-sided moneyline, normalized to remove the bookmaker margin; quote time not supplied"
         },
-        "fetchedAt": "2026-12-29T12:38:11Z",
-        "quoteAsOf": "2026-12-29T12:38:11Z",
-        "probabilityAsOf": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
+        "probabilityAsOf": "2026-12-29T13:39:05Z",
         "homeWinProbability": 0.6333214435,
         "tieProbability": 0.003357113,
         "marketHomeProbability": 0.635,
@@ -10100,7 +10100,7 @@
           "homeWinProbability": 0.6354547368580176,
           "tieProbability": 0.003357113,
           "marketHomeProbability": 0.635,
-          "quoteAsOf": "2026-12-29T12:38:11Z",
+          "quoteAsOf": "2026-12-29T13:39:05Z",
           "marketUrl": "https://kalshi.com/markets/kxnflgame/texans-vs-packers/kxnflgame-27jan04hougb",
           "eventTicker": "KXNFLGAME-27JAN04HOUGB",
           "marketTickers": [
@@ -10124,7 +10124,7 @@
           },
           "spread": 0.010000000000000009,
           "singleContract": false,
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age.",
           "gameId": "2026_17_HOU_GB",
           "rawHome": 0.6333214435
         }
@@ -10134,7 +10134,7 @@
           {
             "book": "Kalshi",
             "homeWinProbability": 0.6354547368580176,
-            "observedAt": "2026-12-29T12:38:11Z"
+            "observedAt": "2026-12-29T13:39:05Z"
           },
           {
             "gameId": "2026_17_HOU_GB",
@@ -10143,10 +10143,10 @@
             "kickoff": "2027-01-05T01:15:00Z",
             "book": "DraftKings",
             "provider": "VegasInsider",
-            "homeMoneyline": -176,
-            "awayMoneyline": 148,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.6126207051426006
+            "homeMoneyline": -180,
+            "awayMoneyline": 151,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.617381798305548
           },
           {
             "gameId": "2026_17_HOU_GB",
@@ -10155,17 +10155,17 @@
             "kickoff": "2027-01-05T01:15:00Z",
             "book": "FanDuel",
             "provider": "VegasInsider",
-            "homeMoneyline": -196,
-            "awayMoneyline": 164,
-            "observedAt": "2026-12-29T12:49:56Z",
-            "homeWinProbability": 0.6361132966168371
+            "homeMoneyline": -198,
+            "awayMoneyline": 166,
+            "observedAt": "2026-12-29T13:40:18Z",
+            "homeWinProbability": 0.6386477179027017
           }
         ],
         "base": {
           "homeWinProbability": 0.6354547368580176,
           "probabilitySource": "kalshi",
-          "probabilityAsOf": "2026-12-29T12:38:11Z",
-          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T12:38:11Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
+          "probabilityAsOf": "2026-12-29T13:39:05Z",
+          "probabilityDetail": "Kalshi normalized paired team bid/ask midpoints; quotes checked 2026-12-29T13:39:05Z. Largest bid/ask spread 1 cents. A tied game pays $0.50 per team; the modeled tie chance is separated from expected contract payout. Quote-change timestamps are not supplied; metadata updated_time is not quote age."
         }
       }
     },
@@ -10619,19 +10619,19 @@
     }
   ],
   "warnings": [
-    "Direct Kalshi refresh failed (Kalshi returned HTTP 429 for KXNFLNFCWEST (limit=600, remaining=74, reset=2.63, cost=100)); using the validated public market publication with its original observation times.",
+    "Direct Kalshi refresh failed (Kalshi returned HTTP 429 for KXNFLNFCSOUTH (limit=600, remaining=93, reset=2.535, cost=100)); using the validated public market publication with its original observation times.",
     "Some season markets retain older observations at their original times. Futures fitting is skipped while the collection contains stale quotes."
   ],
   "futures": {
     "schemaVersion": 1,
     "season": 2026,
-    "capturedAt": "2026-12-29T12:38:11Z",
+    "capturedAt": "2026-12-29T13:39:05Z",
     "quotes": [
       {
         "teamId": "BUF",
         "metric": "bye",
         "probability": 0.97,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26?op_market_ticker=KXNFL1SEED-AFC26-BUF",
         "ticker": "KXNFL1SEED-AFC26-BUF",
         "eventTicker": "KXNFL1SEED-AFC26",
@@ -10651,14 +10651,14 @@
         "teamId": "BUF",
         "metric": "champion",
         "probability": 0.195,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-BUF",
         "ticker": "KXSB-27-BUF",
         "eventTicker": "KXSB-27",
         "seriesTicker": "KXSB",
         "yesBid": 0.19,
         "yesAsk": 0.2,
-        "lastPrice": 0.19,
+        "lastPrice": 0.2,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -10671,14 +10671,14 @@
         "teamId": "BUF",
         "metric": "conference",
         "probability": 0.385,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-BUF",
         "ticker": "KXNFLAFCCHAMP-27-BUF",
         "eventTicker": "KXNFLAFCCHAMP-27",
         "seriesTicker": "KXNFLAFCCHAMP",
         "yesBid": 0.38,
         "yesAsk": 0.39,
-        "lastPrice": 0.39,
+        "lastPrice": 0.38,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -10706,7 +10706,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "BUF",
@@ -10727,7 +10727,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "BUF",
@@ -10748,13 +10748,13 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CAR",
         "metric": "champion",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-CAR",
         "ticker": "KXSB-27-CAR",
         "eventTicker": "KXSB-27",
@@ -10774,14 +10774,14 @@
         "teamId": "CAR",
         "metric": "conference",
         "probability": 0.055,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-CAR",
         "ticker": "KXNFLNFCCHAMP-27-CAR",
         "eventTicker": "KXNFLNFCCHAMP-27",
         "seriesTicker": "KXNFLNFCCHAMP",
         "yesBid": 0.05,
         "yesAsk": 0.06,
-        "lastPrice": 0.06,
+        "lastPrice": 0.05,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.009999999999999995,
         "status": "active",
@@ -10809,7 +10809,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CAR",
@@ -10830,7 +10830,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CAR",
@@ -10851,13 +10851,13 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CHI",
         "metric": "bye",
         "probability": 0.07500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-nfc-1-seed/kxnfl1seed-nfc26?op_market_ticker=KXNFL1SEED-NFC26-CHI",
         "ticker": "KXNFL1SEED-NFC26-CHI",
         "eventTicker": "KXNFL1SEED-NFC26",
@@ -10877,14 +10877,14 @@
         "teamId": "CHI",
         "metric": "champion",
         "probability": 0.095,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-CHI",
         "ticker": "KXSB-27-CHI",
         "eventTicker": "KXSB-27",
         "seriesTicker": "KXSB",
         "yesBid": 0.09,
         "yesAsk": 0.1,
-        "lastPrice": 0.09,
+        "lastPrice": 0.1,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -10897,7 +10897,7 @@
         "teamId": "CHI",
         "metric": "conference",
         "probability": 0.175,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-CHI",
         "ticker": "KXNFLNFCCHAMP-27-CHI",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -10917,7 +10917,7 @@
         "teamId": "CHI",
         "metric": "division",
         "probability": 0.645,
-        "quoteAsOf": "2026-12-29T12:38:14Z",
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcnorth/kxnflnfcnorth/kxnflnfcnorth-27?op_market_ticker=KXNFLNFCNORTH-27-CHI",
         "ticker": "KXNFLNFCNORTH-27-CHI",
         "eventTicker": "KXNFLNFCNORTH-27",
@@ -10952,7 +10952,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CHI",
@@ -10973,7 +10973,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CHI",
@@ -10994,7 +10994,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CHI",
@@ -11015,7 +11015,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CHI",
@@ -11036,13 +11036,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
         "metric": "champion",
         "probability": 0.045,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-CIN",
         "ticker": "KXSB-27-CIN",
         "eventTicker": "KXSB-27",
@@ -11062,7 +11062,7 @@
         "teamId": "CIN",
         "metric": "conference",
         "probability": 0.10500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-CIN",
         "ticker": "KXNFLAFCCHAMP-27-CIN",
         "eventTicker": "KXNFLAFCCHAMP-27",
@@ -11082,7 +11082,7 @@
         "teamId": "CIN",
         "metric": "division",
         "probability": 0.945,
-        "quoteAsOf": "2026-12-29T12:38:13Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcnorth/kxnflafcnorth/kxnflafcnorth-27?op_market_ticker=KXNFLAFCNORTH-27-CIN",
         "ticker": "KXNFLAFCNORTH-27-CIN",
         "eventTicker": "KXNFLAFCNORTH-27",
@@ -11102,7 +11102,7 @@
         "teamId": "CIN",
         "metric": "playoff",
         "probability": 0.995,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-CIN",
         "ticker": "KXNFLPLAYOFF-27-CIN",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -11137,7 +11137,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11158,7 +11158,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11179,7 +11179,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11200,7 +11200,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11221,7 +11221,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11242,7 +11242,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CIN",
@@ -11263,13 +11263,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
         "metric": "champion",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-CLE",
         "ticker": "KXSB-27-CLE",
         "eventTicker": "KXSB-27",
@@ -11289,7 +11289,7 @@
         "teamId": "CLE",
         "metric": "conference",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-CLE",
         "ticker": "KXNFLAFCCHAMP-27-CLE",
         "eventTicker": "KXNFLAFCCHAMP-27",
@@ -11309,7 +11309,7 @@
         "teamId": "CLE",
         "metric": "division",
         "probability": 0.035,
-        "quoteAsOf": "2026-12-29T12:38:13Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcnorth/kxnflafcnorth/kxnflafcnorth-27?op_market_ticker=KXNFLAFCNORTH-27-CLE",
         "ticker": "KXNFLAFCNORTH-27-CLE",
         "eventTicker": "KXNFLAFCNORTH-27",
@@ -11329,7 +11329,7 @@
         "teamId": "CLE",
         "metric": "playoff",
         "probability": 0.425,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-CLE",
         "ticker": "KXNFLPLAYOFF-27-CLE",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -11364,7 +11364,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
@@ -11385,7 +11385,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
@@ -11406,7 +11406,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
@@ -11427,7 +11427,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
@@ -11448,7 +11448,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "CLE",
@@ -11469,13 +11469,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
         "metric": "bye",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26?op_market_ticker=KXNFL1SEED-AFC26-DEN",
         "ticker": "KXNFL1SEED-AFC26-DEN",
         "eventTicker": "KXNFL1SEED-AFC26",
@@ -11495,7 +11495,7 @@
         "teamId": "DEN",
         "metric": "champion",
         "probability": 0.035,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-DEN",
         "ticker": "KXSB-27-DEN",
         "eventTicker": "KXSB-27",
@@ -11515,14 +11515,14 @@
         "teamId": "DEN",
         "metric": "conference",
         "probability": 0.095,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-DEN",
         "ticker": "KXNFLAFCCHAMP-27-DEN",
         "eventTicker": "KXNFLAFCCHAMP-27",
         "seriesTicker": "KXNFLAFCCHAMP",
         "yesBid": 0.09,
         "yesAsk": 0.1,
-        "lastPrice": 0.1,
+        "lastPrice": 0.09,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -11535,7 +11535,7 @@
         "teamId": "DEN",
         "metric": "division",
         "probability": 0.845,
-        "quoteAsOf": "2026-12-29T12:38:13Z",
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcwest/kxnflafcwest/kxnflafcwest-27?op_market_ticker=KXNFLAFCWEST-27-DEN",
         "ticker": "KXNFLAFCWEST-27-DEN",
         "eventTicker": "KXNFLAFCWEST-27",
@@ -11570,7 +11570,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11591,7 +11591,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11612,7 +11612,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11633,7 +11633,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11654,7 +11654,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11675,7 +11675,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DEN",
@@ -11696,13 +11696,13 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
         "metric": "bye",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-nfc-1-seed/kxnfl1seed-nfc26?op_market_ticker=KXNFL1SEED-NFC26-DET",
         "ticker": "KXNFL1SEED-NFC26-DET",
         "eventTicker": "KXNFL1SEED-NFC26",
@@ -11722,7 +11722,7 @@
         "teamId": "DET",
         "metric": "champion",
         "probability": 0.045,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-DET",
         "ticker": "KXSB-27-DET",
         "eventTicker": "KXSB-27",
@@ -11742,7 +11742,7 @@
         "teamId": "DET",
         "metric": "conference",
         "probability": 0.10500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-DET",
         "ticker": "KXNFLNFCCHAMP-27-DET",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -11762,7 +11762,7 @@
         "teamId": "DET",
         "metric": "division",
         "probability": 0.355,
-        "quoteAsOf": "2026-12-29T12:38:14Z",
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcnorth/kxnflnfcnorth/kxnflnfcnorth-27?op_market_ticker=KXNFLNFCNORTH-27-DET",
         "ticker": "KXNFLNFCNORTH-27-DET",
         "eventTicker": "KXNFLNFCNORTH-27",
@@ -11797,7 +11797,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11818,7 +11818,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11839,7 +11839,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11860,7 +11860,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11881,7 +11881,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11902,7 +11902,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "DET",
@@ -11923,13 +11923,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "GB",
         "metric": "champion",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-GB",
         "ticker": "KXSB-27-GB",
         "eventTicker": "KXSB-27",
@@ -11949,7 +11949,7 @@
         "teamId": "GB",
         "metric": "conference",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-GB",
         "ticker": "KXNFLNFCCHAMP-27-GB",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -11969,7 +11969,7 @@
         "teamId": "GB",
         "metric": "playoff",
         "probability": 0.07500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-GB",
         "ticker": "KXNFLPLAYOFF-27-GB",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -12004,7 +12004,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "GB",
@@ -12025,7 +12025,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "GB",
@@ -12046,13 +12046,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "JAX",
         "metric": "bye",
         "probability": 0.035,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-afc-1-seed/kxnfl1seed-afc26?op_market_ticker=KXNFL1SEED-AFC26-JAC",
         "ticker": "KXNFL1SEED-AFC26-JAC",
         "eventTicker": "KXNFL1SEED-AFC26",
@@ -12072,7 +12072,7 @@
         "teamId": "JAX",
         "metric": "champion",
         "probability": 0.08499999999999999,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-JAC",
         "ticker": "KXSB-27-JAC",
         "eventTicker": "KXSB-27",
@@ -12092,7 +12092,7 @@
         "teamId": "JAX",
         "metric": "conference",
         "probability": 0.195,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-JAC",
         "ticker": "KXNFLAFCCHAMP-27-JAC",
         "eventTicker": "KXNFLAFCCHAMP-27",
@@ -12127,7 +12127,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "JAX",
@@ -12148,7 +12148,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "JAX",
@@ -12169,7 +12169,7 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "JAX",
@@ -12190,13 +12190,13 @@
         "division": "South",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
         "metric": "champion",
         "probability": 0.07500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-KC",
         "ticker": "KXSB-27-KC",
         "eventTicker": "KXSB-27",
@@ -12216,14 +12216,14 @@
         "teamId": "KC",
         "metric": "conference",
         "probability": 0.135,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-KC",
         "ticker": "KXNFLAFCCHAMP-27-KC",
         "eventTicker": "KXNFLAFCCHAMP-27",
         "seriesTicker": "KXNFLAFCCHAMP",
         "yesBid": 0.13,
         "yesAsk": 0.14,
-        "lastPrice": 0.13,
+        "lastPrice": 0.14,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -12236,7 +12236,7 @@
         "teamId": "KC",
         "metric": "division",
         "probability": 0.155,
-        "quoteAsOf": "2026-12-29T12:38:13Z",
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcwest/kxnflafcwest/kxnflafcwest-27?op_market_ticker=KXNFLAFCWEST-27-KC",
         "ticker": "KXNFLAFCWEST-27-KC",
         "eventTicker": "KXNFLAFCWEST-27",
@@ -12256,7 +12256,7 @@
         "teamId": "KC",
         "metric": "playoff",
         "probability": 0.995,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-KC",
         "ticker": "KXNFLPLAYOFF-27-KC",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -12291,7 +12291,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12312,7 +12312,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12333,7 +12333,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12354,7 +12354,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12375,7 +12375,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12396,7 +12396,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "KC",
@@ -12417,13 +12417,13 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "LA",
         "metric": "champion",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-LAR",
         "ticker": "KXSB-27-LAR",
         "eventTicker": "KXSB-27",
@@ -12443,7 +12443,7 @@
         "teamId": "LA",
         "metric": "conference",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-LAR",
         "ticker": "KXNFLNFCCHAMP-27-LAR",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -12463,14 +12463,14 @@
         "teamId": "LA",
         "metric": "playoff",
         "probability": 0.055,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-LAR",
         "ticker": "KXNFLPLAYOFF-27-LAR",
         "eventTicker": "KXNFLPLAYOFF-27",
         "seriesTicker": "KXNFLPLAYOFF",
         "yesBid": 0.05,
         "yesAsk": 0.06,
-        "lastPrice": 0.05,
+        "lastPrice": 0.06,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.009999999999999995,
         "status": "active",
@@ -12498,7 +12498,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "LA",
@@ -12519,20 +12519,20 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
         "metric": "champion",
         "probability": 0.025,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-MIN",
         "ticker": "KXSB-27-MIN",
         "eventTicker": "KXSB-27",
         "seriesTicker": "KXSB",
         "yesBid": 0.02,
         "yesAsk": 0.03,
-        "lastPrice": 0.02,
+        "lastPrice": 0.03,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.009999999999999998,
         "status": "active",
@@ -12545,7 +12545,7 @@
         "teamId": "MIN",
         "metric": "conference",
         "probability": 0.055,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-MIN",
         "ticker": "KXNFLNFCCHAMP-27-MIN",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -12565,7 +12565,7 @@
         "teamId": "MIN",
         "metric": "playoff",
         "probability": 0.955,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-MIN",
         "ticker": "KXNFLPLAYOFF-27-MIN",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -12600,7 +12600,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12621,7 +12621,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12642,7 +12642,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12663,7 +12663,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12684,7 +12684,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12705,7 +12705,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "MIN",
@@ -12726,13 +12726,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NE",
         "metric": "champion",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-NE",
         "ticker": "KXSB-27-NE",
         "eventTicker": "KXSB-27",
@@ -12752,14 +12752,14 @@
         "teamId": "NE",
         "metric": "conference",
         "probability": 0.035,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-NE",
         "ticker": "KXNFLAFCCHAMP-27-NE",
         "eventTicker": "KXNFLAFCCHAMP-27",
         "seriesTicker": "KXNFLAFCCHAMP",
         "yesBid": 0.03,
         "yesAsk": 0.04,
-        "lastPrice": 0.03,
+        "lastPrice": 0.04,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000002,
         "status": "active",
@@ -12772,7 +12772,7 @@
         "teamId": "NE",
         "metric": "playoff",
         "probability": 0.795,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-NE",
         "ticker": "KXNFLPLAYOFF-27-NE",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -12807,7 +12807,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NE",
@@ -12828,7 +12828,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NE",
@@ -12849,7 +12849,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NE",
@@ -12870,13 +12870,13 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
         "metric": "champion",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-NYG",
         "ticker": "KXSB-27-NYG",
         "eventTicker": "KXSB-27",
@@ -12896,14 +12896,14 @@
         "teamId": "NYG",
         "metric": "conference",
         "probability": 0.025,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-NYG",
         "ticker": "KXNFLNFCCHAMP-27-NYG",
         "eventTicker": "KXNFLNFCCHAMP-27",
         "seriesTicker": "KXNFLNFCCHAMP",
         "yesBid": 0.02,
         "yesAsk": 0.03,
-        "lastPrice": 0.02,
+        "lastPrice": 0.03,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.009999999999999998,
         "status": "active",
@@ -12916,7 +12916,7 @@
         "teamId": "NYG",
         "metric": "division",
         "probability": 0.81,
-        "quoteAsOf": "2026-12-29T12:38:14Z",
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfceast/kxnflnfceast/kxnflnfceast-27?op_market_ticker=KXNFLNFCEAST-27-NYG",
         "ticker": "KXNFLNFCEAST-27-NYG",
         "eventTicker": "KXNFLNFCEAST-27",
@@ -12936,7 +12936,7 @@
         "teamId": "NYG",
         "metric": "playoff",
         "probability": 0.815,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-NYG",
         "ticker": "KXNFLPLAYOFF-27-NYG",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -12971,7 +12971,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
@@ -12992,7 +12992,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
@@ -13013,7 +13013,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
@@ -13034,7 +13034,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
@@ -13055,7 +13055,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "NYG",
@@ -13076,13 +13076,13 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
         "metric": "champion",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-PIT",
         "ticker": "KXSB-27-PIT",
         "eventTicker": "KXSB-27",
@@ -13102,7 +13102,7 @@
         "teamId": "PIT",
         "metric": "conference",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcchamp/american-football-conference-champion/kxnflafcchamp-27?op_market_ticker=KXNFLAFCCHAMP-27-PIT",
         "ticker": "KXNFLAFCCHAMP-27-PIT",
         "eventTicker": "KXNFLAFCCHAMP-27",
@@ -13122,7 +13122,7 @@
         "teamId": "PIT",
         "metric": "division",
         "probability": 0.015,
-        "quoteAsOf": "2026-12-29T12:38:13Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflafcnorth/kxnflafcnorth/kxnflafcnorth-27?op_market_ticker=KXNFLAFCNORTH-27-PIT",
         "ticker": "KXNFLAFCNORTH-27-PIT",
         "eventTicker": "KXNFLAFCNORTH-27",
@@ -13142,14 +13142,14 @@
         "teamId": "PIT",
         "metric": "playoff",
         "probability": 0.765,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-PIT",
         "ticker": "KXNFLPLAYOFF-27-PIT",
         "eventTicker": "KXNFLPLAYOFF-27",
         "seriesTicker": "KXNFLPLAYOFF",
         "yesBid": 0.76,
         "yesAsk": 0.77,
-        "lastPrice": 0.76,
+        "lastPrice": 0.77,
         "priceBasis": "bid_ask_midpoint",
         "spread": 0.010000000000000009,
         "status": "active",
@@ -13177,7 +13177,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
@@ -13198,7 +13198,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
@@ -13219,7 +13219,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
@@ -13240,7 +13240,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
@@ -13261,7 +13261,7 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "PIT",
@@ -13282,13 +13282,13 @@
         "division": "North",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SEA",
         "metric": "champion",
         "probability": 0.07500000000000001,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-SEA",
         "ticker": "KXSB-27-SEA",
         "eventTicker": "KXSB-27",
@@ -13308,7 +13308,7 @@
         "teamId": "SEA",
         "metric": "conference",
         "probability": 0.135,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-SEA",
         "ticker": "KXNFLNFCCHAMP-27-SEA",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -13328,7 +13328,7 @@
         "teamId": "SEA",
         "metric": "playoff",
         "probability": 0.935,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-SEA",
         "ticker": "KXNFLPLAYOFF-27-SEA",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -13363,7 +13363,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SEA",
@@ -13384,7 +13384,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SEA",
@@ -13405,7 +13405,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SEA",
@@ -13426,13 +13426,13 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SF",
         "metric": "bye",
         "probability": 0.905,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:05Z",
         "marketUrl": "https://kalshi.com/markets/kxnfl1seed/pro-football-nfc-1-seed/kxnfl1seed-nfc26?op_market_ticker=KXNFL1SEED-NFC26-SF",
         "ticker": "KXNFL1SEED-NFC26-SF",
         "eventTicker": "KXNFL1SEED-NFC26",
@@ -13452,7 +13452,7 @@
         "teamId": "SF",
         "metric": "champion",
         "probability": 0.28500000000000003,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-SF",
         "ticker": "KXSB-27-SF",
         "eventTicker": "KXSB-27",
@@ -13472,7 +13472,7 @@
         "teamId": "SF",
         "metric": "conference",
         "probability": 0.445,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-SF",
         "ticker": "KXNFLNFCCHAMP-27-SF",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -13507,7 +13507,7 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "SF",
@@ -13528,13 +13528,13 @@
         "division": "West",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "WAS",
         "metric": "champion",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxsb/super-bowl/kxsb-27?op_market_ticker=KXSB-27-WAS",
         "ticker": "KXSB-27-WAS",
         "eventTicker": "KXSB-27",
@@ -13554,7 +13554,7 @@
         "teamId": "WAS",
         "metric": "conference",
         "probability": 0.005,
-        "quoteAsOf": "2026-12-29T12:38:12Z",
+        "quoteAsOf": "2026-12-29T13:39:07Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfcchamp/national-football-conference-champion/kxnflnfcchamp-27?op_market_ticker=KXNFLNFCCHAMP-27-WAS",
         "ticker": "KXNFLNFCCHAMP-27-WAS",
         "eventTicker": "KXNFLNFCCHAMP-27",
@@ -13573,17 +13573,17 @@
       {
         "teamId": "WAS",
         "metric": "division",
-        "probability": 0.185,
-        "quoteAsOf": "2026-12-29T12:38:14Z",
+        "probability": 0.19,
+        "quoteAsOf": "2026-12-29T13:39:08Z",
         "marketUrl": "https://kalshi.com/markets/kxnflnfceast/kxnflnfceast/kxnflnfceast-27?op_market_ticker=KXNFLNFCEAST-27-WAS",
         "ticker": "KXNFLNFCEAST-27-WAS",
         "eventTicker": "KXNFLNFCEAST-27",
         "seriesTicker": "KXNFLNFCEAST",
         "yesBid": 0.18,
-        "yesAsk": 0.19,
-        "lastPrice": 0.19,
+        "yesAsk": 0.2,
+        "lastPrice": 0.2,
         "priceBasis": "bid_ask_midpoint",
-        "spread": 0.010000000000000009,
+        "spread": 0.020000000000000018,
         "status": "active",
         "conference": "NFC",
         "division": "East",
@@ -13594,7 +13594,7 @@
         "teamId": "WAS",
         "metric": "playoff",
         "probability": 0.195,
-        "quoteAsOf": "2026-12-29T12:38:11Z",
+        "quoteAsOf": "2026-12-29T13:39:06Z",
         "marketUrl": "https://kalshi.com/markets/kxnflplayoff/pro-football-playoff-qualifiers/kxnflplayoff-27?op_market_ticker=KXNFLPLAYOFF-27-WAS",
         "ticker": "KXNFLPLAYOFF-27-WAS",
         "eventTicker": "KXNFLPLAYOFF-27",
@@ -13629,7 +13629,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "WAS",
@@ -13650,7 +13650,7 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       },
       {
         "teamId": "WAS",
@@ -13671,13 +13671,13 @@
         "division": "East",
         "quoteTimestampAvailable": false,
         "stale": true,
-        "staleAgeSeconds": 106691
+        "staleAgeSeconds": 109712
       }
     ],
     "source": {
       "name": "Kalshi",
       "url": "https://external-api.kalshi.com/trade-api/v2/markets",
-      "fetchedAt": "2026-12-29T12:38:14Z",
+      "fetchedAt": "2026-12-29T13:39:08Z",
       "quoteTimestampAvailable": false,
       "detail": "Current bid/ask midpoints, with a price-basis label for wide or one-sided boundary books. Quote observation times include HTTP cache age. Last trade prices are reference only; their age is unavailable."
     },
@@ -13685,55 +13685,55 @@
       {
         "seriesTicker": "KXNFL1SEED",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFL1SEED&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:05Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLAFCCHAMP",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLAFCCHAMP&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:12Z",
+        "fetchedAt": "2026-12-29T13:39:06Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLAFCEAST",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLAFCEAST&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:12Z",
+        "fetchedAt": "2026-12-29T13:39:07Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLAFCNORTH",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLAFCNORTH&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:13Z",
+        "fetchedAt": "2026-12-29T13:39:07Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLAFCSOUTH",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLAFCSOUTH&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:13Z",
+        "fetchedAt": "2026-12-29T13:39:08Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLAFCWEST",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLAFCWEST&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:13Z",
+        "fetchedAt": "2026-12-29T13:39:08Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLNFCCHAMP",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLNFCCHAMP&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:12Z",
+        "fetchedAt": "2026-12-29T13:39:07Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLNFCEAST",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLNFCEAST&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:14Z",
+        "fetchedAt": "2026-12-29T13:39:08Z",
         "cacheAgeSeconds": 0
       },
       {
         "seriesTicker": "KXNFLNFCNORTH",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLNFCNORTH&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:14Z",
+        "fetchedAt": "2026-12-29T13:39:08Z",
         "cacheAgeSeconds": 0
       },
       {
@@ -13751,7 +13751,7 @@
       {
         "seriesTicker": "KXNFLPLAYOFF",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXNFLPLAYOFF&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:06Z",
         "cacheAgeSeconds": 0
       },
       {
@@ -13769,7 +13769,7 @@
       {
         "seriesTicker": "KXSB",
         "url": "https://external-api.kalshi.com/trade-api/v2/markets?series_ticker=KXSB&status=open&limit=1000",
-        "fetchedAt": "2026-12-29T12:38:11Z",
+        "fetchedAt": "2026-12-29T13:39:06Z",
         "cacheAgeSeconds": 0
       }
     ],
@@ -13796,29 +13796,29 @@
     "refreshErrors": [
       {
         "component": "KXNFLNFCSOUTH",
-        "message": "Kalshi returned HTTP 429 for KXNFLNFCSOUTH (limit=600, remaining=71, reset=2.645, cost=100)",
+        "message": "Kalshi returned HTTP 429 for KXNFLNFCSOUTH (limit=600, remaining=91, reset=2.545, cost=100)",
         "statusCode": 429,
-        "retryAfterSeconds": 2.645,
+        "retryAfterSeconds": 2.545,
         "rateLimit": {
           "limit": 600,
-          "remaining": 71,
-          "reset": 2.645,
+          "remaining": 91,
+          "reset": 2.545,
           "cost": 100
         }
       }
     ],
     "seriesAsOf": {
-      "KXNFL1SEED": "2026-12-29T12:38:11Z",
-      "KXSB": "2026-12-29T12:38:11Z",
-      "KXNFLPLAYOFF": "2026-12-29T12:38:11Z",
-      "KXNFLAFCCHAMP": "2026-12-29T12:38:12Z",
-      "KXNFLNFCCHAMP": "2026-12-29T12:38:12Z",
-      "KXNFLAFCEAST": "2026-12-29T12:38:12Z",
-      "KXNFLAFCNORTH": "2026-12-29T12:38:13Z",
-      "KXNFLAFCSOUTH": "2026-12-29T12:38:13Z",
-      "KXNFLAFCWEST": "2026-12-29T12:38:13Z",
-      "KXNFLNFCEAST": "2026-12-29T12:38:14Z",
-      "KXNFLNFCNORTH": "2026-12-29T12:38:14Z",
+      "KXNFL1SEED": "2026-12-29T13:39:05Z",
+      "KXSB": "2026-12-29T13:39:06Z",
+      "KXNFLPLAYOFF": "2026-12-29T13:39:06Z",
+      "KXNFLAFCCHAMP": "2026-12-29T13:39:06Z",
+      "KXNFLNFCCHAMP": "2026-12-29T13:39:07Z",
+      "KXNFLAFCEAST": "2026-12-29T13:39:07Z",
+      "KXNFLAFCNORTH": "2026-12-29T13:39:07Z",
+      "KXNFLAFCSOUTH": "2026-12-29T13:39:08Z",
+      "KXNFLAFCWEST": "2026-12-29T13:39:08Z",
+      "KXNFLNFCEAST": "2026-12-29T13:39:08Z",
+      "KXNFLNFCNORTH": "2026-12-29T13:39:08Z",
       "KXNFLNFCSOUTH": "2026-12-29T06:32:02Z",
       "KXNFLNFCWEST": "2026-12-28T07:11:46Z",
       "KXNFLSEED": "2026-12-28T07:11:46Z",
@@ -13832,34 +13832,34 @@
         "AFC-Polymarket": {
           "provider": "Polymarket",
           "url": "https://polymarket.com/event/pro-football-2026-27-afc-1-seed",
-          "observedAt": "2026-12-29T12:49:56Z",
+          "observedAt": "2026-12-29T13:40:18Z",
           "prices": {
             "BUF": {
-              "bid": 0.881,
+              "bid": 0.876,
               "ask": 0.983,
-              "observedAt": "2026-12-29T12:49:47Z"
+              "observedAt": "2026-12-29T13:39:58Z"
             },
             "JAX": {
               "bid": 0.001,
               "ask": 0.045,
-              "observedAt": "2026-12-29T12:49:47Z"
+              "observedAt": "2026-12-29T13:39:58Z"
             }
           }
         },
         "NFC-Polymarket": {
           "provider": "Polymarket",
           "url": "https://polymarket.com/event/pro-football-2026-27-nfc-1-seed",
-          "observedAt": "2026-12-29T12:49:57Z",
+          "observedAt": "2026-12-29T13:40:18Z",
           "prices": {
             "CHI": {
-              "bid": 0.015,
+              "bid": 0.021,
               "ask": 0.087,
-              "observedAt": "2026-12-29T12:47:49Z"
+              "observedAt": "2026-12-29T13:39:58Z"
             },
             "SF": {
               "bid": 0.811,
               "ask": 0.917,
-              "observedAt": "2026-12-29T12:47:49Z"
+              "observedAt": "2026-12-29T13:39:58Z"
             }
           }
         }
@@ -13867,7 +13867,7 @@
     }
   },
   "gameBooks": {
-    "observedAt": "2026-12-29T12:49:56Z",
+    "observedAt": "2026-12-29T13:40:18Z",
     "quotes": [
       {
         "gameId": "2026_17_BAL_CIN",
@@ -13878,7 +13878,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -465,
         "awayMoneyline": 360,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_BAL_CIN",
@@ -13889,7 +13889,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -460,
         "awayMoneyline": 360,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_BUF_MIA",
@@ -13899,8 +13899,8 @@
         "book": "DraftKings",
         "provider": "VegasInsider",
         "homeMoneyline": 900,
-        "awayMoneyline": -1600,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "awayMoneyline": -1580,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_BUF_MIA",
@@ -13911,7 +13911,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 980,
         "awayMoneyline": -1800,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_DEN_NE",
@@ -13922,7 +13922,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 129,
         "awayMoneyline": -153,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_DEN_NE",
@@ -13933,7 +13933,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 144,
         "awayMoneyline": -172,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_DET_CHI",
@@ -13942,9 +13942,9 @@
         "kickoff": "2027-01-03T21:25:00Z",
         "book": "DraftKings",
         "provider": "VegasInsider",
-        "homeMoneyline": -212,
-        "awayMoneyline": 177,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "homeMoneyline": -205,
+        "awayMoneyline": 171,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_DET_CHI",
@@ -13953,9 +13953,9 @@
         "kickoff": "2027-01-03T21:25:00Z",
         "book": "FanDuel",
         "provider": "VegasInsider",
-        "homeMoneyline": -210,
-        "awayMoneyline": 172,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "homeMoneyline": -200,
+        "awayMoneyline": 168,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_HOU_GB",
@@ -13964,9 +13964,9 @@
         "kickoff": "2027-01-05T01:15:00Z",
         "book": "DraftKings",
         "provider": "VegasInsider",
-        "homeMoneyline": -176,
-        "awayMoneyline": 148,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "homeMoneyline": -180,
+        "awayMoneyline": 151,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_HOU_GB",
@@ -13975,9 +13975,9 @@
         "kickoff": "2027-01-05T01:15:00Z",
         "book": "FanDuel",
         "provider": "VegasInsider",
-        "homeMoneyline": -196,
-        "awayMoneyline": 164,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "homeMoneyline": -198,
+        "awayMoneyline": 166,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_IND_CLE",
@@ -13988,7 +13988,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -227,
         "awayMoneyline": 189,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_IND_CLE",
@@ -13999,7 +13999,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -250,
         "awayMoneyline": 205,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_KC_LAC",
@@ -14010,7 +14010,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 271,
         "awayMoneyline": -337,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_KC_LAC",
@@ -14021,7 +14021,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 310,
         "awayMoneyline": -390,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_LA_TB",
@@ -14032,7 +14032,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 159,
         "awayMoneyline": -189,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_LA_TB",
@@ -14041,9 +14041,9 @@
         "kickoff": "2027-01-03T18:00:00Z",
         "book": "FanDuel",
         "provider": "VegasInsider",
-        "homeMoneyline": 172,
-        "awayMoneyline": -205,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "homeMoneyline": 176,
+        "awayMoneyline": -210,
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_LV_ARI",
@@ -14054,7 +14054,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 223,
         "awayMoneyline": -272,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_LV_ARI",
@@ -14065,7 +14065,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 225,
         "awayMoneyline": -275,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_MIN_NYJ",
@@ -14076,7 +14076,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 175,
         "awayMoneyline": -210,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_MIN_NYJ",
@@ -14087,7 +14087,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 176,
         "awayMoneyline": -210,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_NO_ATL",
@@ -14098,7 +14098,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 134,
         "awayMoneyline": -159,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_NO_ATL",
@@ -14109,7 +14109,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 138,
         "awayMoneyline": -164,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_NYG_DAL",
@@ -14120,7 +14120,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -160,
         "awayMoneyline": 135,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_NYG_DAL",
@@ -14131,7 +14131,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -164,
         "awayMoneyline": 138,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_PHI_SF",
@@ -14142,7 +14142,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -1580,
         "awayMoneyline": 900,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_PHI_SF",
@@ -14153,7 +14153,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -2200,
         "awayMoneyline": 1100,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_PIT_TEN",
@@ -14164,7 +14164,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 105,
         "awayMoneyline": -124,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_PIT_TEN",
@@ -14175,7 +14175,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 108,
         "awayMoneyline": -126,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_SEA_CAR",
@@ -14186,7 +14186,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 145,
         "awayMoneyline": -172,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_SEA_CAR",
@@ -14197,7 +14197,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": 148,
         "awayMoneyline": -176,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_WAS_JAX",
@@ -14208,7 +14208,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -304,
         "awayMoneyline": 248,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       },
       {
         "gameId": "2026_17_WAS_JAX",
@@ -14219,7 +14219,7 @@
         "provider": "VegasInsider",
         "homeMoneyline": -330,
         "awayMoneyline": 265,
-        "observedAt": "2026-12-29T12:49:56Z"
+        "observedAt": "2026-12-29T13:40:18Z"
       }
     ]
   }
