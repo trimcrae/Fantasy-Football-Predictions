@@ -1,0 +1,1563 @@
+{
+ "schema": 1,
+ "pool": "multi25",
+ "name": "25-entry single elimination",
+ "mode": "multi",
+ "entries": 25,
+ "strikes": 0,
+ "season": 2026,
+ "week": 17,
+ "planning_weeks": [
+  17,
+  18
+ ],
+ "generated_at": "2026-12-29T07:59:40-05:00",
+ "ratings_source": "inpredictable",
+ "n_lines_posted": 256,
+ "n_priced_games": 16,
+ "summary": {
+  "p_any": 0.0,
+  "expected_survivors": 0.0,
+  "n_live": 0,
+  "p_each": []
+ },
+ "picks": [],
+ "options": [],
+ "board": [
+  {
+   "team": "BUF",
+   "opp": "MIA",
+   "home": false,
+   "neutral": false,
+   "prob": 0.904,
+   "spread": 15.0928,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "SF",
+   "opp": "PHI",
+   "home": true,
+   "neutral": false,
+   "prob": 0.9039,
+   "spread": 15.0884,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CIN",
+   "opp": "BAL",
+   "home": true,
+   "neutral": false,
+   "prob": 0.7911,
+   "spread": 9.3729,
+   "source": "moneyline",
+   "kickoff": "2026-12-31T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "KC",
+   "opp": "LAC",
+   "home": false,
+   "neutral": false,
+   "prob": 0.741,
+   "spread": 7.4796,
+   "source": "moneyline",
+   "kickoff": "2027-01-02T20:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "JAX",
+   "opp": "WAS",
+   "home": true,
+   "neutral": false,
+   "prob": 0.7237,
+   "spread": 6.8697,
+   "source": "moneyline",
+   "kickoff": "2027-01-02T16:30:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LV",
+   "opp": "ARI",
+   "home": false,
+   "neutral": false,
+   "prob": 0.7025,
+   "spread": 6.1521,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:05:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CLE",
+   "opp": "IND",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6674,
+   "spread": 5.0057,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CHI",
+   "opp": "DET",
+   "home": true,
+   "neutral": false,
+   "prob": 0.653,
+   "spread": 4.5535,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "MIN",
+   "opp": "NYJ",
+   "home": false,
+   "neutral": false,
+   "prob": 0.6507,
+   "spread": 4.4804,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LA",
+   "opp": "TB",
+   "home": false,
+   "neutral": false,
+   "prob": 0.6288,
+   "spread": 3.8023,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "GB",
+   "opp": "HOU",
+   "home": true,
+   "neutral": false,
+   "prob": 0.6126,
+   "spread": 3.311,
+   "source": "moneyline",
+   "kickoff": "2027-01-04T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "SEA",
+   "opp": "CAR",
+   "home": false,
+   "neutral": false,
+   "prob": 0.6077,
+   "spread": 3.1635,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "DAL",
+   "opp": "NYG",
+   "home": true,
+   "neutral": false,
+   "prob": 0.5912,
+   "spread": 2.6684,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NO",
+   "opp": "ATL",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5896,
+   "spread": 2.6203,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "DEN",
+   "opp": "NE",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5807,
+   "spread": 2.3564,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T20:20:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "PIT",
+   "opp": "TEN",
+   "home": false,
+   "neutral": false,
+   "prob": 0.5316,
+   "spread": 0.9168,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "TEN",
+   "opp": "PIT",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4684,
+   "spread": -0.9168,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NE",
+   "opp": "DEN",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4193,
+   "spread": -2.3564,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T20:20:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "ATL",
+   "opp": "NO",
+   "home": true,
+   "neutral": false,
+   "prob": 0.4104,
+   "spread": -2.6203,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NYG",
+   "opp": "DAL",
+   "home": false,
+   "neutral": false,
+   "prob": 0.4088,
+   "spread": -2.6684,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "CAR",
+   "opp": "SEA",
+   "home": true,
+   "neutral": false,
+   "prob": 0.3923,
+   "spread": -3.1635,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "HOU",
+   "opp": "GB",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3874,
+   "spread": -3.311,
+   "source": "moneyline",
+   "kickoff": "2027-01-04T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "TB",
+   "opp": "LA",
+   "home": true,
+   "neutral": false,
+   "prob": 0.3712,
+   "spread": -3.8023,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "NYJ",
+   "opp": "MIN",
+   "home": true,
+   "neutral": false,
+   "prob": 0.3493,
+   "spread": -4.4804,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "DET",
+   "opp": "CHI",
+   "home": false,
+   "neutral": false,
+   "prob": 0.347,
+   "spread": -4.5535,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "IND",
+   "opp": "CLE",
+   "home": false,
+   "neutral": false,
+   "prob": 0.3326,
+   "spread": -5.0057,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "ARI",
+   "opp": "LV",
+   "home": true,
+   "neutral": false,
+   "prob": 0.2975,
+   "spread": -6.1521,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:05:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "WAS",
+   "opp": "JAX",
+   "home": false,
+   "neutral": false,
+   "prob": 0.2763,
+   "spread": -6.8697,
+   "source": "moneyline",
+   "kickoff": "2027-01-02T16:30:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "LAC",
+   "opp": "KC",
+   "home": true,
+   "neutral": false,
+   "prob": 0.259,
+   "spread": -7.4796,
+   "source": "moneyline",
+   "kickoff": "2027-01-02T20:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "BAL",
+   "opp": "CIN",
+   "home": false,
+   "neutral": false,
+   "prob": 0.2089,
+   "spread": -9.3729,
+   "source": "moneyline",
+   "kickoff": "2026-12-31T20:15:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "PHI",
+   "opp": "SF",
+   "home": false,
+   "neutral": false,
+   "prob": 0.0961,
+   "spread": -15.0884,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T16:25:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  },
+  {
+   "team": "MIA",
+   "opp": "BUF",
+   "home": true,
+   "neutral": false,
+   "prob": 0.096,
+   "spread": -15.0928,
+   "source": "moneyline",
+   "kickoff": "2027-01-03T13:00:00-05:00",
+   "locked": false,
+   "played": false,
+   "qb_note": ""
+  }
+ ],
+ "plans": [
+  {
+   "entry": "1",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "2",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "3",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "4",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "5",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "6",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "7",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "8",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "9",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "10",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "11",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "12",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "13",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "14",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "15",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "16",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "17",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "18",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "19",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "20",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "21",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "22",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "23",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "24",
+   "alive": false,
+   "strikes_left": 0
+  },
+  {
+   "entry": "25",
+   "alive": false,
+   "strikes_left": 0
+  }
+ ],
+ "statuses": [
+  {
+   "entry": "1",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "2",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "3",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "4",
+   "alive": false,
+   "losses": 12,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "KC",
+    "4": "MIN",
+    "5": "DAL"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "loss",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "5",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "6",
+   "alive": false,
+   "losses": 14,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "SEA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "loss",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "7",
+   "alive": false,
+   "losses": 15,
+   "picks": {
+    "1": "JAX",
+    "2": "TB"
+   },
+   "results": {
+    "1": "win",
+    "2": "loss",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "8",
+   "alive": false,
+   "losses": 15,
+   "picks": {
+    "1": "JAX",
+    "2": "TB"
+   },
+   "results": {
+    "1": "win",
+    "2": "loss",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "9",
+   "alive": false,
+   "losses": 15,
+   "picks": {
+    "1": "PIT",
+    "2": "TB"
+   },
+   "results": {
+    "1": "win",
+    "2": "loss",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "10",
+   "alive": false,
+   "losses": 11,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "KC",
+    "4": "BAL",
+    "5": "HOU",
+    "6": "LA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "win",
+    "6": "loss",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "11",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "12",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "13",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "14",
+   "alive": false,
+   "losses": 14,
+   "picks": {
+    "1": "PIT",
+    "2": "SF",
+    "3": "SEA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "loss",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "15",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "16",
+   "alive": false,
+   "losses": 15,
+   "picks": {
+    "1": "JAX",
+    "2": "LAC"
+   },
+   "results": {
+    "1": "win",
+    "2": "loss",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "17",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "18",
+   "alive": false,
+   "losses": 14,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "SEA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "loss",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "19",
+   "alive": false,
+   "losses": 12,
+   "picks": {
+    "1": "JAX",
+    "2": "PHI",
+    "3": "KC",
+    "4": "MIN",
+    "5": "DAL"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "loss",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "20",
+   "alive": false,
+   "losses": 12,
+   "picks": {
+    "1": "PIT",
+    "2": "SF",
+    "3": "KC",
+    "4": "BAL",
+    "5": "DAL"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "loss",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "21",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "22",
+   "alive": false,
+   "losses": 15,
+   "picks": {
+    "1": "PIT",
+    "2": "TB"
+   },
+   "results": {
+    "1": "win",
+    "2": "loss",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "23",
+   "alive": false,
+   "losses": 11,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "DET",
+    "4": "BAL",
+    "5": "HOU",
+    "6": "LA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "win",
+    "6": "loss",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "24",
+   "alive": false,
+   "losses": 16,
+   "picks": {
+    "1": "LAC"
+   },
+   "results": {
+    "1": "loss",
+    "2": "missed",
+    "3": "missed",
+    "4": "missed",
+    "5": "missed",
+    "6": "missed",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  },
+  {
+   "entry": "25",
+   "alive": false,
+   "losses": 11,
+   "picks": {
+    "1": "JAX",
+    "2": "SF",
+    "3": "KC",
+    "4": "MIN",
+    "5": "CIN",
+    "6": "LA"
+   },
+   "results": {
+    "1": "win",
+    "2": "win",
+    "3": "win",
+    "4": "win",
+    "5": "win",
+    "6": "loss",
+    "7": "missed",
+    "8": "missed",
+    "9": "missed",
+    "10": "missed",
+    "11": "missed",
+    "12": "missed",
+    "13": "missed",
+    "14": "missed",
+    "15": "missed",
+    "16": "missed"
+   }
+  }
+ ],
+ "ratings": {
+  "ARI": -9.8794,
+  "ATL": -6.3994,
+  "BAL": -1.6794,
+  "BUF": 8.0206,
+  "CAR": 1.6206,
+  "CHI": 6.3206,
+  "CIN": 5.2206,
+  "CLE": -3.2794,
+  "DAL": -0.0794,
+  "DEN": 2.6736,
+  "DET": 3.5206,
+  "GB": 4.1206,
+  "HOU": 2.4206,
+  "IND": -5.9794,
+  "JAX": 4.9206,
+  "KC": 5.2206,
+  "LA": 4.9206,
+  "LAC": -3.4794,
+  "LV": -3.2794,
+  "MIA": -9.2794,
+  "MIN": 4.2206,
+  "NE": -2.4923,
+  "NO": -1.7593,
+  "NYG": -2.3794,
+  "NYJ": -1.6794,
+  "PHI": -6.9794,
+  "PIT": -1.7794,
+  "SEA": 6.2206,
+  "SF": 7.0206,
+  "TB": 0.0206,
+  "TEN": -5.0794,
+  "WAS": -0.9794
+ },
+ "qb_situations": [
+  {
+   "team": "NE",
+   "player": "Tommy DeVito",
+   "status": "questionable",
+   "injury": "chest",
+   "penalty": 3.5,
+   "injured_week": 16,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "17": 0.28,
+    "18": 0.2
+   }
+  },
+  {
+   "team": "NO",
+   "player": "Tyler Shough",
+   "status": "out",
+   "injury": "shoulder",
+   "penalty": 3.5,
+   "injured_week": 16,
+   "return_week": null,
+   "source": "auto",
+   "p_out": {
+    "17": 0.8,
+    "18": 0.6
+   }
+  }
+ ],
+ "explain": {
+  "summary": "No entries alive.",
+  "exposure": "",
+  "picks": {},
+  "options": [],
+  "entries": {
+   "1": "",
+   "2": "",
+   "3": "",
+   "4": "",
+   "5": "",
+   "6": "",
+   "7": "",
+   "8": "",
+   "9": "",
+   "10": "",
+   "11": "",
+   "12": "",
+   "13": "",
+   "14": "",
+   "15": "",
+   "16": "",
+   "17": "",
+   "18": "",
+   "19": "",
+   "20": "",
+   "21": "",
+   "22": "",
+   "23": "",
+   "24": "",
+   "25": ""
+  },
+  "notes": [
+   "Games with no line yet use inpredictable's betting-market power ratings.",
+   "Week 18: in each simulated season a team whose playoff seed is settled after week 17 is docked 10 points for a bye or 7 for a seed with a wild-card game, and an eliminated team 1, fitted on 2011-2025 closing lines. Right now BUF is the likeliest to be resting (92%).",
+   "How much a posted line can still move is fitted from 3813 archived lines (about 2.1 pts one week out).",
+   "Later weeks are not planned as named teams: season odds assume the pool is spread each week across the best few teams still available to it, in fixed proportions, at the lines at the time. Simulated spreads widen as the season goes on, as real ones do, so the later menu is richer than today's board.",
+   "Survival percentages come from 50,000 simulated seasons; differences under about 0.09 points are noise.",
+   "A tie is a loss. Only this week's pick is a recommendation; later weeks re-solve every run."
+  ]
+ },
+ "allocation_view": "policy",
+ "week18_rest": {
+  "ARI": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "ATL": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "BAL": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "BUF": {
+   "bye": 0.9156,
+   "locked": 0.0,
+   "out": 0.0,
+   "points": 8.79
+  },
+  "CAR": {
+   "bye": 0.0,
+   "locked": 0.758,
+   "out": 0.0,
+   "points": 5.2226
+  },
+  "CHI": {
+   "bye": 0.0,
+   "locked": 0.0544,
+   "out": 0.0,
+   "points": 0.3745
+  },
+  "CIN": {
+   "bye": 0.0,
+   "locked": 0.021,
+   "out": 0.0,
+   "points": 0.1447
+  },
+  "CLE": {
+   "bye": 0.0,
+   "locked": 0.0004,
+   "out": 0.001,
+   "points": 0.0038
+  },
+  "DAL": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "DEN": {
+   "bye": 0.0,
+   "locked": 0.0004,
+   "out": 0.0,
+   "points": 0.0029
+  },
+  "DET": {
+   "bye": 0.0,
+   "locked": 0.0385,
+   "out": 0.0,
+   "points": 0.2653
+  },
+  "GB": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "HOU": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9472,
+   "points": 1.0135
+  },
+  "IND": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "JAX": {
+   "bye": 0.0,
+   "locked": 0.0844,
+   "out": 0.0,
+   "points": 0.5818
+  },
+  "KC": {
+   "bye": 0.0,
+   "locked": 0.0303,
+   "out": 0.0,
+   "points": 0.2088
+  },
+  "LA": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.62,
+   "points": 0.6634
+  },
+  "LAC": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "LV": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.9226,
+   "points": 0.9872
+  },
+  "MIA": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "MIN": {
+   "bye": 0.0,
+   "locked": 0.0013,
+   "out": 0.0,
+   "points": 0.009
+  },
+  "NE": {
+   "bye": 0.0,
+   "locked": 0.0498,
+   "out": 0.0001,
+   "points": 0.3435
+  },
+  "NO": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "NYG": {
+   "bye": 0.0,
+   "locked": 0.1254,
+   "out": 0.0017,
+   "points": 0.866
+  },
+  "NYJ": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.958,
+   "points": 1.0251
+  },
+  "PHI": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "PIT": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 0.016,
+   "points": 0.0172
+  },
+  "SEA": {
+   "bye": 0.0,
+   "locked": 0.0014,
+   "out": 0.0,
+   "points": 0.0098
+  },
+  "SF": {
+   "bye": 0.6294,
+   "locked": 0.0,
+   "out": 0.0,
+   "points": 6.0426
+  },
+  "TB": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "TEN": {
+   "bye": 0.0,
+   "locked": 0.0,
+   "out": 1.0,
+   "points": 1.07
+  },
+  "WAS": {
+   "bye": 0.0,
+   "locked": 0.0017,
+   "out": 0.3017,
+   "points": 0.3347
+  }
+ },
+ "horizon": 1,
+ "revisions": []
+}
